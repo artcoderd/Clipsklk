@@ -49,7 +49,8 @@ def _valid_invitation(db: Session, token: str) -> Invitation | None:
 
 @router.get("/config")
 def public_config(db: Session = Depends(get_db)):
-    return {"public_signup": signup_open(db)}
+    wa = "".join(c for c in (get_settings().whatsapp_number or "") if c.isdigit())
+    return {"public_signup": signup_open(db), "whatsapp": wa or None}
 
 
 @router.get("/invitations/{token}", response_model=InvitationLookupOut)

@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Card, ErrorText, Field, Logo } from "@/components/ui";
 import { api, ApiError, errorMessage } from "@/lib/api";
+import { waLink, WhatsAppIcon } from "@/lib/whatsapp";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,9 +17,15 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [publicSignup, setPublicSignup] = useState(false);
+  const [whatsapp, setWhatsapp] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ public_signup: boolean }>("/auth/config").then((c) => setPublicSignup(c.public_signup)).catch(() => {});
+    api<{ public_signup: boolean; whatsapp: string | null }>("/auth/config")
+      .then((c) => {
+        setPublicSignup(c.public_signup);
+        setWhatsapp(c.whatsapp);
+      })
+      .catch(() => {});
   }, []);
 
   async function submit(e: FormEvent) {
@@ -69,6 +76,12 @@ export default function LoginPage() {
             "El acceso es solo por invitación."
           )}
         </p>
+        {whatsapp && !publicSignup && (
+          <a href={waLink(whatsapp, "Hola, quiero comprar acceso a Clipeo.")} target="_blank" rel="noopener"
+            className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/15 px-4 py-3 text-sm font-medium text-emerald-200 hover:bg-emerald-500/25">
+            <WhatsAppIcon /> ¿Aún no tienes acceso? Escríbenos
+          </a>
+        )}
       </Card>
     </main>
   );

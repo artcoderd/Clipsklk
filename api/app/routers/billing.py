@@ -31,7 +31,13 @@ def public_plans(db: Session = Depends(get_db)):
     """Public (landing page): active plans and minute packs."""
     plans = db.scalars(select(Plan).where(Plan.active).order_by(Plan.sort)).all()
     packs = db.scalars(select(CreditPack).where(CreditPack.active).order_by(CreditPack.minutes)).all()
-    return {"plans": [_plan(p) for p in plans], "packs": [_pack(k) for k in packs]}
+    return {"plans": [_plan(p) for p in plans], "packs": [_pack(k) for k in packs],
+            "whatsapp": _digits(get_settings().whatsapp_number), "card": payments.enabled()}
+
+
+def _digits(v: str | None) -> str | None:
+    d = "".join(c for c in (v or "") if c.isdigit())
+    return d or None
 
 
 @router.get("/me")

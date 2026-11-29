@@ -48,8 +48,8 @@ export default function Terms() {
       <ul>
         <li>Cada plan incluye minutos mensuales de video procesado. Los minutos del plan no se acumulan de un mes a otro.</li>
         <li>Los minutos extra comprados no caducan mientras la cuenta exista.</li>
-        <li>Los pagos con tarjeta los procesa Stripe; no guardamos los datos de tu tarjeta. Las suscripciones se renuevan solas hasta que las canceles desde «Plan».</li>
-        <li>Los pagos manuales (por ejemplo, por WhatsApp) se activan cuando confirmamos el pago, por el periodo acordado.</li>
+        <li>Los pagos se acuerdan por WhatsApp y el plan se activa cuando confirmamos el pago, por el periodo pagado. Al terminar, la cuenta vuelve al plan gratis si no se renueva.</li>
+        <li>Si en algún momento ofrecemos pago con tarjeta, lo procesará un proveedor de pagos (por ejemplo, Stripe) y no guardaremos los datos de tu tarjeta.</li>
         <li>Si un video falla por un error nuestro, se devuelven sus minutos.</li>
       </ul>
 
