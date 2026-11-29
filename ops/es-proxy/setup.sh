@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "Ejecútalo con sudo: sudo bash setup.sh"; exit 1; }
 
-if ! command -v docker >/dev/null; then curl -fsSL https://get.docker.com | sh; fi
+if ! command -v docker >/dev/null; then
+  curl -fsSL https://get.docker.com | sh || { apt-get update && apt-get install -y docker.io docker-compose-v2; }
+fi
 systemctl enable --now docker >/dev/null
 if command -v ufw >/dev/null; then
   ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow 443/udp >/dev/null
