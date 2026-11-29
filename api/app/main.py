@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.routers import admin, admin_billing, ai, auth, billing, clips, editor, jobs, library, lives, push, social, styles
+from app.routers import admin, admin_billing, ai, site, auth, billing, clips, editor, jobs, library, lives, push, social, styles
 
 settings = get_settings()
 
@@ -41,6 +41,7 @@ app.include_router(ai.router)
 app.include_router(social.router)
 app.include_router(billing.router)
 app.include_router(admin_billing.router)
+app.include_router(site.router)
 app.include_router(styles.router)
 app.include_router(library.router)
 app.include_router(admin.router)

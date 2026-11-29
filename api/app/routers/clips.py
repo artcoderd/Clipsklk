@@ -3,12 +3,13 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user
 from app import activity
-from app.models import Clip, Job, MediaAsset, User
+from app.models import Clip, Job, MediaAsset, Publication, User
 from app.render_options import validate_render
 from app.schemas import ClipOut, ClipTextIn, RenderOptions
 from app.storage import get_storage
@@ -42,6 +43,56 @@ def _serve(key: str, media_type: str, download_name: str | None = None, cache: s
     return FileResponse(path, media_type=media_type, filename=download_name,
                         content_disposition_type="attachment" if download_name else "inline",
                         headers={"Cache-Control": cache})
+
+
+class DeleteClipsIn(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+def _remove(db: Session, clip: Clip) -> None:
+    storage = get_storage()
+    keys = {clip.storage_key, clip.thumbnail_key, clip.cover_key, clip.proxy_key,
+            f"users/{clip.user_id}/clips/{clip.id}"}
+    for key in keys:
+        if key:
+            try:
+                storage.delete_prefix(key)
+            except Exception:
+                pass     # files are cleaned best-effort; the clip is gone either way
+    db.query(Publication).filter(Publication.clip_id == clip.id).delete(synchronize_session=False)
+    db.delete(clip)
+
+
+@router.post("/delete")
+def delete_clips(data: DeleteClipsIn, request: Request, user: User = Depends(get_current_user),
+                 db: Session = Depends(get_db)):
+    """Deletes several of the user's clips (skips the ones still rendering)."""
+    deleted, busy = 0, 0
+    for cid in dict.fromkeys(data.ids):
+        clip = db.get(Clip, cid)
+        if clip is None or clip.user_id != user.id:
+            continue
+        if clip.render_status == "rendering":
+            busy += 1
+            continue
+        _remove(db, clip)
+        deleted += 1
+    activity.log(db, "clips_deleted", user.id, request, count=deleted)
+    db.commit()
+    return {"deleted": deleted, "busy": busy}
+
+
+@router.delete("/{clip_id}", status_code=204)
+def delete_clip(clip_id: uuid.UUID, request: Request, user: User = Depends(get_current_user),
+                db: Session = Depends(get_db)):
+    clip = db.get(Clip, clip_id)
+    if clip is None or clip.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    if clip.render_status == "rendering":
+        raise HTTPException(status.HTTP_409_CONFLICT, "clip_busy")
+    _remove(db, clip)
+    activity.log(db, "clips_deleted", user.id, request, count=1)
+    db.commit()
 
 
 @router.get("/{clip_id}/video")

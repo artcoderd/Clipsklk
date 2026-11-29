@@ -45,6 +45,8 @@ class RenderSettings:
     music_volume: float = 0.15
     logo_path: Path | None = None
     logo_position: str = "top-right"
+    frame_path: Path | None = None      # transparent PNG drawn over the whole clip
+    intro_sound_path: Path | None = None  # sound effect at the start
     gameplay: dict | None = None       # {"cam": [x,y,w,h], "game": [x,y,w,h]} normalised
     person: int | None = None           # keep the camera on this person (follow)
     scale: float = 1.0                  # <1: editor preview copy (smaller, faster)
@@ -242,6 +244,7 @@ class Composer:
             layout = "audio"
         self.layout = layout
         self.logo = self._load_logo()
+        self.frame_img = self._load_frame()
 
         if layout == "follow":
             self.path = plan_follow(samples, who, start, end, fps, settings.framing, settings.person)
@@ -305,6 +308,31 @@ class Composer:
         h = int(img.shape[0] * target_w / img.shape[1])
         return cv2.resize(img, (target_w, max(1, h)), interpolation=cv2.INTER_AREA)
 
+    def _load_frame(self):
+        """Frame PNG stretched to the output size, split into colour and alpha."""
+        import cv2
+
+        if not self.s.frame_path:
+            return None
+        img = cv2.imread(str(self.s.frame_path), cv2.IMREAD_UNCHANGED)
+        if img is None or img.ndim != 3 or img.shape[2] != 4:
+            return None      # a frame needs transparency
+        img = cv2.resize(img, (self.ow, self.oh), interpolation=cv2.INTER_AREA)
+        a = img[:, :, 3:4].astype(np.float32) / 255
+        if float(a.max()) == 0:
+            return None
+        ys, xs = np.nonzero(a[:, :, 0] > 0)
+        box = (ys.min(), ys.max() + 1, xs.min(), xs.max() + 1)   # only blend where the frame is
+        return img[:, :, :3].astype(np.float32), a, box
+
+    def _overlay_frame(self, out: np.ndarray) -> None:
+        if self.frame_img is None:
+            return
+        rgb, a, (y0, y1, x0, x1) = self.frame_img
+        roi = out[y0:y1, x0:x1]
+        al = a[y0:y1, x0:x1]
+        roi[:] = (roi * (1 - al) + rgb[y0:y1, x0:x1] * al).astype(np.uint8)
+
     def _overlay_logo(self, out: np.ndarray) -> None:
         if self.logo is None:
             return
@@ -365,6 +393,7 @@ class Composer:
             y = int((oh - fh) * (0.42 if oh > ow else 0.5))
             x = (ow - fw) // 2
             out[y:y + fh, x:x + fw] = fg
+        self._overlay_frame(out)
         self._overlay_logo(out)
         return out
 
@@ -556,6 +585,10 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
             cmd += ["-i", str(snd.path)]
             sounds.append((next_input, edit.out_t(snd.t), snd.volume))
             next_input += 1
+    if settings.intro_sound_path:
+        cmd += ["-i", str(settings.intro_sound_path)]
+        sounds.append((next_input, 0.0, 0.8))
+        next_input += 1
     keeps_rel = [(a - start, b - start) for a, b in edit.keeps] if edit is not None else None
     enc_args = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "30"] if settings.scale < 1
                 else _encoder_args(video_encoder()))

@@ -20,7 +20,8 @@ def validate_render(db: Session, user_id: uuid.UUID, opts: RenderOptions) -> dic
             row = None
         if row is None or row.user_id != user_id:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_style")
-    for item_id, kind in ((opts.music_id, "music"), (opts.logo_id, "logo")):
+    for item_id, kind in ((opts.music_id, "music"), (opts.logo_id, "logo"), (opts.frame_id, "frame"),
+                          (opts.intro_sound_id, "sound")):
         if item_id is None:
             continue
         item = db.get(LibraryItem, item_id)

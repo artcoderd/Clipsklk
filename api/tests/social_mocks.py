@@ -11,6 +11,7 @@ class FakePlatforms:
         self.ig_polls = 0
         self.fail: dict[str, int] = {}          # path fragment -> HTTP status to return
         self.tiktok_status = "SEND_TO_USER_INBOX"
+        self.tg_updates: list[dict] = []
 
     def _json(self, data, status=200):
         return httpx2.Response(status, content=json.dumps(data).encode(), headers={"content-type": "application/json"})
@@ -72,6 +73,10 @@ class FakePlatforms:
                 return self._json({"ok": True, "result": {"id": 999, "username": "clipeo_bot"}})
             if path.endswith("/getChat"):
                 return self._json({"ok": True, "result": {"id": -100123, "title": "Mi canal", "username": "micanalpublico"}})
+            if path.endswith("/getUpdates"):
+                return self._json({"ok": True, "result": self.tg_updates})
+            if path.endswith("/sendMessage"):
+                return self._json({"ok": True, "result": {"message_id": 1}})
             if path.endswith("/sendVideo"):
                 return self._json({"ok": True, "result": {"message_id": 42, "chat": {"id": -100123, "username": "micanalpublico"}}})
         return self._json({"error": {"message": f"unexpected {url}"}}, 404)

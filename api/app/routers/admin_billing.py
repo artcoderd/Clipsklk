@@ -1,5 +1,6 @@
 """Owner/admin panel: plans and minutes per user, manual (WhatsApp) payments,
 plans editor, active jobs, monthly costs and margin."""
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -192,14 +193,24 @@ def _costs(db: Session) -> dict:
     return {**DEFAULT_COSTS, **(get_setting(db, "costs", {}) or {})}
 
 
+CONTACT_KEYS = ("whatsapp_group", "instagram", "tiktok", "youtube", "facebook", "email", "hero_video")
+
+
+def contact(db: Session) -> dict:
+    """Links shown on the support page and the landing (empty = "Próximamente")."""
+    saved = get_setting(db, "contact", {}) or {}
+    return {k: saved.get(k, "") for k in CONTACT_KEYS}
+
+
 @router.get("/settings")
 def get_app_settings(_: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return {"public_signup": signup_open(db), "costs": _costs(db)}
+    return {"public_signup": signup_open(db), "costs": _costs(db), "contact": contact(db)}
 
 
 class SettingsIn(BaseModel):
     public_signup: bool | None = None
     costs: dict[str, float] | None = None
+    contact: dict[str, str] | None = None
 
 
 @router.put("/settings")
@@ -210,6 +221,21 @@ def put_app_settings(data: SettingsIn, request: Request, owner: User = Depends(r
     if data.costs is not None:
         clean = {k: max(0.0, float(v)) for k, v in data.costs.items() if k in DEFAULT_COSTS}
         set_setting(db, "costs", {**_costs(db), **clean})
+    if data.contact is not None:
+        out = {}
+        for k in CONTACT_KEYS:
+            v = (data.contact.get(k) or "").strip()[:300]
+            if not v:
+                out[k] = ""
+            elif k == "email":
+                if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+                    raise HTTPException(status.HTTP_400_BAD_REQUEST, "bad_email")
+                out[k] = v
+            else:
+                if not re.fullmatch(r"https://[^\s<>\"']+", v):
+                    raise HTTPException(status.HTTP_400_BAD_REQUEST, "bad_link")
+                out[k] = v
+        set_setting(db, "contact", out)
     activity.log(db, "settings_saved", owner.id, request, **data.model_dump(exclude_none=True))
     db.commit()
     return get_app_settings(owner, db)

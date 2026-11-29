@@ -13,7 +13,20 @@ FONTS = {
     "montserrat-extrabold": "Montserrat ExtraBold",
     "montserrat-bold": "Montserrat",
     "bebas": "Bebas Neue Bold",
+    "anton": "Anton",
+    "bangers": "Bangers",
+    "luckiest": "Luckiest Guy",
+    "poppins-black": "Poppins Black",
+    "archivo-black": "Archivo Black",
+    "marker": "Permanent Marker",
+    "bowlby": "Bowlby One SC",
+    "rubik-mono": "Rubik Mono One",
 }
+
+# Word animations. "highlight" only recolours the spoken word; the others also
+# move it; "typewriter" reveals words as they are said; "fade"/"zoom"/"rise"
+# animate the whole line in and highlight like "highlight".
+ANIMATIONS = ("none", "highlight", "pop", "bounce", "shake", "glow", "box", "typewriter", "fade", "zoom", "rise")
 
 PRESETS: dict[str, dict] = {
     "clasico": {"name": "Clásico", "font": "montserrat-black", "size": 78, "text_color": "#FFFFFF",
@@ -28,6 +41,30 @@ PRESETS: dict[str, dict] = {
     "minimal": {"name": "Minimal", "font": "montserrat-bold", "size": 58, "text_color": "#FFFFFF",
                 "highlight_color": "#FFFFFF", "outline_color": "#000000", "outline": 3, "shadow": 1,
                 "uppercase": False, "words_per_line": 5, "animation": "none", "position": "bottom"},
+    "gamer": {"name": "Gamer", "font": "bangers", "size": 96, "text_color": "#FFFFFF",
+              "highlight_color": "#00F0FF", "outline_color": "#120030", "outline": 7, "shadow": 3,
+              "uppercase": True, "words_per_line": 3, "animation": "bounce", "position": "bottom"},
+    "podcast": {"name": "Podcast", "font": "poppins-black", "size": 70, "text_color": "#FFFFFF",
+                "highlight_color": "#7C3AED", "outline_color": "#000000", "outline": 4, "shadow": 0,
+                "uppercase": False, "words_per_line": 3, "animation": "box", "position": "bottom"},
+    "impacto": {"name": "Impacto", "font": "anton", "size": 104, "text_color": "#FFFFFF",
+                "highlight_color": "#FF2D2D", "outline_color": "#000000", "outline": 6, "shadow": 2,
+                "uppercase": True, "words_per_line": 2, "animation": "shake", "position": "middle"},
+    "comic": {"name": "Cómic", "font": "luckiest", "size": 88, "text_color": "#FFFFFF",
+              "highlight_color": "#FFD400", "outline_color": "#1B1B1B", "outline": 8, "shadow": 4,
+              "uppercase": True, "words_per_line": 3, "animation": "glow", "position": "bottom"},
+    "marcador": {"name": "Marcador", "font": "marker", "size": 80, "text_color": "#FFFFFF",
+                 "highlight_color": "#FFB703", "outline_color": "#000000", "outline": 5, "shadow": 2,
+                 "uppercase": False, "words_per_line": 4, "animation": "typewriter", "position": "bottom"},
+    "pro": {"name": "Pro", "font": "archivo-black", "size": 76, "text_color": "#FFFFFF",
+            "highlight_color": "#22D3EE", "outline_color": "#000000", "outline": 5, "shadow": 1,
+            "uppercase": True, "words_per_line": 3, "animation": "zoom", "position": "bottom"},
+    "titular": {"name": "Titular", "font": "bowlby", "size": 74, "text_color": "#FFF7E6",
+                "highlight_color": "#FF6B00", "outline_color": "#000000", "outline": 6, "shadow": 3,
+                "uppercase": True, "words_per_line": 2, "animation": "rise", "position": "middle"},
+    "retro": {"name": "Retro", "font": "rubik-mono", "size": 62, "text_color": "#E9FFFA",
+              "highlight_color": "#FF4FD8", "outline_color": "#18002B", "outline": 6, "shadow": 2,
+              "uppercase": True, "words_per_line": 3, "animation": "fade", "position": "bottom"},
 }
 DEFAULT_STYLE = PRESETS["clasico"]
 
@@ -124,6 +161,9 @@ def build_ass(words: list[dict], style: dict | None, out_size: tuple[int, int], 
         if next_start is not None:
             line_end = min(line_end, next_start)
         texts = [_clean(w["word"], upper) for w in ch]
+        line_in = {"fade": "\\fad(160,0)",
+                   "zoom": "\\fscx60\\fscy60\\t(0,140,\\fscx100\\fscy100)",
+                   "rise": "\\fscy10\\alpha&HFF&\\t(0,160,\\fscy100\\alpha&H00&)"}.get(anim, "")
         if anim == "none":
             lines.append(f"Dialogue: 0,{_ts(ch[0]['start'])},{_ts(line_end)},Default,,0,0,0,,{' '.join(texts)}")
             continue
@@ -135,7 +175,33 @@ def build_ass(words: list[dict], style: dict | None, out_size: tuple[int, int], 
             fx = f"\\c{hl}"
             if anim == "pop":
                 fx += "\\t(0,80,\\fscx115\\fscy115)\\t(80,170,\\fscx100\\fscy100)"
-            parts = [f"{{{fx}}}{t}{{\\r}}" if j == k else t for j, t in enumerate(texts)]
-            lines.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},Default,,0,0,0,,{' '.join(parts)}")
+            elif anim == "bounce":
+                fx += ("\\fscx80\\fscy80\\t(0,90,\\fscx125\\fscy125)\\t(90,170,\\fscx94\\fscy94)"
+                       "\\t(170,240,\\fscx100\\fscy100)")
+            elif anim == "shake":
+                fx += "\\t(0,50,\\frz-7)\\t(50,110,\\frz6)\\t(110,170,\\frz0)\\fscx110\\fscy110"
+            elif anim == "glow":
+                # White word with a blurred halo in the highlight colour.
+                fx = (f"\\c{_ass_color(st['text_color'])}\\3c{hl}\\blur6\\bord{max(4.0, outline * 1.6):.1f}"
+                      "\\t(0,120,\\fscx108\\fscy108)")
+            elif anim == "box":
+                # A thick outline in the highlight colour reads as a box behind the word.
+                fx = f"\\3c{hl}\\bord{max(8.0, size * 0.22):.1f}\\shad0\\c{_ass_color(st['text_color'])}"
+            elif anim == "typewriter":
+                fx = ""
+            # The line's entrance plays on its first word's event; each span gets the
+            # tags because {\\r} after the highlighted word resets everything.
+            enter = line_in if (k == 0 and line_in and anim != "fade") else ""
+            parts = []
+            for j, t in enumerate(texts):
+                if j == k:
+                    tags = enter + fx
+                elif anim == "typewriter" and j > k:
+                    tags = "\\alpha&HFF&"     # not said yet: invisible, keeps the layout
+                else:
+                    tags = enter
+                parts.append(f"{{{tags}}}{t}{{\\r}}" if tags else t)
+            head = f"{{{line_in}}}" if (k == 0 and anim == "fade") else ""
+            lines.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},Default,,0,0,0,,{head}{' '.join(parts)}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

@@ -112,6 +112,8 @@ class RenderOptions(BaseModel):
     music_volume: float = Field(default=0.15, ge=0, le=1)
     logo_id: uuid.UUID | None = None
     logo_position: Literal["top-left", "top-right"] = "top-right"
+    frame_id: uuid.UUID | None = None        # transparent PNG over the whole clip
+    intro_sound_id: uuid.UUID | None = None  # sound effect at the start of every clip
     gameplay: GameplayRects | None = None
     person: int | None = Field(default=None, ge=0)
 
@@ -133,7 +135,8 @@ _HEX = r"^#[0-9a-fA-F]{6}$"
 
 
 class StyleConfig(BaseModel):
-    font: Literal["montserrat-black", "montserrat-extrabold", "montserrat-bold", "bebas"] = "montserrat-black"
+    font: Literal["montserrat-black", "montserrat-extrabold", "montserrat-bold", "bebas", "anton", "bangers",
+                  "luckiest", "poppins-black", "archivo-black", "marker", "bowlby", "rubik-mono"] = "montserrat-black"
     size: int = Field(default=78, ge=30, le=140)
     text_color: str = Field(default="#FFFFFF", pattern=_HEX)
     highlight_color: str = Field(default="#FFE600", pattern=_HEX)
@@ -142,7 +145,8 @@ class StyleConfig(BaseModel):
     shadow: int = Field(default=2, ge=0, le=8)
     uppercase: bool = True
     words_per_line: int = Field(default=3, ge=1, le=6)
-    animation: Literal["none", "highlight", "pop"] = "pop"
+    animation: Literal["none", "highlight", "pop", "bounce", "shake", "glow", "box", "typewriter", "fade", "zoom",
+                       "rise"] = "pop"
     position: Literal["bottom", "middle", "top"] = "bottom"
 
 
@@ -354,6 +358,23 @@ class SocialAccountOut(BaseModel):
     status: str
     last_error: str | None
     created_at: datetime
+    meta: dict = {}
+
+    @field_validator("meta", mode="before")
+    @classmethod
+    def _public_meta(cls, v):   # only the user-facing settings, never ids or tokens
+        v = v or {}
+        return {k: v[k] for k in ("auto", "lives", "videos", "bot") if k in v}
+
+
+class TelegramBotIn(BaseModel):
+    bot_token: str = Field(min_length=10, max_length=200)
+
+
+class TelegramPrefsIn(BaseModel):
+    auto: bool | None = None       # send each new clip automatically
+    lives: bool | None = None      # ... clips from live streams
+    videos: bool | None = None     # ... clips from videos
 
 
 class TelegramIn(BaseModel):

@@ -256,6 +256,7 @@ def resolve_settings(db, user_id: uuid.UUID, options: dict, work: Path) -> Rende
         format=opts.format, layout=opts.layout, framing=opts.framing, subtitles=opts.subtitles,
         style=style, music_path=library_file(opts.music_id, "music"), music_volume=opts.music_volume,
         logo_path=library_file(opts.logo_id, "logo"), logo_position=opts.logo_position,
+        frame_path=library_file(opts.frame_id, "frame"), intro_sound_path=library_file(opts.intro_sound_id, "sound"),
         gameplay=opts.gameplay.model_dump() if opts.gameplay else None, person=opts.person,
     )
 
@@ -285,12 +286,43 @@ def _render_one(db, clip: Clip, asset: MediaAsset, src: Path, vision: dict | Non
     clip.storage_key, clip.thumbnail_key, clip.cover_key = f"{base}.mp4", f"{base}.jpg", f"{base}-cover.jpg"
     clip.layout, clip.version, clip.render_status = layout, version, "ready"
     db.commit()
+    if version == 1:
+        _auto_telegram(db, clip)
     for key in old:   # previous version is no longer referenced
         if key and key not in (clip.storage_key, clip.thumbnail_key, clip.cover_key):
             try:
                 storage.delete_prefix(key)
             except Exception:
                 log.warning("could not delete %s", key)
+
+
+def _auto_telegram(db, clip: Clip) -> None:
+    """New clip -> the user's Telegram bot, when they turned on automatic sending."""
+    from app.models import Publication, SocialAccount
+    from app.worker import enqueue_publish
+
+    try:
+        job = db.get(Job, clip.job_id)
+        kind = "lives" if job is not None and job.source == JobSource.live else "videos"
+        accounts = db.scalars(select(SocialAccount).where(
+            SocialAccount.user_id == clip.user_id, SocialAccount.platform == "telegram",
+            SocialAccount.status == "ok")).all()
+        pubs = []
+        for acc in accounts:
+            m = acc.meta or {}
+            if not m.get("auto") or m.get(kind) is False:
+                continue
+            caption = clip.caption or clip.title or ""
+            pub = Publication(user_id=clip.user_id, clip_id=clip.id, account_id=acc.id, caption=caption,
+                              options={"auto": True}, status="publishing")
+            db.add(pub)
+            pubs.append(pub)
+        db.commit()
+        for pub in pubs:
+            enqueue_publish(pub.id)
+    except Exception:
+        db.rollback()
+        log.warning("auto telegram failed for clip %s", clip.id, exc_info=True)
 
 
 def _edit_plan(db, clip: Clip, work: Path):

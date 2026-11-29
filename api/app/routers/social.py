@@ -16,7 +16,8 @@ from app.deps import get_current_user
 from app.models import Clip, Publication, SocialAccount, User
 from app.redis_client import get_redis
 from app.routers.clips import _own_clip
-from app.schemas import PublicationOut, PublishIn, SocialAccountOut, TelegramIn
+from app.schemas import (PublicationOut, PublishIn, SocialAccountOut, TelegramBotIn, TelegramIn,
+                         TelegramPrefsIn)
 from app.social import meta, telegram, tiktok
 from app.social.crypto import encrypt
 from app.social.http import PlatformError
@@ -119,6 +120,63 @@ def connect_telegram(data: TelegramIn, request: Request, user: User = Depends(ge
         raise HTTPException(status.HTTP_400_BAD_REQUEST, e.code if e.code.startswith("telegram") else "telegram_failed")
     acc = save_accounts(db, user, [found])[0]
     activity.log(db, "social_connected", user.id, request, provider="telegram")
+    db.commit()
+    return acc
+
+
+TG_PENDING = "tg:pending:{}"
+TG_DEFAULTS = {"auto": True, "lives": True, "videos": True}
+
+
+@router.post("/social/telegram/bot")
+def telegram_bot_start(data: TelegramBotIn, user: User = Depends(get_current_user)):
+    """Step 2 of the guided setup: checks the bot's key and returns the link the
+    user opens in Telegram ("Iniciar") so we learn which chat to send clips to."""
+    token = data.bot_token.strip()
+    try:
+        bot = telegram.bot_info(token)
+    except PlatformError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, e.code if e.code.startswith("telegram") else "telegram_failed")
+    code = secrets.token_hex(4)
+    pending = {"token": token, "username": bot["username"], "code": code,
+               "since": int(datetime.now(timezone.utc).timestamp()) - 5}
+    get_redis().set(TG_PENDING.format(user.id), json.dumps(pending), ex=1800)
+    return {"username": bot["username"], "link": f"https://t.me/{bot['username']}?start={code}"}
+
+
+@router.post("/social/telegram/bot/check")
+def telegram_bot_check(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Step 3: once the user pressed "Iniciar" (or wrote anything) to the bot."""
+    raw = get_redis().get(TG_PENDING.format(user.id))
+    if not raw:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "telegram_no_pending")
+    p = json.loads(raw)
+    try:
+        chat = telegram.find_start(p["token"], p["code"], p["since"])
+        if chat is None:
+            return {"connected": False}
+        found = telegram.connect(p["token"], str(chat["id"]))
+    except PlatformError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, e.code if e.code.startswith("telegram") else "telegram_failed")
+    found["meta"] = {**found["meta"], **TG_DEFAULTS, "bot": p["username"]}
+    acc = save_accounts(db, user, [found])[0]
+    get_redis().delete(TG_PENDING.format(user.id))
+    activity.log(db, "social_connected", user.id, request, provider="telegram")
+    db.commit()
+    try:
+        telegram.say(p["token"], str(chat["id"]), "✅ Clipeo está conectado. Aquí te llegarán tus clips con su texto listo para publicar.")
+    except Exception:
+        pass
+    return {"connected": True, "account": SocialAccountOut.model_validate(acc).model_dump(mode="json")}
+
+
+@router.patch("/social/accounts/{account_id}/telegram", response_model=SocialAccountOut)
+def telegram_prefs(account_id: uuid.UUID, data: TelegramPrefsIn, user: User = Depends(get_current_user),
+                   db: Session = Depends(get_db)):
+    acc = _own_account(db, user, account_id)
+    if acc.platform != "telegram":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "not_telegram")
+    acc.meta = {**TG_DEFAULTS, **(acc.meta or {}), **data.model_dump(exclude_none=True)}
     db.commit()
     return acc
 

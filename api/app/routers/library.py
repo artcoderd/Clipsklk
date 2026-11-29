@@ -22,6 +22,8 @@ KINDS = {
     # Editor: stickers/pictures over the video, and short sound effects.
     "image": ({".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}, 10),
     "sound": ({".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg"}, 10),
+    # Frame: a transparent PNG drawn over the whole clip (best at 1080x1920).
+    "frame": ({".png": "image/png", ".webp": "image/webp"}, 10),
 }
 MAX_ITEMS = 50
 
