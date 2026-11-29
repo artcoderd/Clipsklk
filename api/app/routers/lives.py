@@ -158,6 +158,64 @@ def delete_live_project(live_id: uuid.UUID, request: Request, user: User = Depen
     db.commit()
 
 
+def _manifest(live: LiveSession) -> tuple[list[dict], "Path"]:
+    from pathlib import Path
+
+    rec = Path(get_settings().live_dir) / str(live.id) / "rec"
+    try:
+        return json.loads((rec / "manifest.json").read_text()), rec
+    except (OSError, ValueError):
+        return [], rec
+
+
+@router.get("/{live_id}/stream.m3u8")
+def live_playlist(live_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The recording so far as an HLS "event" playlist: the browser plays the
+    live and can scrub back to any moment (the timeline is the recording)."""
+    from fastapi.responses import Response
+
+    live = _own(db, user, live_id)
+    segs, _ = _manifest(live)
+    if not segs:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no_segments")
+    target = max(int(s["duration"]) + 1 for s in segs)
+    lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:EVENT", f"#EXT-X-TARGETDURATION:{target}",
+             "#EXT-X-MEDIA-SEQUENCE:0"]
+    for i, s in enumerate(segs):
+        if i:
+            lines.append("#EXT-X-DISCONTINUITY")   # each segment restarts its timestamps
+        lines += [f"#EXTINF:{s['duration']:.3f},", f"segment/{s['index']}.ts"]
+    if live.status not in ACTIVE:
+        lines.append("#EXT-X-ENDLIST")
+    return Response("\n".join(lines) + "\n", media_type="application/vnd.apple.mpegurl",
+                    headers={"Cache-Control": "no-cache, no-store"})
+
+
+@router.get("/{live_id}/segment/{index}.ts")
+def live_segment(live_id: uuid.UUID, index: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from fastapi.responses import FileResponse
+
+    live = _own(db, user, live_id)
+    segs, rec = _manifest(live)
+    seg = next((s for s in segs if s["index"] == index), None)
+    path = (rec / seg["file"]) if seg else None
+    if path is None or not path.is_file() or path.parent != rec:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    return FileResponse(path, media_type="video/mp2t", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/{live_id}/recording")
+def live_recording(live_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """After the stream: the full recording (kept when the best-of was made)."""
+    from app.routers.clips import _serve
+
+    live = _own(db, user, live_id)
+    job = db.get(Job, live.final_job_id) if live.final_job_id else None
+    if job is None or not job.storage_key:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    return _serve(job.storage_key, "video/mp4")
+
+
 @router.get("/{live_id}/events")
 async def live_events(live_id: uuid.UUID, request: Request, user: User = Depends(get_current_user),
                       db: Session = Depends(get_db)):

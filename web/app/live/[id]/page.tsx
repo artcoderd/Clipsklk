@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { ActivityChart } from "@/components/ActivityChart";
+import { LivePlayer } from "@/components/live/LivePlayer";
 import { ClipCard } from "@/components/ClipCard";
 import { ClipEditor } from "@/components/ClipEditor";
 import { PublishSheet } from "@/components/PublishSheet";
@@ -34,6 +35,7 @@ export default function LivePage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Clip | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [moments, setMoments] = useState<Clip[]>([]);   // every clip, also those still being made
 
   const upsert = useCallback((c: Clip) => {
     setClips((prev) => [c, ...prev.filter((p) => p.id !== c.id)].sort((a, b) => b.index - a.index));
@@ -62,6 +64,16 @@ export default function LivePage() {
     const t = setInterval(() => rendering.split(",").forEach((cid) => api<Clip>(`/clips/${cid}`).then(upsert).catch(() => {})), 3000);
     return () => clearInterval(t);
   }, [rendering, upsert]);
+
+  // The timeline also shows clips that are still being cut/rendered.
+  useEffect(() => {
+    if (!live?.job_id) return;
+    const load = () => api<Clip[]>(`/jobs/${live.job_id}/clips?pending=true`).then(setMoments).catch(() => {});
+    load();
+    if (!ACTIVE.has(live.status)) return;
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [live?.job_id, live?.status, clips.length]);
 
   // A ticking clock between server updates.
   useEffect(() => {
@@ -108,7 +120,7 @@ export default function LivePage() {
   const dot = live.status === "recording" ? "bg-red-500 animate-pulse" : active ? "bg-amber-400" : "bg-white/30";
 
   return (
-    <Shell user={user}>
+    <Shell user={user} wide>
       <Link href="/" className="mb-4 inline-block text-sm text-white/60 hover:text-white">← Volver</Link>
       <Card className="mb-5 space-y-5">
         <div className="flex items-start justify-between gap-3">
@@ -133,6 +145,10 @@ export default function LivePage() {
           {active && <Button variant="danger" onClick={stop} className="!min-h-10 shrink-0 !px-3 text-sm">Terminar</Button>}
         </div>
 
+        <LivePlayer liveId={id} active={active} recorded={Math.max(elapsed, live.recorded_seconds)}
+                    clips={[...clips, ...moments.filter((m) => !clips.some((c) => c.id === m.id))]}
+                    onSelect={(cid) => { const el = document.getElementById(`clip-${cid}`); el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                         el?.animate([{ outline: "4px solid #f472b6" }, { outline: "4px solid transparent" }], { duration: 1600 }); }} />
         {active && (
           <>
             <button
@@ -194,9 +210,9 @@ export default function LivePage() {
         </p>
       ) : (
         <section className="grid gap-4 sm:grid-cols-2">
-          {clips.map((c) => <ClipCard key={c.id} clip={c} title="Directo" onEdit={() => setEditing(c)} onChange={upsert}
+          {clips.map((c) => <div key={c.id} id={`clip-${c.id}`} className="rounded-3xl"><ClipCard clip={c} title="Directo" onEdit={() => setEditing(c)} onChange={upsert}
                                       aiAvailable={false} pubs={social.pubs.filter((p) => p.clip_id === c.id)}
-                                      accounts={social.accounts} onPublish={() => setPublishing(c)} />)}
+                                      accounts={social.accounts} onPublish={() => setPublishing(c)} /></div>)}
         </section>
       )}
       {publishing && <PublishSheet clip={publishing} accounts={social.accounts} status={social.status}

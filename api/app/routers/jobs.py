@@ -140,10 +140,14 @@ def delete_project(job_id: uuid.UUID, request: Request, user: User = Depends(get
 
 
 @router.get("/{job_id}/clips", response_model=list[ClipOut])
-def list_clips(job_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_clips(job_id: uuid.UUID, pending: bool = False, user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    """The project's clips. With pending=true, also the ones still being cut (live timeline)."""
     _own_job(db, user, job_id)
-    return db.scalars(select(Clip).where(Clip.job_id == job_id, Clip.storage_key.is_not(None))
-                      .order_by(Clip.score.desc(), Clip.index)).all()
+    q = select(Clip).where(Clip.job_id == job_id)
+    if not pending:
+        q = q.where(Clip.storage_key.is_not(None))
+    return db.scalars(q.order_by(Clip.score.desc(), Clip.index)).all()
 
 
 @router.post("/{job_id}/more", response_model=JobOut)

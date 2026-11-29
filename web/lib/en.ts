@@ -102,6 +102,10 @@ export const EN: Record<string, string> = {
   "¿Eliminar este proyecto con todos sus clips? Se libera el espacio y no se puede deshacer.": "Delete this project with all its clips? It frees the space and can't be undone.",
   "Eliminar proyecto": "Delete project", "Termina el directo antes de borrarlo.": "End the live stream before deleting it.",
   "Publicar → Telegram": "Publish → Telegram",
+  "● EN VIVO": "● LIVE", "▶▶ Ir al directo": "▶▶ Go live", "Grabación": "Recording", "Línea de tiempo": "Timeline",
+  "🔇 Activar sonido": "🔇 Unmute", "🔊 Silenciar": "🔊 Mute", "Cargando el directo…": "Loading the stream…",
+  "Esperando los primeros segundos del directo…": "Waiting for the first seconds of the stream…",
+  "La grabación del directo ya no está disponible.": "The stream recording is no longer available.",
   "Se aplican a tu bot en cuanto lo conectes.": "They apply to your bot as soon as you connect it.",
   "Borrar de Clipeo cuando llegue bien a Telegram": "Delete from Clipeo once it reaches Telegram",
   "Para que los clips no llenen el espacio. Solo se borra si Telegram confirma que lo recibió.": "So clips don't fill up your space. It's only deleted once Telegram confirms it got it.",
@@ -458,6 +462,7 @@ const t = (s: string) => EN[s] ?? LAYOUTS[s] ?? s;
 export const EN_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) seleccionados?$/, (m) => `${m[1]} selected`],
   [/^(\d+) clips?$/, (m) => `${m[1]} clip${m[1] === "1" ? "" : "s"}`],
+  [/^(\d+) clips? · ([\d:]+)$/, (m) => `${m[1]} clip${m[1] === "1" ? "" : "s"} · ${m[2]}`],
   [/^🗑 Eliminar \((\d+)\)$/, (m) => `🗑 Delete (${m[1]})`],
   [/^✓ (\d+) conectadas?$/, (m) => `✓ ${m[1]} connected`],
   [/^¡Conectado! (\d+) cuentas? añadidas?\.$/, (m) => `Connected! ${m[1]} account${m[1] === "1" ? "" : "s"} added.`],

@@ -33,6 +33,7 @@ services:
       STORAGE_DIR: /data/storage
     volumes:
       - storage:/data/storage
+      - live:/data/live:ro       # to play live streams in the browser while they record
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

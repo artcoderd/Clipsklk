@@ -249,3 +249,36 @@ def test_telegram_delete_after_sending(client, clip, fake):  # noqa: F811
     db.close()
     tasks.publish_post.run(str(pub.id))          # Telegram confirms -> the clip is removed
     assert client.get(f"/jobs/{job['id']}/clips").json() == []
+
+
+def test_live_hls_playlist_and_segments(client):
+    import json as _json
+    from app.config import get_settings
+    from app.models import LiveSession
+    make_user("h@x.com")
+    login(client, "h@x.com")
+    live = client.post("/lives", json={"url": "https://www.twitch.tv/someone"}).json()
+    assert client.get(f"/lives/{live['id']}/stream.m3u8").status_code == 404     # nothing recorded yet
+    rec = Path(get_settings().live_dir) / live["id"] / "rec"
+    rec.mkdir(parents=True, exist_ok=True)
+    (rec / "s0_000000.ts").write_bytes(b"\x47" * 188 * 4)
+    (rec / "s0_000001.ts").write_bytes(b"\x47" * 188 * 4)
+    (rec / "manifest.json").write_text(_json.dumps([
+        {"index": 0, "file": "s0_000000.ts", "duration": 10.0, "start": 0.0, "wall_start": 1.0},
+        {"index": 1, "file": "s0_000001.ts", "duration": 9.6, "start": 10.0, "wall_start": 11.0}]))
+    pl = client.get(f"/lives/{live['id']}/stream.m3u8").text
+    assert "#EXT-X-PLAYLIST-TYPE:EVENT" in pl and "segment/1.ts" in pl and "#EXT-X-DISCONTINUITY" in pl
+    assert "#EXT-X-ENDLIST" not in pl                               # still recording
+    r = client.get(f"/lives/{live['id']}/segment/1.ts")
+    assert r.status_code == 200 and r.headers["content-type"] == "video/mp2t"
+    assert client.get(f"/lives/{live['id']}/segment/7.ts").status_code == 404
+    db = SessionLocal()
+    db.get(LiveSession, __import__("uuid").UUID(live["id"])).status = "ended"
+    db.commit()
+    db.close()
+    assert "#EXT-X-ENDLIST" in client.get(f"/lives/{live['id']}/stream.m3u8").text
+    # Someone else can't watch it
+    client.cookies.clear()
+    make_user("o@x.com")
+    login(client, "o@x.com")
+    assert client.get(f"/lives/{live['id']}/stream.m3u8").status_code == 404
