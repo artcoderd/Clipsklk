@@ -62,7 +62,7 @@ services:
     image: clipsklk-worker          # same image as `worker` (built there)
     pull_policy: never
     restart: unless-stopped
-    command: celery -A app.worker.celery_app worker -Q live --loglevel=info --concurrency=4 --prefetch-multiplier=1 -n live@%h
+    command: celery -A app.worker.celery_app worker -Q live --loglevel=info --concurrency=10 --prefetch-multiplier=1 -n live@%h
     env_file: .env
     environment: *backend-env
     volumes:

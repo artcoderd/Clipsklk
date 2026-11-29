@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import activity
-from app.billing import (DEFAULT_COSTS, balance, get_setting, grant, period_after, set_setting, signup_open,
+from app.billing import (DEFAULT_COSTS, balance, get_setting, grant, max_lives, period_after, set_setting, signup_open,
                          subscription)
 from app.db import get_db
 from app.deps import require_admin, require_owner
@@ -206,13 +206,15 @@ def contact(db: Session) -> dict:
 def get_app_settings(_: User = Depends(require_admin), db: Session = Depends(get_db)):
     from app.config import get_settings
     return {"public_signup": signup_open(db), "costs": _costs(db), "contact": contact(db),
-            "web_url_es": get_settings().web_url_es}
+            "web_url_es": get_settings().web_url_es, "max_lives": max_lives(db),
+            "live_slots": get_settings().live_worker_slots}
 
 
 class SettingsIn(BaseModel):
     public_signup: bool | None = None
     costs: dict[str, float] | None = None
     contact: dict[str, str] | None = None
+    max_lives: int | None = None
 
 
 @router.put("/settings")
@@ -220,6 +222,9 @@ def put_app_settings(data: SettingsIn, request: Request, owner: User = Depends(r
                      db: Session = Depends(get_db)):
     if data.public_signup is not None:
         set_setting(db, "public_signup", data.public_signup)
+    if data.max_lives is not None:
+        from app.config import get_settings
+        set_setting(db, "max_lives", max(1, min(int(data.max_lives), get_settings().live_worker_slots)))
     if data.costs is not None:
         clean = {k: max(0.0, float(v)) for k, v in data.costs.items() if k in DEFAULT_COSTS}
         set_setting(db, "costs", {**_costs(db), **clean})

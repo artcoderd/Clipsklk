@@ -57,7 +57,8 @@ class Settings(BaseSettings):
     live_max_hours: float = 12.0
     live_offline_grace_minutes: float = 10.0   # give up after this long without video
     live_max_auto_clips_per_hour: int = 12
-    max_lives_per_user: int = 1
+    max_lives_per_user: int = 3   # default; the owner changes it in the panel
+    live_worker_slots: int = 10   # = --concurrency of live-worker (docker-compose.yml)
     # Also accept plain .m3u8 links (your own encoder/CDN). Off by default.
     live_allow_generic_hls: bool = False
     twitch_irc_host: str = "irc.chat.twitch.tv"

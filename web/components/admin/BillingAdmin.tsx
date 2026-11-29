@@ -31,7 +31,7 @@ type PlanRow = {
   max_active_jobs: number; stripe_price_id: string | null; active: boolean; sort: number;
 };
 type PackRow = { id: string; name: string; minutes: number; price_label: string; price_cents: number; stripe_price_id: string | null; active: boolean };
-type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string> };
+type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number };
 const CONTACT_LABELS: [string, string, string][] = [
   ["whatsapp_group", "Grupo de WhatsApp (actualizaciones)", "https://chat.whatsapp.com/…"],
   ["instagram", "Instagram", "https://instagram.com/tu_cuenta"],
@@ -288,6 +288,19 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
             </span>
             <input type="checkbox" className="h-6 w-6" disabled={!isOwner} checked={settings.public_signup}
               onChange={(e) => saveSettings({ public_signup: e.target.checked })} aria-label="Registro público" />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block">Directos a la vez por persona</span>
+              <span className="text-xs text-white/50">Cuántos en vivo puede grabar cada usuario al mismo tiempo (tú incluido).</span>
+            </span>
+            <select className="rounded-xl border border-white/10 bg-white/5 px-3 py-2" disabled={!isOwner}
+              value={settings.max_lives ?? 3} aria-label="Directos a la vez por persona"
+              onChange={(e) => saveSettings({ max_lives: +e.target.value })}>
+              {Array.from({ length: settings.live_slots ?? 10 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n} className="bg-neutral-900">{n}</option>
+              ))}
+            </select>
           </label>
           {isOwner && (
             <div className="space-y-2">

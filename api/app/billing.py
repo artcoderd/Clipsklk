@@ -168,6 +168,16 @@ def period_after(start: datetime, months: int) -> datetime:
     return start + timedelta(days=30 * months)
 
 
+def max_lives(db: Session) -> int:
+    """How many lives one person can record at the same time (owner sets it in the panel)."""
+    from app.config import get_settings
+    s = get_settings()
+    v = get_setting(db, "max_lives", None)
+    if v is None:
+        v = max(3, s.max_lives_per_user)
+    return max(1, min(int(v), s.live_worker_slots))
+
+
 def signup_open(db: Session) -> bool:
     """Public sign-up: off by default; the owner turns it on from the panel."""
     from app.config import get_settings

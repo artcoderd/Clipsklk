@@ -278,7 +278,7 @@ const MESSAGES: Record<string, string> = {
   not_authenticated: "Inicia sesión para continuar.",
   job_busy: "Este proyecto todavía se está procesando.",
   unsupported_live_url: "Pega el link de un directo de YouTube, Twitch, Kick o TikTok.",
-  too_many_lives: "Ya estás grabando un directo. Termínalo antes de empezar otro.",
+  too_many_lives: "Llegaste al máximo de directos grabando a la vez. Termina uno o sube el límite en Panel → Ajustes.",
   live_not_active: "Este directo ya terminó.",
   ai_not_configured: "La IA no está configurada en el servidor.",
   edit_too_short: "El clip editado tiene que durar al menos 1 segundo.",

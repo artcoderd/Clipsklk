@@ -345,3 +345,24 @@ def test_spain_entry_ip_and_invitation_link(client, monkeypatch):
     main = client.post("/admin/invitations", json={"email": "mx@x.com", "send_email": False}).json()
     assert not main["link"].startswith("https://es.")
     assert client.get("/admin/settings").json()["web_url_es"] == "https://es.clipeo.us"
+
+
+def test_several_lives_at_once(client):
+    make_user("multi@x.com")
+    login(client, "multi@x.com")
+    urls = [f"https://www.twitch.tv/canal{i}" for i in range(5)]
+    for u in urls[:3]:                                  # default: 3 at the same time
+        assert client.post("/lives", json={"url": u}).status_code == 201
+    assert client.post("/lives", json={"url": urls[3]}).json()["detail"] == "too_many_lives"
+    # The owner raises the limit from the panel
+    client.cookies.clear()
+    owner = make_user("boss@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    assert client.get("/admin/settings").json()["max_lives"] == 3
+    assert client.put("/admin/settings", json={"max_lives": 99}).json()["max_lives"] == 10   # capped by worker slots
+    assert client.put("/admin/settings", json={"max_lives": 5}).json()["max_lives"] == 5
+    client.cookies.clear()
+    login(client, "multi@x.com")
+    assert client.post("/lives", json={"url": urls[3]}).status_code == 201
+    assert client.post("/lives", json={"url": urls[4]}).status_code == 201
+    assert len(client.get("/lives").json()) == 5

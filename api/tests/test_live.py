@@ -80,7 +80,6 @@ def test_live_session_end_to_end(client, stream, chat, stubs):
                                     "sensitivity": "normal"})
     assert r.status_code == 201, r.text
     live = r.json()
-    assert client.post("/lives", json={"url": stream.url}).json()["detail"] == "too_many_lives"
 
     th = threading.Thread(target=LiveController(live["id"]).run, daemon=True)
     th.start()
