@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/lives", tags=["live"])
 
 ACTIVE = ("starting", "waiting", "recording", "reconnecting")
 LIVE_PLATFORMS = {"youtube", "twitch", "kick", "tiktok"}
-STALE = timedelta(minutes=2)
+STALE = timedelta(minutes=5)   # no heartbeat for this long: the recorder is gone
 
 
 def _aware(dt: datetime) -> datetime:
@@ -114,6 +115,42 @@ def clip_now(live_id: uuid.UUID, data: ClipNowIn, user: User = Depends(get_curre
     if live.status not in ACTIVE:
         raise HTTPException(status.HTTP_409_CONFLICT, "live_not_active")
     _command(live.id, {"type": "clip_now", "wall": time.time(), "seconds": data.seconds})
+    return {"ok": True}
+
+
+class BestClipsIn(BaseModel):
+    count: int = Field(ge=1, le=20)
+    seconds: int | None = Field(default=None, ge=10, le=180)
+
+
+class RangeClipIn(BaseModel):
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+
+
+@router.post("/{live_id}/best", status_code=202)
+def best_clips(live_id: uuid.UUID, data: BestClipsIn, user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    """"Sacar 5/10 clips": the best moments of everything recorded so far."""
+    live = _own(db, user, live_id)
+    if live.status not in ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "live_not_active")
+    if live.recorded_seconds < 20:
+        raise HTTPException(status.HTTP_409_CONFLICT, "live_too_short")
+    _command(live.id, {"type": "best", "count": data.count, "seconds": data.seconds})
+    return {"ok": True}
+
+
+@router.post("/{live_id}/range", status_code=202)
+def range_clip(live_id: uuid.UUID, data: RangeClipIn, user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    """A clip of exactly the part chosen on the timeline."""
+    live = _own(db, user, live_id)
+    if live.status not in ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "live_not_active")
+    if not 3 <= data.end - data.start <= 180:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "bad_range")
+    _command(live.id, {"type": "range", "start": data.start, "end": data.end})
     return {"ok": True}
 
 

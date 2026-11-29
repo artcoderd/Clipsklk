@@ -546,6 +546,53 @@ def run_live(self, session_id: str) -> None:
             db.close()
 
 
+def resume_lost_lives() -> list[str]:
+    """Live streams that were recording when the live worker stopped (an update,
+    a restart): start their controllers again, they continue where they were."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import LiveSession
+
+    db = SessionLocal()
+    resumed = []
+    try:
+        now = datetime.now(timezone.utc)
+        s = get_settings()
+        rows = db.scalars(select(LiveSession).where(
+            LiveSession.started_at > now - timedelta(hours=s.live_max_hours),
+            (LiveSession.status.in_(("starting", "waiting", "recording", "reconnecting")))
+            | ((LiveSession.status == "failed") & (LiveSession.error == "live_lost")))).all()
+        for live in rows:
+            beat = live.heartbeat_at if live.heartbeat_at is None or live.heartbeat_at.tzinfo else \
+                live.heartbeat_at.replace(tzinfo=timezone.utc)
+            if beat is not None and now - beat < timedelta(seconds=45):
+                continue                       # its controller is still alive somewhere
+            live.status, live.error = "reconnecting", None
+            resumed.append(str(live.id))
+        db.commit()
+    finally:
+        db.close()
+    for sid in resumed:
+        run_live.delay(sid)
+    return resumed
+
+
+def _on_worker_ready(sender=None, **kwargs) -> None:
+    name = str(getattr(sender, "hostname", "") or "")
+    if name.startswith("live@"):
+        try:
+            ids = resume_lost_lives()
+            if ids:
+                log.info("resumed live streams: %s", ids)
+        except Exception:
+            log.exception("could not resume live streams")
+
+
+from celery.signals import worker_ready  # noqa: E402
+
+worker_ready.connect(_on_worker_ready)
+
+
 def _snap(t: float, edges: list[float], limit: float) -> float:
     near = [e for e in edges if abs(e - t) <= limit]
     return min(near, key=lambda e: abs(e - t)) if near else t

@@ -165,6 +165,43 @@ class LiveDetector:
         self.last = parts
         return parts
 
+    def best(self, n: int, clip_seconds: float, avoid: list[tuple[float, float]]) -> list[tuple[float, float, list[str], float]]:
+        """The `n` strongest moments of everything recorded so far (looking at
+        the whole recording, not just the past), as clip windows that don't
+        overlap each other or the clips already made."""
+        total = len(self.audio.loud)
+        if total < 10:
+            return []
+        sig = signals(np.array(self.audio.loud, np.float32), np.array(self.audio.centroid, np.float32),
+                      np.array(self.audio.periodic, np.float32), causal=False)
+        chat = [self.chat_at(s) for s in range(total)]
+        parts = {k: np.array(sig[k], np.float32) for k in ("laugh", "scream", "volume")}
+        parts["chat"] = chat_scores(np.array([c[0] for c in chat], np.float32), np.array([c[1] for c in chat], np.float32),
+                                    np.array([c[2] for c in chat], bool))
+        interest = np.convolve(combine(parts["laugh"], parts["scream"], parts["volume"], parts["chat"]),
+                               np.ones(3) / 3, mode="same")
+        taken = list(avoid)
+        out = []
+        min_len = max(3.0, 0.6 * clip_seconds)
+        for s in np.argsort(-interest, kind="stable"):
+            if len(out) >= n:
+                break
+            # The free stretch around this second (between clips already taken)...
+            lo = max([b for a, b in taken if b <= s] + [0.0])
+            hi = min([a for a, b in taken if a > s] + [float(total)])
+            if any(a <= s < b for a, b in taken) or hi - lo < min_len:
+                continue
+            # ...and the clip placed in it with the build-up before the moment.
+            length = min(clip_seconds, hi - lo)
+            start = min(max(lo, float(s) - 0.7 * length), hi - length)
+            end = start + length
+            reasons = [name for name, key, lim in (("risas", "laugh", 0.5), ("gritos", "scream", 0.5),
+                                                   ("volumen", "volume", 0.6), ("chat", "chat", 0.5))
+                       if parts[key][max(0, s - 3):s + 4].max() >= lim] or ["emoción"]
+            taken.append((start, end))
+            out.append((start, end, reasons, float(interest[s])))
+        return sorted(out)
+
     def feed(self, samples: np.ndarray) -> list[Peak]:
         n = self.audio.add(samples)
         if n <= self.scanned:

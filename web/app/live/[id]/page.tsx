@@ -145,7 +145,7 @@ export default function LivePage() {
           {active && <Button variant="danger" onClick={stop} className="!min-h-10 shrink-0 !px-3 text-sm">Terminar</Button>}
         </div>
 
-        <LivePlayer liveId={id} active={active} recorded={Math.max(elapsed, live.recorded_seconds)}
+        <LivePlayer liveId={id} active={active} recorded={Math.max(elapsed, live.recorded_seconds)} clipSeconds={live.clip_duration}
                     clips={[...clips, ...moments.filter((m) => !clips.some((c) => c.id === m.id))]}
                     onSelect={(cid) => { const el = document.getElementById(`clip-${cid}`); el?.scrollIntoView({ behavior: "smooth", block: "center" });
                                          el?.animate([{ outline: "4px solid #f472b6" }, { outline: "4px solid transparent" }], { duration: 1600 }); }} />

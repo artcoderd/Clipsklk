@@ -72,7 +72,7 @@ class LiveController:
         self.root = Path(s.live_dir) / session_id
         self.rec_dir = self.root / "rec"
         self.stop = threading.Event()
-        self.timeline = Timeline(self.rec_dir)
+        self.timeline = Timeline.load(self.rec_dir)     # resuming after a restart keeps what was recorded
         self.meter = ChatMeter()
         self.chat_status = "none"
         self.status = "starting"
@@ -130,6 +130,20 @@ class LiveController:
             self.chat_status = st
             self._db_update(chat_status=st)
 
+        # Resuming (the worker restarted): catch the detector up on what's recorded,
+        # without re-making the clips of that part.
+        for seg in list(self.timeline.segments):
+            try:
+                detector.feed(segment_samples(self.rec_dir / seg.file))
+            except Exception:
+                log.warning("could not re-read segment %s", seg.file)
+        if self.timeline.segments:
+            clipper.last_peak = len(detector.audio.loud)
+
+        # Heartbeat in its own thread: the main loop can be slow on a busy machine
+        # (cutting clips, CPU taken by renders) and must not look "lost".
+        threading.Thread(target=self._heartbeat, name="heartbeat", daemon=True).start()
+
         chat = make_chat(platform, url, self.meter.add, on_chat_status, self.stop)
         if chat:
             threading.Thread(target=chat.run, name="chat", daemon=True).start()
@@ -155,6 +169,16 @@ class LiveController:
                         self.stop.set()
                     elif cmd["type"] == "clip_now":
                         clip_now.append((cmd["wall"], int(cmd["seconds"])))
+                    elif cmd["type"] == "range":
+                        # Manual clip chosen on the timeline in the browser.
+                        a, b = float(cmd["start"]), float(cmd["end"])
+                        if 0 <= a < b:
+                            self.pending_clips.append((a, min(b, a + 180), ["manual"], 1.0))
+                    elif cmd["type"] == "best":
+                        # "Sacar N clips": the best moments of everything recorded so far.
+                        avoid = self._made_ranges(job_id) + [(p[0], p[1]) for p in self.pending_clips]
+                        for item in detector.best(int(cmd["count"]), float(cmd.get("seconds") or clipper.clip_seconds), avoid):
+                            self.pending_clips.append(item)
                     elif cmd["type"] == "settings":
                         if "auto_clips" in cmd:
                             self.auto = bool(cmd["auto_clips"])
@@ -204,14 +228,38 @@ class LiveController:
                     publish(self.sid, "activity", self._activity(detector))
                 if now - last_beat >= 10:
                     last_beat = now
-                    self._db_update(recorded_seconds=round(self.timeline.duration, 1),
-                                    heartbeat_at=datetime.now(timezone.utc))
+                    self._db_update(recorded_seconds=round(self.timeline.duration, 1))
                 if not segs:
                     time.sleep(0.5)
         finally:
             self.stop.set()
             rec_thread.join(timeout=60)
         self._finish("no_minutes" if out_of_minutes else result.get("reason", "stopped"), user_id)
+
+    def _heartbeat(self) -> None:
+        while not self.stop.is_set():
+            try:
+                db = SessionLocal()
+                try:
+                    live = db.get(LiveSession, uuid.UUID(self.sid))
+                    if live is not None:
+                        live.heartbeat_at = datetime.now(timezone.utc)
+                        live.recorded_seconds = round(self.timeline.duration, 1)
+                        if live.status == "failed" and live.error == "live_lost":
+                            live.status, live.error = self.status, None   # it was only slow, not lost
+                        db.commit()
+                finally:
+                    db.close()
+            except Exception:
+                log.warning("heartbeat failed", exc_info=True)
+            self.stop.wait(10)
+
+    def _made_ranges(self, job_id) -> list[tuple[float, float]]:
+        db = SessionLocal()
+        try:
+            return [(c.offset + c.start, c.offset + c.end) for c in db.query(Clip).filter(Clip.job_id == job_id)]
+        finally:
+            db.close()
 
     def _queue_segment(self, seg: Segment) -> None:
         with self.seg_lock:

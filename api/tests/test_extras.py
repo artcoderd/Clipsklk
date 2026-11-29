@@ -282,3 +282,44 @@ def test_live_hls_playlist_and_segments(client):
     make_user("o@x.com")
     login(client, "o@x.com")
     assert client.get(f"/lives/{live['id']}/stream.m3u8").status_code == 404
+
+
+def test_detector_best_moments_avoid_existing():
+    from app.live.detector import AutoClipper, LiveDetector
+    det = LiveDetector(lambda s: (0, 0, False), AutoClipper(clip_seconds=10))
+    rng = np.random.default_rng(0)
+    sr = 16000
+    audio = []
+    for sec in range(120):                       # quiet talk with two loud bursts
+        amp = 0.6 if sec in (30, 31, 32, 80, 81) else 0.03
+        audio.append(rng.normal(0, amp, sr).astype(np.float32))
+    det.feed(np.concatenate(audio))
+    got = det.best(3, 10, avoid=[(75.0, 90.0)])
+    assert len(got) == 3
+    assert any(a <= 31 <= b for a, b, _, _ in got)          # the first burst is picked
+    assert not any(a < 90 and b > 75 for a, b, _, _ in got)  # the clipped part is avoided
+    spans = sorted((a, b) for a, b, _, _ in got)
+    assert all(a2 >= b1 for (a1, b1), (a2, b2) in zip(spans, spans[1:]))
+
+
+def test_resume_lost_lives(client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from app.models import LiveSession
+    started = []
+    monkeypatch.setattr(tasks.run_live, "delay", lambda sid: started.append(sid))
+    make_user("r@x.com")
+    login(client, "r@x.com")
+    a = client.post("/lives", json={"url": "https://www.twitch.tv/uno"}).json()
+    db = SessionLocal()
+    row = db.get(LiveSession, __import__("uuid").UUID(a["id"]))
+    row.status, row.heartbeat_at = "recording", datetime.now(timezone.utc) - timedelta(minutes=3)
+    db.commit()
+    db.close()
+    assert tasks.resume_lost_lives() == [a["id"]] and started == [a["id"]]
+    assert client.get(f"/lives/{a['id']}").json()["status"] == "reconnecting"
+    # A live whose controller is still beating is left alone
+    db = SessionLocal()
+    db.get(LiveSession, __import__("uuid").UUID(a["id"])).heartbeat_at = datetime.now(timezone.utc)
+    db.commit()
+    db.close()
+    assert tasks.resume_lost_lives() == []

@@ -107,11 +107,24 @@ def test_live_session_end_to_end(client, stream, chat, stubs):
     assert client.post(f"/lives/{live['id']}/clip", json={"seconds": 15}).status_code == 202
     wait_for(lambda: len(rendered) >= 2, 40)
 
+    # A part chosen by hand on the timeline.
+    assert client.post(f"/lives/{live['id']}/range", json={"start": 1, "end": 2}).json()["detail"] == "bad_range"
+    assert client.post(f"/lives/{live['id']}/range", json={"start": 5, "end": 15}).status_code == 202
+    wait_for(lambda: len(rendered) >= 3, 40)
+    # "Sacar 2 clips": the best moments so far that aren't clipped yet.
+    assert client.post(f"/lives/{live['id']}/best", json={"count": 2, "seconds": 10}).status_code == 202
+    wait_for(lambda: len(rendered) >= 5, 40)
+
     # The video worker renders them (on its own source, transcribed + reframed).
     for cid in rendered:
         tasks.make_live_clip.run(cid)
     clips = client.get(f"/jobs/{live['job_id']}/clips").json()
-    assert len(clips) == 2 and all(c["render_status"] == "ready" for c in clips)
+    assert len(clips) == 5 and all(c["render_status"] == "ready" for c in clips)
+    manual = next(c for c in clips if "manual" in c["reasons"])
+    assert abs(manual["offset"] + manual["start"] - 5) < 1.5 and 9 <= manual["duration"] <= 11.5
+    spans = sorted((c["offset"] + c["start"], c["offset"] + c["end"]) for c in clips
+                   if "manual" not in c["reasons"] and "clip ahora" not in c["reasons"])
+    assert all(a2 >= b1 - 0.5 for (a1, b1), (a2, b2) in zip(spans, spans[1:]))   # best clips don't overlap
     now = next(c for c in clips if "clip ahora" in c["reasons"])
     assert 14 <= now["duration"] <= 19
     assert now["offset"] > 0               # position within the broadcast

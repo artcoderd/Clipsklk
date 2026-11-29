@@ -251,6 +251,8 @@ export class ApiError extends Error {
 
 const MESSAGES: Record<string, string> = {
   live_active: "Termina el directo antes de borrarlo.",
+  live_too_short: "Graba al menos 20 segundos antes de sacar clips.",
+  bad_range: "Elige una parte de entre 3 segundos y 3 minutos.",
   bad_link: "Los enlaces tienen que empezar por https://",
   bad_email: "Ese correo no es válido.",
   telegram_no_pending: "Primero pega la clave de tu bot.",
@@ -443,6 +445,7 @@ export const REASON_LABELS: Record<string, string> = {
   persona: "👤 Persona elegida",
   chat: "💬 Chat",
   "clip ahora": "⚡ ¡Clip ahora!",
+  manual: "✂️ Manual",
   IA: "✨ IA",
 };
 

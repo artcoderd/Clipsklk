@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { fmtTime, REASON_LABELS, type Clip } from "@/lib/api";
+import { api, errorMessage, fmtTime, REASON_LABELS, type Clip } from "@/lib/api";
+import { useLang } from "@/lib/i18n";
 
 const COLORS: Record<string, string> = {
   risas: "#facc15", gritos: "#f87171", volumen: "#fb923c", "emoción": "#f97316", chat: "#22d3ee",
-  "clip ahora": "#f472b6", "conversación": "#a78bfa", IA: "#c084fc",
+  "clip ahora": "#f472b6", "conversación": "#a78bfa", IA: "#c084fc", manual: "#34d399",
 };
 const colorOf = (c: Clip) => COLORS[c.reasons?.[0] ?? ""] ?? "#e879f9";
 
@@ -14,8 +15,8 @@ type HlsLike = { destroy: () => void; liveSyncPosition?: number | null };
 
 /** The stream playing in the page (what Clipeo is recording, with the chance to
  * go back), and a timeline where every clip appears in the moment it came from. */
-export function LivePlayer({ liveId, active, recorded, clips, onSelect }: {
-  liveId: string; active: boolean; recorded: number; clips: Clip[]; onSelect: (id: string) => void;
+export function LivePlayer({ liveId, active, recorded, clips, onSelect, clipSeconds = 45 }: {
+  liveId: string; active: boolean; recorded: number; clips: Clip[]; onSelect: (id: string) => void; clipSeconds?: number;
 }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const hls = useRef<HlsLike | null>(null);
@@ -142,10 +143,56 @@ export function LivePlayer({ liveId, active, recorded, clips, onSelect }: {
     if (!v) return;
     seek(liveEnd(v) - 6);
   };
-  const onBar = (e: React.MouseEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    seek(((e.clientX - r.left) / r.width) * total);
+  // --- Timeline view (zoom + pan) and selection by dragging -------------------
+  const { t } = useLang();
+  const [zoom, setZoom] = useState<number>(0);          // visible seconds; 0 = everything
+  const [panEnd, setPanEnd] = useState<number | null>(null);   // null = follow the live end
+  const [sel, setSel] = useState<[number, number] | null>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const drag = useRef<{ x: number; t: number; moved: boolean } | null>(null);
+  const span = zoom && zoom < total ? zoom : total;
+  const v1 = Math.min(total, Math.max(span, panEnd ?? total));
+  const v0 = Math.max(0, v1 - span);
+  const pct = (x: number) => ((x - v0) / span) * 100;
+  const timeAt = (e: { clientX: number }, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return Math.min(total, Math.max(0, v0 + ((e.clientX - r.left) / r.width) * span));
   };
+  const pan = (dir: number) => setPanEnd(Math.min(total, Math.max(span, v1 + dir * span * 0.5)));
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, t: timeAt(e, e.currentTarget), moved: false };
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (Math.abs(e.clientX - d.x) > 6) d.moved = true;
+    if (d.moved) {
+      const t2 = timeAt(e, e.currentTarget);
+      setSel([Math.min(d.t, t2), Math.max(d.t, t2)]);
+    }
+  };
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && !d.moved) seek(timeAt(e, e.currentTarget));      // a tap: go to that moment
+  };
+  async function post(path: string, body: unknown, ok: string) {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api(`/lives/${liveId}/${path}`, { method: "POST", json: body });
+      setMsg(ok);
+      setTimeout(() => setMsg(""), 5000);
+    } catch (e) {
+      setMsg(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const selLen = sel ? sel[1] - sel[0] : 0;
 
   return (
     <div className="space-y-3">
@@ -183,17 +230,29 @@ export function LivePlayer({ liveId, active, recorded, clips, onSelect }: {
 
       {/* Timeline: the whole recording, with each clip where it happened */}
       <div className="rounded-2xl border border-white/10 bg-black/30 p-3">
-        <div className="mb-2 flex items-center justify-between text-xs text-white/50">
-          <span>Línea de tiempo</span>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
           <span>{`${clips.length} clip${clips.length === 1 ? "" : "s"} · ${fmtTime(total)}`}</span>
+          <span className="flex items-center gap-1" role="group" aria-label="Zoom de la línea de tiempo">
+            <button type="button" onClick={() => pan(-1)} disabled={v0 <= 0} className="rounded-lg px-2 py-1 hover:bg-white/10 disabled:opacity-30" aria-label="Más atrás">◀</button>
+            {([[0, "Todo"], [3600, "1 h"], [900, "15 min"], [300, "5 min"], [60, "1 min"]] as const).map(([z, l]) => (
+              <button key={z} type="button" onClick={() => { setZoom(z); setPanEnd(null); }} aria-pressed={zoom === z}
+                      className={`rounded-lg px-2 py-1 ${zoom === z ? "bg-white/15 text-white" : "hover:bg-white/10"}`}>{l}</button>
+            ))}
+            <button type="button" onClick={() => pan(1)} disabled={v1 >= total} className="rounded-lg px-2 py-1 hover:bg-white/10 disabled:opacity-30" aria-label="Más adelante">▶</button>
+          </span>
         </div>
-        <div className="relative h-14 cursor-pointer select-none" onClick={onBar} role="slider" aria-label="Línea de tiempo del directo"
-             aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(now)}>
+        <div className="relative h-16 touch-none cursor-crosshair select-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+             role="slider" aria-label="Línea de tiempo del directo" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(now)}>
           <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-white/10" />
           <div className="absolute left-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-gradient-to-r from-fuchsia-600/70 to-orange-400/70"
-               style={{ width: `${Math.min(100, (recorded / total) * 100)}%` }} />
+               style={{ width: `${Math.min(100, Math.max(0, pct(recorded)))}%` }} />
+          {sel && (
+            <div className="pointer-events-none absolute inset-y-0 rounded-lg border-2 border-emerald-300 bg-emerald-400/20"
+                 style={{ left: `${pct(sel[0])}%`, width: `${Math.max(0.5, pct(sel[1]) - pct(sel[0]))}%` }} />
+          )}
           {clips.map((c) => {
             const a = (c.offset ?? 0) + c.start, b = (c.offset ?? 0) + c.end;
+            if (b < v0 || a > v1) return null;
             const fresh = !seen.has(c.id);
             const making = c.version === 0;
             return (
@@ -202,23 +261,56 @@ export function LivePlayer({ liveId, active, recorded, clips, onSelect }: {
                       onMouseEnter={() => setHover(c)} onMouseLeave={() => setHover(null)}
                       aria-label={`Clip ${c.index}`}
                       className={`absolute top-1/2 h-7 -translate-y-1/2 rounded-md border-2 shadow-lg transition hover:h-9 ${making ? "animate-pulse border-dashed border-white/80 opacity-70" : "border-black/40"}`}
-                      style={{ left: `${(a / total) * 100}%`, width: `max(8px, ${((b - a) / total) * 100}%)`, background: colorOf(c),
+                      style={{ left: `${pct(a)}%`, width: `max(8px, ${pct(b) - pct(a)}%)`, background: colorOf(c),
                                animation: fresh ? "sub-bounce .6s ease-out 2" : undefined }} />
             );
           })}
-          <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_white]"
-               style={{ left: `${Math.min(100, (now / total) * 100)}%` }} />
+          {now >= v0 && now <= v1 && (
+            <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_white]" style={{ left: `${pct(now)}%` }} />
+          )}
           {hover && (
             <div className="pointer-events-none absolute -top-8 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/90 px-2 py-1 text-xs"
-                 style={{ left: `${(((hover.offset ?? 0) + hover.start) / total) * 100}%` }}>
+                 style={{ left: `${pct((hover.offset ?? 0) + hover.start)}%` }}>
               #{hover.index} · {REASON_LABELS[hover.reasons?.[0] ?? ""] ?? "Clip"} · {fmtTime((hover.offset ?? 0) + hover.start)}
               {hover.version === 0 && " · creando…"}
             </div>
           )}
         </div>
         <div className="mt-1 flex justify-between font-mono text-[10px] text-white/40">
-          <span>0:00</span><span>{fmtTime(total / 2)}</span><span>{fmtTime(total)}</span>
+          <span>{fmtTime(v0)}</span><span>{fmtTime((v0 + v1) / 2)}</span><span>{fmtTime(v1)}</span>
         </div>
+
+        {sel ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-emerald-500/10 p-2 text-sm">
+            <span className="px-1 font-mono text-emerald-200">{`${fmtTime(sel[0])} → ${fmtTime(sel[1])} · ${Math.round(selLen)} s`}</span>
+            <button type="button" onClick={() => seek(sel[0])} className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/15">▶ Ver</button>
+            {active ? (
+              <button type="button" disabled={busy || selLen < 3 || selLen > 180}
+                      onClick={() => post("range", { start: sel[0], end: sel[1] }, t("Clip en camino ✓ Aparecerá en la línea de tiempo.")).then(() => setSel(null))}
+                      className="rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-black disabled:opacity-40">✂️ Sacar clip de esta parte</button>
+            ) : (
+              <span className="text-xs text-white/50">Sacar clips a mano funciona mientras el directo está en vivo.</span>
+            )}
+            <button type="button" onClick={() => setSel(null)} className="rounded-lg px-2 py-1.5 text-white/60 hover:text-white">✕</button>
+            {(selLen < 3 || selLen > 180) && <span className="w-full px-1 text-xs text-amber-200">Elige entre 3 segundos y 3 minutos.</span>}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-white/40">Toca para ir a un momento · arrastra sobre la línea para elegir una parte y sacar un clip.</p>
+        )}
+
+        {active && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {[5, 10].map((n) => (
+              <button key={n} type="button" disabled={busy || recorded < 20}
+                      onClick={() => post("best", { count: n, seconds: clipSeconds }, t(`Buscando los ${n} mejores momentos… aparecerán en la línea de tiempo.`))}
+                      className="accent-gradient rounded-xl px-4 py-2 text-sm font-bold shadow-lg shadow-pink-500/20 disabled:opacity-40">
+                {`⚡ Sacar ${n} clips`}
+              </button>
+            ))}
+            <span className="text-xs text-white/40">Los mejores momentos de todo lo grabado hasta ahora.</span>
+          </div>
+        )}
+        {msg && <p className="mt-2 text-sm text-emerald-200">{msg}</p>}
       </div>
     </div>
   );
