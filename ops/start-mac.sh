@@ -17,6 +17,9 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
+# Zip downloads on macOS can leave folders readable only by you; Docker needs them readable.
+chmod -R a+rX api web ops 2>/dev/null || true
+
 say "Settings (.env)"
 if [ ! -f .env ]; then
   cp ops/env.production .env
@@ -44,9 +47,12 @@ say "Building (the first time takes 15-30 minutes)"
 
 if [ "$(getvar VAPID_PUBLIC_KEY)" = "__AUTO__" ]; then
   say "Push notification keys"
-  keys=$("${COMPOSE[@]}" run --rm --no-deps -T api python -m app.cli vapid-keys)
-  setvar VAPID_PUBLIC_KEY "$(echo "$keys" | sed -n 's/^VAPID_PUBLIC_KEY=//p')"
-  setvar VAPID_PRIVATE_KEY "$(echo "$keys" | sed -n 's/^VAPID_PRIVATE_KEY=//p')"
+  if keys=$("${COMPOSE[@]}" run --rm --no-deps -T api python -m app.cli vapid-keys) && [ -n "$keys" ]; then
+    setvar VAPID_PUBLIC_KEY "$(echo "$keys" | sed -n 's/^VAPID_PUBLIC_KEY=//p')"
+    setvar VAPID_PRIVATE_KEY "$(echo "$keys" | sed -n 's/^VAPID_PRIVATE_KEY=//p')"
+  else
+    echo "Could not create them now (notifications off); everything else works. Run this script again later."
+  fi
 fi
 
 say "Starting"

@@ -7,7 +7,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN useradd --create-home --uid 1000 clipeo && mkdir -p /data/storage && chown -R clipeo /data
+RUN chmod -R a+rX /app && useradd --create-home --uid 1000 clipeo && mkdir -p /data/storage && chown -R clipeo /data
 USER clipeo
 
 EXPOSE 8000

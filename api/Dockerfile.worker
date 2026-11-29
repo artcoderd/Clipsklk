@@ -11,7 +11,7 @@ COPY requirements.txt requirements-worker.txt ./
 RUN pip install --no-cache-dir -r requirements-worker.txt
 
 COPY . .
-RUN useradd --create-home --uid 1000 clipeo \
+RUN chmod -R a+rX /app && useradd --create-home --uid 1000 clipeo \
     && mkdir -p /data/storage /data/work /data/models /data/live && chown -R clipeo /data
 USER clipeo
 
