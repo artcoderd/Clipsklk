@@ -214,6 +214,23 @@ reintentos, token caducado y renovación del token de TikTok.
 - **Despliegue:** `docker-compose.prod.yml` (puertos 80/443, HTTPS automático con Caddy,
   cabeceras de seguridad y HSTS), copias de seguridad diarias y la guía [DEPLOY.md](DEPLOY.md).
 
+### Después del lanzamiento: más diseño y funciones
+
+- **Logo 3D animado** al entrar y junto al nombre en el menú; iconos 3D en toda la app.
+- **Proyectos** en dos columnas (crear a la izquierda, «Mis proyectos» con filtros a la derecha), con el
+  **estilo de subtítulos** (vista previa animada de cada estilo) y **«Mi marca»** (logo, marco PNG,
+  música y efecto de sonido al inicio; se suben ahí mismo y quedan en la biblioteca).
+- **12 tipos de letra y 11 animaciones** de subtítulos (rebote, temblor, brillo, caja, máquina de escribir…).
+- **Borrar clips** uno a uno o todos.
+- **Bot de Telegram guiado**: pegas la clave de @BotFather, pulsas «Iniciar» y cada clip nuevo te llega solo
+  (o solo cuando lo pidas). Si pesa más de 50 MB, llega una copia más liviana.
+- **Gana dinero** (plataformas de clipping), **Soporte** (WhatsApp, redes, correo y grupo editables en el Panel)
+  y **Publicar** más sencillo.
+- **Portada** con un streamer animado en vivo y clips saliendo del directo (o tu propio video desde el Panel).
+- **Español / English** con un botón.
+- La selección con IA ya no aparece (los momentos se eligen con el análisis de audio, risas, gritos y chat).
+- Actualizar en el Mac: `bash ops/update-mac.sh` tras descargar el ZIP de GitHub.
+
 ## Arrancar en local
 
 Requisitos: Docker con Compose.

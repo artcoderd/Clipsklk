@@ -41,8 +41,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const select = "min-h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm";
 
 export function RenderOptionsForm({
-  value, onChange, styles, logos, music, previewSrc,
+  value, onChange, styles, logos, music, previewSrc, compact = false,
 }: {
+  compact?: boolean;   // only format/framing/subtitles (style, music and logo are picked elsewhere)
   value: RenderOptions;
   onChange: (v: RenderOptions) => void;
   styles: Style[];
@@ -94,7 +95,7 @@ export function RenderOptionsForm({
           <span className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${value.subtitles ? "left-7" : "left-1"}`} />
         </button>
       </div>
-      {value.subtitles && (
+      {!compact && value.subtitles && (
         <Row label="Estilo de subtítulos">
           <div className="flex gap-2">
             <select className={select} value={value.style_id} onChange={(e) => set("style_id", e.target.value)}>
@@ -109,6 +110,7 @@ export function RenderOptionsForm({
         </Row>
       )}
 
+      {!compact && <>
       <Row label="Música de fondo">
         <select className={select} value={value.music_id ?? ""}
                 onChange={(e) => set("music_id", e.target.value || null)}>
@@ -147,6 +149,7 @@ export function RenderOptionsForm({
           )}
         </div>
       </Row>
+      </>}
     </div>
   );
 }

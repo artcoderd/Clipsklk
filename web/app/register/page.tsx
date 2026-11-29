@@ -3,6 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
+import { LogoMark } from "@/components/brand/LogoMark";
+import { LangToggle } from "@/lib/i18n";
 import { Button, Card, ErrorText, Field, Logo } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 
@@ -59,10 +61,11 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <main className="grid min-h-dvh place-items-center px-4">
+    <main className="relative grid min-h-dvh place-items-center px-4">
+      <LangToggle className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))]" />
       <Card className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <Logo size="text-4xl" />
+          <span className="flex flex-col items-center gap-3"><LogoMark size={64} /><Logo size="text-4xl" /></span>
           <p className="mt-2 text-sm text-white/60">Te invitaron a Clipeo</p>
         </div>
         <Suspense>

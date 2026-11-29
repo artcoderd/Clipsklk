@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
+import { Icon3D } from "@/components/brand/Icon3D";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import {
@@ -61,9 +62,9 @@ function Content() {
     <li key={a.id} className="flex items-center gap-3 py-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {a.picture ? <img src={a.picture} alt="" className="h-9 w-9 rounded-full object-cover" /> :
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10">{PLATFORM_ICON[a.platform]}</span>}
+        <Icon3D kind={a.platform} size={36} />}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm">{a.name}</span>
+        <span className="block truncate text-sm" data-no-translate>{a.name}</span>
         <span className={`text-xs ${a.status === "ok" ? "text-white/40" : "text-amber-300"}`}>
           {PLATFORM_NAMES[a.platform]}{a.status !== "ok" && " · hay que volver a conectarla"}
         </span>
@@ -75,13 +76,26 @@ function Content() {
   );
   const group = (platforms: Platform[]) => social.accounts.filter((a) => platforms.includes(a.platform));
 
+  const tiles: { key: string; name: string; icon: "facebook" | "instagram" | "tiktok" | "telegram"; platforms: Platform[];
+    ready: boolean; action: () => void; hint: string }[] = [
+    { key: "facebook", name: "Facebook", icon: "facebook", platforms: ["facebook"], ready: social.status.meta,
+      action: () => connect("meta"), hint: "Reels en tus Páginas" },
+    { key: "instagram", name: "Instagram", icon: "instagram", platforms: ["instagram"], ready: social.status.meta,
+      action: () => connect("meta"), hint: "Reels en tu cuenta profesional" },
+    { key: "tiktok", name: "TikTok", icon: "tiktok", platforms: ["tiktok"], ready: social.status.tiktok,
+      action: () => connect("tiktok"),
+      hint: social.status.tiktok_mode === "inbox" ? "Llega a tu bandeja para terminar en la app" : "Publicación directa" },
+    { key: "telegram", name: "Telegram", icon: "telegram", platforms: ["telegram"], ready: true,
+      action: () => { location.href = "/telegram"; }, hint: "Tu bot te manda cada clip" },
+  ];
+
   return (
     <Shell user={user}>
       <h1 className="mb-1 text-2xl font-bold">Publicar</h1>
-      <p className="mb-5 text-sm text-white/60">Conecta tus redes para publicar o programar clips desde Clipeo.</p>
+      <p className="mb-5 text-sm text-white/60">Conecta tus redes una vez. Después, en cada clip toca «Publicar» y elige dónde.</p>
       {params.get("connected") && (
         <p className="mb-4 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-200">
-          ¡Conectado! {params.get("n")} cuenta{params.get("n") === "1" ? "" : "s"} añadida{params.get("n") === "1" ? "" : "s"}.
+          {`¡Conectado! ${params.get("n")} cuenta${params.get("n") === "1" ? "" : "s"} añadida${params.get("n") === "1" ? "" : "s"}.`}
         </p>
       )}
       {params.get("error") && (
@@ -91,49 +105,47 @@ function Content() {
       )}
       <ErrorText>{error}</ErrorText>
 
-      <Card className="mb-4 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">📘 Facebook y 📸 Instagram</h2>
-            <p className="text-xs text-white/50">Reels en tus Páginas y en la cuenta profesional de Instagram vinculada.</p>
-          </div>
-          {social.status.meta ? <Button className="shrink-0 !min-h-10 text-sm" onClick={() => connect("meta")}>Conectar</Button>
-            : <span className="shrink-0 text-xs text-white/40">No configurado</span>}
-        </div>
-        <ul className="divide-y divide-white/5">{group(["facebook", "instagram"]).map(row)}</ul>
-      </Card>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {tiles.map((tl) => {
+          const n = group(tl.platforms).length;
+          return (
+            <div key={tl.key} className="group glass flex flex-col items-center gap-3 rounded-3xl p-4 text-center">
+              <Icon3D kind={tl.icon} size={64} />
+              <div>
+                <p className="font-bold">{tl.name}</p>
+                <p className="text-xs text-white/45">{tl.hint}</p>
+              </div>
+              {n > 0 && <p className="text-xs font-semibold text-emerald-300">{`✓ ${n} conectada${n === 1 ? "" : "s"}`}</p>}
+              {tl.ready ? (
+                <Button variant={n ? "ghost" : "primary"} className="!min-h-10 w-full text-sm" onClick={tl.action}>
+                  {tl.key === "telegram" ? (n ? "Ajustes" : "Conectar") : n ? "Añadir otra" : "Conectar"}
+                </Button>
+              ) : (
+                <span className="rounded-xl bg-white/5 px-3 py-2 text-xs text-white/40">Próximamente</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
-      <Card className="mb-4 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">🎵 TikTok</h2>
-            <p className="text-xs text-white/50">
-              {social.status.tiktok_mode === "inbox" ? "Los videos llegan a tu bandeja de TikTok para terminar de publicarlos en la app."
-                : "Publicación directa con la privacidad que elijas."}
-            </p>
-          </div>
-          {social.status.tiktok ? <Button className="shrink-0 !min-h-10 text-sm" onClick={() => connect("tiktok")}>Conectar</Button>
-            : <span className="shrink-0 text-xs text-white/40">No configurado</span>}
-        </div>
-        <ul className="divide-y divide-white/5">{group(["tiktok"]).map(row)}</ul>
-      </Card>
+      {social.accounts.length > 0 && (
+        <Card className="mb-4">
+          <h2 className="mb-2 font-semibold">Tus cuentas</h2>
+          <ul className="divide-y divide-white/5">{social.accounts.map(row)}</ul>
+        </Card>
+      )}
 
-      <Card className="mb-6 space-y-3">
-        <h2 className="font-semibold">✈️ Telegram</h2>
-        <ul className="divide-y divide-white/5">{group(["telegram"]).map(row)}</ul>
-        <details>
-          <summary className="cursor-pointer text-sm text-fuchsia-300">Añadir un bot</summary>
-          <form onSubmit={addTelegram} className="mt-3 space-y-3">
-            <p className="text-xs text-white/50">
-              1) Crea un bot con @BotFather y copia su token. 2) Añádelo como administrador a tu canal o grupo.
-              3) Escribe el @usuario del canal o el ID del chat.
-            </p>
-            <Field label="Token del bot" value={tgToken} onChange={(e) => setTgToken(e.target.value)} required autoComplete="off" />
-            <Field label="Canal o chat (@micanal o ID)" value={tgChat} onChange={(e) => setTgChat(e.target.value)} required />
-            <Button type="submit" disabled={busy} className="w-full">{busy ? "Comprobando…" : "Conectar Telegram"}</Button>
-          </form>
-        </details>
-      </Card>
+      <details className="mb-6 rounded-2xl border border-white/10 bg-black/20 p-4">
+        <summary className="cursor-pointer text-sm text-white/70">Avanzado: enviar a un canal o grupo de Telegram</summary>
+        <form onSubmit={addTelegram} className="mt-3 space-y-3">
+          <p className="text-xs text-white/50">
+            Añade tu bot como administrador del canal o grupo y escribe su @usuario o ID.
+          </p>
+          <Field label="Token del bot" value={tgToken} onChange={(e) => setTgToken(e.target.value)} required autoComplete="off" />
+          <Field label="Canal o chat (@micanal o ID)" value={tgChat} onChange={(e) => setTgChat(e.target.value)} required />
+          <Button type="submit" disabled={busy} className="w-full">{busy ? "Comprobando…" : "Conectar Telegram"}</Button>
+        </form>
+      </details>
 
       {[["Programados", upcoming], ["Historial", history]].map(([title, list]) => (list as typeof upcoming).length > 0 && (
         <Card key={title as string} className="mb-4">
@@ -142,12 +154,16 @@ function Content() {
             {(list as typeof upcoming).map((p) => {
               const a = accName(p.account_id);
               return (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span className="min-w-0">
-                    {a ? `${PLATFORM_ICON[a.platform]} ${a.name}` : "Cuenta borrada"}
-                    <span className="block text-xs text-white/40">
-                      {PUB_STATUS[p.status]} · {fmt(p.published_at ?? p.scheduled_at)}
-                      {p.error && p.status === "failed" && ` · ${PUB_ERRORS[p.error] ?? p.error}`}
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                  <span className="flex min-w-0 items-center gap-3">
+                    {a ? <Icon3D kind={a.platform} size={30} /> : <span className="h-[30px] w-[30px] rounded-xl bg-white/10" />}
+                    <span className="min-w-0">
+                      <span className="block truncate" data-no-translate>{a ? a.name : ""}</span>
+                      {!a && <span className="block">Cuenta borrada</span>}
+                      <span className="block text-xs text-white/40">
+                        {PUB_STATUS[p.status]} · {fmt(p.published_at ?? p.scheduled_at)}
+                        {p.error && p.status === "failed" && ` · ${PUB_ERRORS[p.error] ?? p.error}`}
+                      </span>
                     </span>
                   </span>
                   <span className="flex gap-3 text-xs">

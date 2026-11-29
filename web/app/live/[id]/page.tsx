@@ -15,7 +15,6 @@ import {
   api, errorMessage, fmtTime, LIVE_STATUS, PLATFORM_LABELS,
   type Clip, type Live, type LiveActivity, type LiveEvent,
 } from "@/lib/api";
-import { useAI } from "@/lib/useAI";
 import { useSocial } from "@/lib/useSocial";
 import { useMe } from "@/lib/useMe";
 
@@ -25,7 +24,6 @@ const SENS = [["low", "Baja"], ["normal", "Normal"], ["high", "Alta"]] as const;
 export default function LivePage() {
   const { id } = useParams<{ id: string }>();
   const { user, loading } = useMe();
-  const ai = useAI(!!user);
   const social = useSocial(!!user);
   const [publishing, setPublishing] = useState<Clip | null>(null);
   const [live, setLive] = useState<Live | null>(null);
@@ -156,7 +154,7 @@ export default function LivePage() {
             {activity && activity.interest.length > 1 && <ActivityChart interest={activity.interest} chat={activity.chat} />}
             <div className="space-y-3 rounded-2xl bg-black/20 p-4">
               <label className="flex items-center justify-between gap-3 text-sm">
-                <span>Clips automáticos <span className="block text-xs text-white/50">risas, gritos, volumen y chat{ai.available && live.ai_review ? ", y la IA revisa cada pocos minutos" : ""}</span></span>
+                <span>Clips automáticos <span className="block text-xs text-white/50">risas, gritos, volumen y chat</span></span>
                 <input type="checkbox" checked={live.auto_clips} onChange={(e) => update({ auto_clips: e.target.checked })}
                        className="h-6 w-6 accent-fuchsia-500" />
               </label>
@@ -197,7 +195,7 @@ export default function LivePage() {
       ) : (
         <section className="grid gap-4 sm:grid-cols-2">
           {clips.map((c) => <ClipCard key={c.id} clip={c} title="Directo" onEdit={() => setEditing(c)} onChange={upsert}
-                                      aiAvailable={ai.available} pubs={social.pubs.filter((p) => p.clip_id === c.id)}
+                                      aiAvailable={false} pubs={social.pubs.filter((p) => p.clip_id === c.id)}
                                       accounts={social.accounts} onPublish={() => setPublishing(c)} />)}
         </section>
       )}

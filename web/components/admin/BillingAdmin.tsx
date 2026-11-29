@@ -31,7 +31,16 @@ type PlanRow = {
   max_active_jobs: number; stripe_price_id: string | null; active: boolean; sort: number;
 };
 type PackRow = { id: string; name: string; minutes: number; price_label: string; price_cents: number; stripe_price_id: string | null; active: boolean };
-type Settings = { public_signup: boolean; costs: Record<string, number> };
+type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string> };
+const CONTACT_LABELS: [string, string, string][] = [
+  ["whatsapp_group", "Grupo de WhatsApp (actualizaciones)", "https://chat.whatsapp.com/…"],
+  ["instagram", "Instagram", "https://instagram.com/tu_cuenta"],
+  ["tiktok", "TikTok", "https://tiktok.com/@tu_cuenta"],
+  ["youtube", "YouTube", "https://youtube.com/@tu_canal"],
+  ["facebook", "Facebook", "https://facebook.com/tu_pagina"],
+  ["email", "Correo de soporte", "hola@clipeo.us"],
+  ["hero_video", "Video de la portada (enlace .mp4, opcional)", "https://…/portada.mp4"],
+];
 type Finance = {
   month: string;
   subscribers: { plan: string; source: string; count: number; price: number }[];
@@ -201,6 +210,7 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
   const [packs, setPacks] = useState<PackRow[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [costs, setCosts] = useState<Record<string, number>>({});
+  const [contactForm, setContactForm] = useState<Record<string, string>>({});
   const [finance, setFinance] = useState<Finance | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -211,7 +221,7 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
     api<Usage[]>("/admin/usage").then(setUsage).catch(() => {});
     api<ActiveJob[]>("/admin/jobs/active").then(setJobs).catch(() => {});
     api<{ plans: PlanRow[]; packs: PackRow[] }>("/admin/plans").then((r) => { setPlans(r.plans); setPacks(r.packs); }).catch(() => {});
-    api<Settings>("/admin/settings").then((s) => { setSettings(s); setCosts(s.costs); }).catch(() => {});
+    api<Settings>("/admin/settings").then((s) => { setSettings(s); setCosts(s.costs); setContactForm(s.contact ?? {}); }).catch(() => {});
     if (isOwner) api<Finance>("/admin/finance").then(setFinance).catch(() => {});
   }, [isOwner]);
 
@@ -227,6 +237,7 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
       const s = await api<Settings>("/admin/settings", { method: "PUT", json: patch });
       setSettings(s);
       setCosts(s.costs);
+      setContactForm(s.contact ?? {});
       load();
     } catch (e) {
       setError(errorMessage(e));
@@ -291,6 +302,21 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
                 ))}
               </div>
               <Button variant="ghost" className="!min-h-9 !px-3 text-xs" onClick={() => saveSettings({ costs })}>Guardar costos</Button>
+            </div>
+          )}
+          {isOwner && (
+            <div className="space-y-2">
+              <p className="text-sm text-white/70">Redes y contacto (se muestran en Soporte; vacío = «Próximamente»)</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {CONTACT_LABELS.map(([k, label, ph]) => (
+                  <label key={k} className="space-y-1">
+                    <span className="text-xs text-white/50">{label}</span>
+                    <input className={input} placeholder={ph} value={contactForm[k] ?? ""} data-no-translate
+                           onChange={(e) => setContactForm({ ...contactForm, [k]: e.target.value })} />
+                  </label>
+                ))}
+              </div>
+              <Button variant="ghost" className="!min-h-9 !px-3 text-xs" onClick={() => saveSettings({ contact: contactForm })}>Guardar contacto</Button>
             </div>
           )}
           <ErrorText>{error}</ErrorText>

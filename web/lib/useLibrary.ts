@@ -21,6 +21,7 @@ export function useLibrary(enabled = true) {
     music: items.filter((i) => i.kind === "music"),
     images: items.filter((i) => i.kind === "image"),
     sounds: items.filter((i) => i.kind === "sound"),
+    frames: items.filter((i) => i.kind === "frame"),
     reload,
   };
 }

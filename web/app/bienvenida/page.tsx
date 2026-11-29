@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Logo } from "@/components/ui";
+import { Icon3D, type IconKind } from "@/components/brand/Icon3D";
+import { Brand } from "@/components/brand/LogoMark";
+import { LiveHero } from "@/components/landing/LiveHero";
+import { LangToggle } from "@/lib/i18n";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { waLink, WhatsAppIcon } from "@/lib/whatsapp";
 
@@ -23,16 +26,23 @@ export const metadata: Metadata = {
 
 type Plan = { id: string; name: string; price_label: string; monthly_minutes: number; live: boolean; ai: boolean; max_active_jobs: number };
 
-type Info = { plans: Plan[]; whatsapp: string | null; card: boolean };
+type Info = { plans: Plan[]; whatsapp: string | null; card: boolean; hero_video: string };
 
 async function getInfo(): Promise<Info> {
+  const base = process.env.API_URL ?? "http://localhost:8000";
+  const info: Info = { plans: [], whatsapp: null, card: false, hero_video: "" };
   try {
-    const r = await fetch(`${process.env.API_URL ?? "http://localhost:8000"}/billing/plans`, { next: { revalidate: 60 } });
-    if (r.ok) return await r.json();
+    const r = await fetch(`${base}/billing/plans`, { next: { revalidate: 60 } });
+    if (r.ok) Object.assign(info, await r.json());
   } catch {}
-  return { plans: [], whatsapp: null, card: false };
+  try {
+    const r = await fetch(`${base}/site/info`, { next: { revalidate: 60 } });
+    if (r.ok) info.hero_video = (await r.json()).hero_video || "";
+  } catch {}
+  return info;
 }
 
+const FEATURE_ICONS: IconKind[] = ["video", "live", "projects", "style", "bot", "frame", "publish", "plan"];
 const FEATURES = [
   ["Pega un link y listo", "YouTube, Twitch, Kick, TikTok y Facebook. O sube el archivo desde tu móvil o compu."],
   ["Los mejores momentos", "Detectamos risas, gritos, picos de chat y frases potentes. La IA elige los que tienen gancho."],
@@ -53,7 +63,7 @@ const FAQ = [
 ];
 
 export default async function Landing() {
-  const { plans, whatsapp, card } = await getInfo();
+  const { plans, whatsapp, card, hero_video } = await getInfo();
   // Without a WhatsApp number configured, buttons fall back to the login page.
   const buy = (what: string) => (whatsapp ? waLink(whatsapp, `Hola, quiero comprar ${what} de Clipeo.`) : "/login");
   const ext = whatsapp ? { target: "_blank", rel: "noopener" } : {};
@@ -83,8 +93,10 @@ export default async function Landing() {
     <div className="mx-auto min-h-dvh max-w-5xl px-4 pb-12 pt-[max(1rem,env(safe-area-inset-top))]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <header className="flex items-center justify-between py-2">
-        <Logo />
+        <Brand />
         <nav className="flex items-center gap-2 text-sm">
+          <LangToggle />
+          <Link href="/soporte" className="hidden rounded-xl px-3 py-2 text-white/70 hover:text-white sm:block">Soporte</Link>
           <a href="#planes" className="hidden rounded-xl px-3 py-2 text-white/70 hover:text-white sm:block">Planes</a>
           {whatsapp && (
             <a href={buy("acceso")} {...ext} className="hidden items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-2 font-medium text-emerald-200 hover:bg-emerald-500/25 sm:flex">
@@ -96,15 +108,19 @@ export default async function Landing() {
       </header>
 
       <main>
-        <section className="py-14 text-center sm:py-20">
-          <h1 className="mx-auto max-w-3xl text-4xl font-black leading-tight sm:text-6xl">
-            Tus videos y directos, convertidos en <span className="bg-gradient-to-r from-fuchsia-400 to-amber-300 bg-clip-text text-transparent">clips virales</span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-white/70">
-            Pega un link o sube un video. Clipeo encuentra los mejores momentos, los pone en vertical siguiendo a quien habla y les
-            añade subtítulos animados. Listos para TikTok, Reels y Shorts.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <section className="grid items-center gap-8 py-6 lg:grid-cols-[1fr_1.1fr] lg:gap-10 lg:py-16">
+          <div className="text-center lg:text-left">
+            <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/70">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> Clips de videos y directos en vivo
+            </span>
+            <h1 className="text-4xl font-black leading-[1.05] sm:text-6xl">
+              Tus videos y directos, convertidos en <span className="bg-gradient-to-r from-fuchsia-400 via-pink-400 to-amber-300 bg-clip-text text-transparent">clips virales</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-lg text-white/70 lg:mx-0">
+              Pega un link o sube un video. Clipeo encuentra los mejores momentos, los pone en vertical siguiendo a quien habla y les
+              añade subtítulos animados. Listos para TikTok, Reels y Shorts.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
             {whatsapp ? (
               <a href={buy("acceso")} {...ext} className="flex items-center gap-2 rounded-2xl bg-emerald-500 px-6 py-3.5 font-semibold text-emerald-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400">
                 <WhatsAppIcon /> Comprar acceso por WhatsApp
@@ -117,14 +133,23 @@ export default async function Landing() {
             <a href="#como-funciona" className="rounded-2xl border border-white/15 px-6 py-3.5 font-semibold text-white/80 hover:bg-white/5">
               Cómo funciona
             </a>
+            </div>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs text-white/50 lg:justify-start">
+              Funciona con
+              {(["youtube", "tiktok", "instagram", "facebook", "telegram"] as IconKind[]).map((k) => <Icon3D key={k} kind={k} size={30} />)}
+              <span className="rounded-lg bg-[#53fc18] px-1.5 py-0.5 font-black text-black">KICK</span>
+              <span className="rounded-lg bg-[#9146ff] px-1.5 py-0.5 font-black text-white">twitch</span>
+            </div>
           </div>
+          <div className="order-first lg:order-none"><LiveHero video={hero_video || undefined} /></div>
         </section>
 
         <section id="como-funciona" aria-labelledby="como-h" className="py-10">
           <h2 id="como-h" className="mb-6 text-center text-2xl font-bold sm:text-3xl">Todo lo que necesitas para clipear</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(([t, d]) => (
-              <article key={t} className="glass rounded-3xl p-5">
+            {FEATURES.map(([t, d], i) => (
+              <article key={t} className="group glass rounded-3xl p-5">
+                <Icon3D kind={FEATURE_ICONS[i]} size={44} className="mb-3" />
                 <h3 className="mb-1.5 font-semibold">{t}</h3>
                 <p className="text-sm text-white/60">{d}</p>
               </article>

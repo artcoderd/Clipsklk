@@ -49,6 +49,8 @@ export type RenderOptions = {
   music_volume: number;
   logo_id: string | null;
   logo_position: "top-left" | "top-right";
+  frame_id?: string | null;
+  intro_sound_id?: string | null;
   gameplay: { cam: Rect | null; game: Rect | null } | null;
   person?: number | null;
 };
@@ -67,7 +69,8 @@ export const DEFAULT_RENDER: RenderOptions = {
 };
 
 export type StyleConfig = {
-  font: "montserrat-black" | "montserrat-extrabold" | "montserrat-bold" | "bebas";
+  font: "montserrat-black" | "montserrat-extrabold" | "montserrat-bold" | "bebas" | "anton" | "bangers" | "luckiest"
+    | "poppins-black" | "archivo-black" | "marker" | "bowlby" | "rubik-mono";
   size: number;
   text_color: string;
   highlight_color: string;
@@ -76,7 +79,7 @@ export type StyleConfig = {
   shadow: number;
   uppercase: boolean;
   words_per_line: number;
-  animation: "none" | "highlight" | "pop";
+  animation: "none" | "highlight" | "pop" | "bounce" | "shake" | "glow" | "box" | "typewriter" | "fade" | "zoom" | "rise";
   position: "bottom" | "middle" | "top";
 };
 
@@ -131,7 +134,8 @@ export const PUB_ERRORS: Record<string, string> = {
 };
 
 export type Style = { id: string; name: string; preset: boolean; config: StyleConfig };
-export type LibraryItem = { id: string; kind: "logo" | "music" | "image" | "sound"; name: string; size: number; created_at: string };
+export type LibraryKind = "logo" | "music" | "image" | "sound" | "frame";
+export type LibraryItem = { id: string; kind: LibraryKind; name: string; size: number; created_at: string };
 export type Person = { id: number; seconds: number };
 
 export const FORMAT_LABELS: Record<Format, string> = {
@@ -228,6 +232,11 @@ export class ApiError extends Error {
 }
 
 const MESSAGES: Record<string, string> = {
+  bad_link: "Los enlaces tienen que empezar por https://",
+  bad_email: "Ese correo no es válido.",
+  telegram_no_pending: "Primero pega la clave de tu bot.",
+  invalid_frame: "Ese marco ya no está en tu biblioteca.",
+  invalid_sound: "Ese efecto de sonido ya no está en tu biblioteca.",
   invalid_credentials: "Correo o contraseña incorrectos.",
   too_many_attempts: "Demasiados intentos. Espera unos minutos.",
   totp_required: "Escribe el código de tu app de autenticación.",

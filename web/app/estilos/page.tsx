@@ -3,18 +3,13 @@
 import { useEffect, useState } from "react";
 
 import { Loading, Shell } from "@/components/Shell";
-import { SubtitlePreview } from "@/components/SubtitlePreview";
+import { ANIMATION_LABELS, FONT_LABELS, SubtitlePreview } from "@/components/SubtitlePreview";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import { api, errorMessage, type Style, type StyleConfig } from "@/lib/api";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMe } from "@/lib/useMe";
 
-const FONTS: [StyleConfig["font"], string][] = [
-  ["montserrat-black", "Montserrat Black"],
-  ["montserrat-extrabold", "Montserrat ExtraBold"],
-  ["montserrat-bold", "Montserrat Bold"],
-  ["bebas", "Bebas Neue"],
-];
+const FONTS = FONT_LABELS;
 
 function Color({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
@@ -115,7 +110,7 @@ export default function StylesPage() {
           <Slider label="Grosor del borde" value={c.outline} min={0} max={12} onChange={(v) => set("outline", v)} />
           <Slider label="Sombra" value={c.shadow} min={0} max={8} onChange={(v) => set("shadow", v)} />
           {([
-            ["animation", "Animación", [["pop", "Salto"], ["highlight", "Color"], ["none", "Sin animación"]]],
+            ["animation", "Animación", ANIMATION_LABELS],
             ["position", "Posición", [["bottom", "Abajo"], ["middle", "Centro"], ["top", "Arriba"]]],
           ] as const).map(([key, label, opts]) => (
             <div key={key} className="space-y-2">

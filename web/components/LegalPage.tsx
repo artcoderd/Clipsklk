@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Logo } from "@/components/ui";
+import { Brand } from "@/components/brand/LogoMark";
 
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   return (
     <div className="mx-auto min-h-dvh max-w-3xl px-4 pb-12 pt-[max(1rem,env(safe-area-inset-top))]">
       <header className="mb-8 flex items-center justify-between py-2">
-        <Link href="/" aria-label="Inicio"><Logo /></Link>
+        <Link href="/" aria-label="Inicio"><Brand /></Link>
         <Link href="/login" className="rounded-xl bg-white/10 px-4 py-2 text-sm hover:bg-white/15">Entrar</Link>
       </header>
       <article className="legal space-y-4 text-white/75 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-white [&_li]:ml-5 [&_li]:list-disc">

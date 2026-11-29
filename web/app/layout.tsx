@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { Intro } from "@/components/brand/Intro";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { LangProvider } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -30,7 +32,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
       <body className="font-sans antialiased">
-        {children}
+        <LangProvider>
+          <Intro />
+          {children}
+        </LangProvider>
         <ServiceWorker />
       </body>
     </html>

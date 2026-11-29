@@ -26,9 +26,11 @@ async function shareClip(clip: Clip, title: string) {
 
 const ASPECT: Record<string, string> = { "9:16": "9 / 16", "4:5": "4 / 5", "1:1": "1 / 1", "16:9": "16 / 9" };
 
-export function ClipCard({ clip, title, onEdit, onChange, aiAvailable = false, pubs = [], accounts = [], onPublish }: {
+export function ClipCard({ clip, title, onEdit, onChange, aiAvailable = false, pubs = [], accounts = [], onPublish,
+  selecting = false, selected = false, onSelect }: {
   clip: Clip; title: string; onEdit?: () => void; onChange?: (c: Clip) => void; aiAvailable?: boolean;
   pubs?: Publication[]; accounts?: SocialAccount[]; onPublish?: () => void;
+  selecting?: boolean; selected?: boolean; onSelect?: () => void;
 }) {
   const [sharing, setSharing] = useState(false);
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
@@ -36,7 +38,7 @@ export function ClipCard({ clip, title, onEdit, onChange, aiAvailable = false, p
   const rendering = clip.render_status === "rendering";
 
   return (
-    <article className="glass overflow-hidden rounded-3xl">
+    <article className={`glass overflow-hidden rounded-3xl transition ${selected ? "ring-4 ring-red-400/80" : ""}`}>
       <div className="relative bg-black" style={{ aspectRatio: ASPECT[clip.render?.format ?? "9:16"] ?? "9 / 16" }}>
         {clip.version > 0 && (
           <video
@@ -53,6 +55,14 @@ export function ClipCard({ clip, title, onEdit, onChange, aiAvailable = false, p
           <div className="absolute inset-0 grid place-items-center bg-black/60 text-sm text-white/80">
             <span className="animate-pulse">Renderizando…</span>
           </div>
+        )}
+        {selecting && (
+          <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`Seleccionar clip ${clip.index}`}
+                  className={`absolute inset-0 z-10 flex items-start justify-start p-3 transition ${selected ? "bg-red-500/25" : "bg-black/20 hover:bg-black/10"}`}>
+            <span className={`grid h-8 w-8 place-items-center rounded-full border-2 text-lg font-bold ${selected ? "border-red-400 bg-red-500 text-white" : "border-white/80 bg-black/40"}`}>
+              {selected ? "✓" : ""}
+            </span>
+          </button>
         )}
       </div>
       <div className="space-y-3 p-4">

@@ -11,11 +11,11 @@ import { jobTitle } from "@/components/JobCard";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
 import {
-  aiStatusText, api, errorMessage, JOB_ERRORS, PLATFORM_LABELS, STAGE_LABELS,
+  api, errorMessage, JOB_ERRORS, PLATFORM_LABELS, STAGE_LABELS,
   type Clip, type Job, type JobEvent, type Person,
 } from "@/lib/api";
-import { useAI } from "@/lib/useAI";
 import { useSocial } from "@/lib/useSocial";
+import { useLang } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
 
 const FINAL = new Set(["done", "failed", "canceled"]);
@@ -27,7 +27,6 @@ function byScore(a: Clip, b: Clip) {
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
   const { user, loading } = useMe();
-  const ai = useAI(!!user);
   const social = useSocial(!!user);
   const [publishing, setPublishing] = useState<Clip | null>(null);
   const [job, setJob] = useState<Job | null>(null);
@@ -38,6 +37,29 @@ export default function JobPage() {
   const [tick, setTick] = useState(0); // bump to reconnect after "more clips"
   const [editing, setEditing] = useState<Clip | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const { t } = useLang();
+
+  async function removeClips(ids: string[], all = false) {
+    const msg = all ? t("¿Eliminar todos los clips de este proyecto? No se puede deshacer.")
+                    : t("¿Eliminar los clips seleccionados? No se puede deshacer.");
+    if (!ids.length || !window.confirm(msg)) return;
+    setDeleting(true);
+    setError("");
+    try {
+      const r = await api<{ deleted: number; busy: number }>("/clips/delete", { method: "POST", json: { ids } });
+      setClips((prev) => prev.filter((c) => !ids.includes(c.id) || c.render_status === "rendering"));
+      setSelected(new Set());
+      setSelecting(false);
+      if (r.busy) setError(t("Algunos clips se están renderizando; bórralos cuando terminen."));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setDeleting(false);
+    }
+  }
   const [person, setPerson] = useState<number | null>(null);
 
   // New clips are added; re-rendered ones replace their old version.
@@ -145,11 +167,6 @@ export default function JobPage() {
                 </div>
               </div>
             )}
-            {job.status === "done" && aiStatusText(job.ai_status) && (
-              <p className={`rounded-xl p-3 text-sm ${job.ai_status?.startsWith("ai:") ? "bg-fuchsia-500/10 text-fuchsia-100" : "bg-amber-500/10 text-amber-100"}`}>
-                {aiStatusText(job.ai_status)}
-              </p>
-            )}
             {job.error && (
               <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-200">
                 {JOB_ERRORS[job.error] ?? JOB_ERRORS.processing_failed}
@@ -196,11 +213,41 @@ export default function JobPage() {
           </Card>
 
           {clips.length > 0 && (
+            <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/70 p-2 backdrop-blur">
+              {selecting ? (
+                <>
+                  <span className="px-2 text-sm">{`${selected.size} seleccionado${selected.size === 1 ? "" : "s"}`}</span>
+                  <span className="flex flex-wrap gap-2">
+                    <Button variant="ghost" className="!min-h-10 text-sm" onClick={() => setSelected(selected.size === clips.length ? new Set() : new Set(clips.map((c) => c.id)))}>
+                      {selected.size === clips.length ? "Quitar todos" : "Seleccionar todos"}
+                    </Button>
+                    <Button variant="danger" className="!min-h-10 text-sm" disabled={!selected.size || deleting} onClick={() => removeClips([...selected])}>
+                      {`🗑 Eliminar (${selected.size})`}
+                    </Button>
+                    <Button variant="ghost" className="!min-h-10 text-sm" onClick={() => { setSelecting(false); setSelected(new Set()); }}>Cancelar</Button>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="px-2 text-sm text-white/60">{`${clips.length} clip${clips.length === 1 ? "" : "s"}`}</span>
+                  <span className="flex gap-2">
+                    <Button variant="ghost" className="!min-h-10 text-sm" onClick={() => setSelecting(true)}>Seleccionar</Button>
+                    <Button variant="danger" className="!min-h-10 text-sm" disabled={deleting} onClick={() => removeClips(clips.map((c) => c.id), true)}>
+                      🗑 Eliminar todos
+                    </Button>
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+          {clips.length > 0 && (
             <section className="grid gap-4 sm:grid-cols-2">
               {clips.map((c) => (
                 <ClipCard key={c.id} clip={c} title={title} onEdit={() => setEditing(c)} onChange={addClip}
-                          aiAvailable={ai.available} pubs={social.pubs.filter((p) => p.clip_id === c.id)}
-                          accounts={social.accounts} onPublish={() => setPublishing(c)} />
+                          aiAvailable={false} pubs={social.pubs.filter((p) => p.clip_id === c.id)}
+                          accounts={social.accounts} onPublish={() => setPublishing(c)}
+                          selecting={selecting} selected={selected.has(c.id)}
+                          onSelect={() => setSelected((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} />
               ))}
             </section>
           )}
