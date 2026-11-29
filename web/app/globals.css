@@ -153,3 +153,12 @@ body::before {
   .logo3d-idle, .logo3d-spin, .intro, .intro-word span { animation: none !important; }
   .intro { display: none; }
 }
+
+/* Projects greeting */
+.title-word { animation: title-in .7s cubic-bezier(.2,.9,.3,1.35) both; transform-origin: 50% 100%; }
+@keyframes title-in { from { opacity: 0; transform: translateY(70%) rotate(-6deg) scale(.8); } to { opacity: 1; transform: none; } }
+.title-shine { background: linear-gradient(90deg, #fcd34d, #f472b6, #c084fc, #f472b6, #fcd34d); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 3s linear infinite;
+  display: inline-block; }
+.title-shine:hover { animation: shimmer 3s linear infinite, sub-bounce .5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .title-word, .title-shine { animation: none; } }

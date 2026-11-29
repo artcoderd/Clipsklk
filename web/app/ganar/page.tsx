@@ -6,7 +6,6 @@ import { useMe } from "@/lib/useMe";
 
 type Platform = { name: string; pays: string; how: string; note?: string; url: string; color: string };
 
-// Links: official sites where confirmed; otherwise a search (the owner can send the exact link).
 const PLATFORMS: Platform[] = [
   { name: "Content Rewards (Whop)", color: "from-orange-500/25",
     pays: "Las marcas pagan por cada 1.000 vistas (lo más común ronda $1), por publicación o un fijo por ciclo. Cada campaña tiene tope por clip y presupuesto.",
@@ -17,7 +16,7 @@ const PLATFORMS: Platform[] = [
     pays: "Pago por cada 1.000 vistas verificadas, con la tarifa y el presupuesto que fija cada campaña.",
     how: "Billetera dentro de Vyro.",
     note: "Conectas tus cuentas de TikTok, Reels, Shorts o X para que cuente las vistas solo.",
-    url: "https://www.google.com/search?q=Vyro+MrBeast+clipping" },
+    url: "https://vyro.com" },
   { name: "Clipping.net", color: "from-emerald-500/25",
     pays: "Cada campaña paga entre unos $10 y $300 por cada 100.000 vistas. Muchas piden un mínimo de vistas por clip.",
     how: "PayPal o cripto (USDC/USDT), según la campaña. Se paga al cerrar cada ciclo.",
@@ -32,7 +31,7 @@ const PLATFORMS: Platform[] = [
     pays: "Pago por vistas a la tarifa de cada campaña, más premios por llegar a metas de vistas.",
     how: "Banco (Wise) o USDT. Retiro desde $10; cobra 7 % al retirar.",
     note: "Mayores de 13 años y una verificación de identidad. Sin mínimo de seguidores.",
-    url: "https://www.google.com/search?q=Shoot+clipping+app+paid+per+view" },
+    url: "https://tryshoot.com" },
   { name: "Elev8or", color: "from-amber-500/25",
     pays: "Entre $0,50 y $1 por cada 1.000 vistas.",
     how: "Billetera de Elev8or; retiro desde $5.",

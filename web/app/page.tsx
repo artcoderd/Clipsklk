@@ -15,6 +15,7 @@ import Link from "next/link";
 import { api, DEFAULT_RENDER, errorMessage, fmtTime, FORMAT_LABELS, LAYOUT_LABELS, LIVE_STATUS, PLATFORM_LABELS,
          uploadVideo, type Job, type Live, type RenderOptions } from "@/lib/api";
 import { useLibrary } from "@/lib/useLibrary";
+import { useLang } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
 
 const OPTIONS_KEY = "clipeo.render";
@@ -137,9 +138,7 @@ export default function Home() {
     <Shell user={user} wide>
       <section className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black leading-tight sm:text-4xl">
-            ¿Qué vamos a <span className="bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-400 bg-clip-text text-transparent">clipear</span> hoy?
-          </h1>
+          <AnimatedTitle />
           <p className="mt-1 text-white/60">Pega un link y Clipeo encuentra los mejores momentos.</p>
         </div>
         <div className="flex rounded-2xl border border-white/10 bg-black/30 p-1" role="tablist">
@@ -304,6 +303,26 @@ export default function Home() {
         </Card>
       </div>
     </Shell>
+  );
+}
+
+const TITLE: Record<"es" | "en", string[]> = {
+  es: ["¿Dime", "Qué", "Clipeo", "Montamos", "Hoy?"],
+  en: ["Tell", "Me", "What", "Clipeo", "We're", "Making", "Today?"],
+};
+
+/** The greeting: words jump in one by one and «Clipeo» keeps a moving shine. */
+function AnimatedTitle() {
+  const { lang } = useLang();
+  const words = TITLE[lang];
+  return (
+    <h1 key={lang} className="text-3xl font-black leading-tight sm:text-4xl" data-no-translate aria-label={words.join(" ")}>
+      {words.map((w, i) => (
+        <span key={i} className="title-word mr-[0.25em] inline-block" style={{ animationDelay: `${i * 0.09}s` }}>
+          {w === "Clipeo" ? <span className="title-shine">{w}</span> : w}
+        </span>
+      ))}
+    </h1>
   );
 }
 
