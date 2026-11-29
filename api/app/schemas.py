@@ -364,7 +364,7 @@ class SocialAccountOut(BaseModel):
     @classmethod
     def _public_meta(cls, v):   # only the user-facing settings, never ids or tokens
         v = v or {}
-        return {k: v[k] for k in ("auto", "lives", "videos", "bot") if k in v}
+        return {k: v[k] for k in ("auto", "lives", "videos", "delete_after", "bot") if k in v}
 
 
 class TelegramBotIn(BaseModel):
@@ -375,6 +375,7 @@ class TelegramPrefsIn(BaseModel):
     auto: bool | None = None       # send each new clip automatically
     lives: bool | None = None      # ... clips from live streams
     videos: bool | None = None     # ... clips from videos
+    delete_after: bool | None = None   # delete the clip from Clipeo once Telegram confirms it
 
 
 class TelegramIn(BaseModel):

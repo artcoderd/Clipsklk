@@ -125,7 +125,7 @@ def connect_telegram(data: TelegramIn, request: Request, user: User = Depends(ge
 
 
 TG_PENDING = "tg:pending:{}"
-TG_DEFAULTS = {"auto": True, "lives": True, "videos": True}
+TG_DEFAULTS = {"auto": True, "lives": True, "videos": True, "delete_after": False}
 
 
 @router.post("/social/telegram/bot")

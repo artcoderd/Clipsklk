@@ -6,7 +6,7 @@ import { Icon3D } from "@/components/brand/Icon3D";
 import { Button, ErrorText } from "@/components/ui";
 import { api, errorMessage, type SocialAccount } from "@/lib/api";
 
-type Prefs = { auto?: boolean; lives?: boolean; videos?: boolean; bot?: string };
+type Prefs = { auto?: boolean; lives?: boolean; videos?: boolean; delete_after?: boolean; bot?: string };
 type TgAccount = SocialAccount & { meta?: Prefs };
 
 const STEPS = [
@@ -64,6 +64,7 @@ export function TelegramSetup({ onChange }: { onChange?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [shown, setShown] = useState(1);
+  const [draft, setDraft] = useState<Prefs>({ auto: true, lives: true, videos: true, delete_after: false });
   const polling = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = () => api<TgAccount[]>("/social/accounts").then((a) => setAccounts(a.filter((x) => x.platform === "telegram"))).catch(() => {});
@@ -93,8 +94,10 @@ export function TelegramSetup({ onChange }: { onChange?: () => void }) {
   }
   async function check() {
     try {
-      const r = await api<{ connected: boolean }>("/social/telegram/bot/check", { method: "POST" });
+      const r = await api<{ connected: boolean; account?: TgAccount }>("/social/telegram/bot/check", { method: "POST" });
       if (r.connected) {
+        // The options chosen before connecting apply to the new bot.
+        if (r.account) await api(`/social/accounts/${r.account.id}/telegram`, { method: "PATCH", json: draft }).catch(() => {});
         if (polling.current) clearInterval(polling.current);
         setPending(null);
         load();
@@ -105,9 +108,14 @@ export function TelegramSetup({ onChange }: { onChange?: () => void }) {
       setError(errorMessage(e));
     }
   }
-  async function prefs(acc: TgAccount, patch: Prefs) {
-    setAccounts((list) => list.map((a) => (a.id === acc.id ? { ...a, meta: { ...a.meta, ...patch } } : a)));
-    await api(`/social/accounts/${acc.id}/telegram`, { method: "PATCH", json: patch }).catch((e) => setError(errorMessage(e)));
+  /** Options apply to every connected bot (or wait for the first one). */
+  async function setOpt(patch: Prefs) {
+    setDraft((d) => ({ ...d, ...patch }));
+    const ids = accounts.filter((a) => a.meta?.bot).map((a) => a.id);
+    setAccounts((list) => list.map((a) => (ids.includes(a.id) ? { ...a, meta: { ...a.meta, ...patch } } : a)));
+    for (const id of ids) {
+      await api(`/social/accounts/${id}/telegram`, { method: "PATCH", json: patch }).catch((e) => setError(errorMessage(e)));
+    }
   }
   async function disconnect(acc: TgAccount) {
     await api(`/social/accounts/${acc.id}`, { method: "DELETE" }).catch(() => {});
@@ -116,6 +124,7 @@ export function TelegramSetup({ onChange }: { onChange?: () => void }) {
   }
 
   const bots = accounts.filter((a) => a.meta?.bot);
+  const opt: Prefs = bots.length ? { auto: true, lives: true, videos: true, delete_after: false, ...bots[0].meta } : draft;
   const step = STEP_OF_BUBBLE[Math.min(shown, CHAT.length) - 1] ?? 4;
   const card = "glass rounded-3xl p-5 sm:p-6";
 
@@ -126,32 +135,13 @@ export function TelegramSetup({ onChange }: { onChange?: () => void }) {
 
       {bots.map((acc) => (
         <section key={acc.id} className={`${card} mb-4 border-emerald-400/30`}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-3 font-bold">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-500 text-black">✓</span>
               Conectado: <span data-no-translate>{acc.name}</span>
             </p>
             <button onClick={() => disconnect(acc)} className="text-sm text-red-300">Desconectar</button>
           </div>
-          <p className="mb-3 font-semibold">⚙︎ Opciones</p>
-          <div className="mb-3 flex flex-wrap gap-2">
-            {([[true, "Enviar automáticamente"], [false, "Solo cuando yo lo pida"]] as const).map(([v, l]) => (
-              <button key={l} onClick={() => prefs(acc, { auto: v })} aria-pressed={(acc.meta?.auto ?? true) === v}
-                      className={`rounded-full px-4 py-2 text-sm ${(acc.meta?.auto ?? true) === v ? "bg-white font-bold text-black" : "border border-white/15 text-white/60"}`}>{l}</button>
-            ))}
-          </div>
-          <p className="mb-4 text-sm text-white/50">
-            {(acc.meta?.auto ?? true) ? "Cada clip nuevo te llega solo en cuanto Clipeo lo termina." : "Envíalo desde el clip con «Publicar» → Telegram."}
-          </p>
-          {(acc.meta?.auto ?? true) && (
-            <div className="mb-4 flex flex-wrap gap-6">
-              <Toggle on={acc.meta?.lives ?? true} onChange={(v) => prefs(acc, { lives: v })} label="Clips de los directos (en vivo)" />
-              <Toggle on={acc.meta?.videos ?? true} onChange={(v) => prefs(acc, { videos: v })} label="Clips de videos" />
-            </div>
-          )}
-          <p className="text-xs text-white/40">
-            Telegram solo deja que un bot mande videos de hasta 50 MB: si un clip pesa más, te llega una copia más liviana (se ve igual en el teléfono).
-          </p>
         </section>
       ))}
 
@@ -197,6 +187,37 @@ export function TelegramSetup({ onChange }: { onChange?: () => void }) {
         ) : (
           <p className="text-sm text-white/50">Primero pega la clave del paso 2.</p>
         )}
+      </section>
+
+      <section className={card}>
+        <h2 className="mb-3 text-lg font-bold">⚙︎ Opciones</h2>
+        {!bots.length && <p className="mb-3 text-xs text-white/40">Se aplican a tu bot en cuanto lo conectes.</p>}
+        <div className="mb-3 flex flex-wrap gap-2">
+          {([[true, "Enviar automáticamente"], [false, "Solo cuando yo lo pida"]] as const).map(([v, l]) => (
+            <button key={l} type="button" onClick={() => setOpt({ auto: v })} aria-pressed={opt.auto === v}
+                    className={`rounded-full px-4 py-2 text-sm ${opt.auto === v ? "bg-white font-bold text-black" : "border border-white/15 text-white/60"}`}>{l}</button>
+          ))}
+        </div>
+        <p className="mb-4 text-sm text-white/50">
+          {opt.auto ? "Cada clip nuevo te llega solo en cuanto Clipeo lo termina." : "Envíalo desde el clip con «Publicar» → Telegram."}
+        </p>
+        {opt.auto && (
+          <div className="mb-4 flex flex-wrap gap-6">
+            <Toggle on={opt.lives ?? true} onChange={(v) => setOpt({ lives: v })} label="Clips de los directos (en vivo)" />
+            <Toggle on={opt.videos ?? true} onChange={(v) => setOpt({ videos: v })} label="Clips de videos" />
+          </div>
+        )}
+        <label className="mb-4 flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={!!opt.delete_after} onChange={(e) => setOpt({ delete_after: e.target.checked })}
+                 className="mt-0.5 h-5 w-5 accent-amber-400" />
+          <span>
+            <span className="block font-bold">Borrar de Clipeo cuando llegue bien a Telegram</span>
+            <span className="block text-sm text-white/50">Para que los clips no llenen el espacio. Solo se borra si Telegram confirma que lo recibió.</span>
+          </span>
+        </label>
+        <p className="text-xs text-white/40">
+          Telegram solo deja que un bot mande videos de hasta 50 MB: si un clip pesa más, te llega una copia más liviana (se ve igual en el teléfono) y el original queda en Clipeo, salvo que actives «Borrar de Clipeo».
+        </p>
       </section>
     </div>
   );

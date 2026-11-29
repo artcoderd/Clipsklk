@@ -55,7 +55,7 @@ def test_telegram_guided_setup_and_auto_send(client, clip, fake):  # noqa: F811
                                                     "chat": {"id": 555, "type": "private", "first_name": "Ana"}}}]
     r = client.post("/social/telegram/bot/check").json()
     assert r["connected"] is True and r["account"]["meta"] == {"auto": True, "lives": True, "videos": True,
-                                                               "bot": "clipeo_bot"}
+                                                               "delete_after": False, "bot": "clipeo_bot"}
     assert fake.find("/sendMessage")      # welcome message
     acc_id = r["account"]["id"]
     # A new clip goes out by itself
@@ -231,3 +231,21 @@ def test_delete_live_project(client):
     db = SessionLocal()
     assert db.query(LiveSession).count() == 0 and db.query(Job).count() == 0
     db.close()
+
+
+def test_telegram_delete_after_sending(client, clip, fake):  # noqa: F811
+    c, queued = clip
+    code = client.post("/social/telegram/bot", json={"bot_token": TG_TOKEN}).json()["link"].split("start=")[1]
+    fake.tg_updates = [{"update_id": 1, "message": {"date": int(time.time()), "text": f"/start {code}",
+                                                    "chat": {"id": 555, "type": "private"}}}]
+    acc = client.post("/social/telegram/bot/check").json()["account"]
+    r = client.patch(f"/social/accounts/{acc['id']}/telegram", json={"delete_after": True}).json()
+    assert r["meta"]["delete_after"] is True
+    job = client.post("/jobs", json={"url": "https://youtu.be/del1", "clip_count": 1, "clip_duration": 20}).json()
+    tasks.process_job.run(job["id"])
+    assert len(client.get(f"/jobs/{job['id']}/clips").json()) == 1
+    db = SessionLocal()
+    pub = db.query(Publication).one()
+    db.close()
+    tasks.publish_post.run(str(pub.id))          # Telegram confirms -> the clip is removed
+    assert client.get(f"/jobs/{job['id']}/clips").json() == []

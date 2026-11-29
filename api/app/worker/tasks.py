@@ -848,6 +848,15 @@ def publish_post(self, publication_id: str) -> None:
         verb = "Enviado a tus borradores de" if res.get("draft") else "Publicado en"
         _notify(db, pub.user_id, f"{verb} {PLATFORM_LABEL.get(acc.platform, acc.platform)} ✓", acc.name,
                 pub.external_url or f"/jobs/{clip.job_id}", f"pub-{pub.id}")
+        if acc.platform == "telegram" and (acc.meta or {}).get("delete_after"):
+            # Telegram confirmed it got the clip: free the space, unless it's still going elsewhere.
+            pending = db.scalar(select(Publication.id).where(
+                Publication.clip_id == clip.id, Publication.id != pub.id,
+                Publication.status.in_(("scheduled", "publishing"))).limit(1))
+            if pending is None:
+                from app.routers.clips import _remove
+                _remove(db, clip)
+                db.commit()
     except Exception:
         log.exception("publication %s crashed", publication_id)
         if pub is not None:
