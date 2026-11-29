@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
+import { Icon3D } from "@/components/brand/Icon3D";
 import { ClipCard } from "@/components/ClipCard";
 import { ClipEditor } from "@/components/ClipEditor";
 import { PublishSheet } from "@/components/PublishSheet";
@@ -41,6 +42,16 @@ export default function JobPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const { t } = useLang();
+
+  async function deleteProject() {
+    if (!window.confirm(t("¿Eliminar este proyecto con todos sus clips? Se libera el espacio y no se puede deshacer."))) return;
+    try {
+      await api(`/jobs/${id}`, { method: "DELETE" });
+      location.href = "/";
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
 
   async function removeClips(ids: string[], all = false) {
     const msg = all ? t("¿Eliminar todos los clips de este proyecto? No se puede deshacer.")
@@ -147,7 +158,13 @@ export default function JobPage() {
       ) : (
         <>
           <Card className="mb-6 space-y-4">
-            <div>
+            <div className="relative pr-12">
+              {!busy && (
+                <button type="button" onClick={deleteProject} title="Eliminar proyecto" aria-label="Eliminar proyecto"
+                        className="group absolute right-0 top-0 rounded-xl p-1 transition hover:bg-red-500/15">
+                  <Icon3D kind="trash" size={30} />
+                </button>
+              )}
               <p className="text-xs uppercase tracking-wider text-white/40">
                 {job.platform ? PLATFORM_LABELS[job.platform] : "Archivo subido"}
               </p>

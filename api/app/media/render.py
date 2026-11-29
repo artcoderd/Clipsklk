@@ -130,9 +130,29 @@ def plan_follow(samples: list[tuple[float, list[Face]]], who: list[int | None], 
                 level = 1.3 if level == 1.0 else 1.0
                 since = 0.0
             zoom[i] = level
-    else:  # smooth
+    elif framing == "snap":
+        # A fixed shot per speaking turn: hard cut to the next speaker, no panning.
+        cx, cy = np.empty(n), np.empty(n)
+        bounds = [0, *sorted(cuts), n]
+        for a, b in zip(bounds, bounds[1:]):
+            cx[a:b], cy[a:b] = float(np.median(tx[a:b])), float(np.median(ty[a:b]))
+    else:  # smooth, and the moves below start from a smooth follow
         cx = _ema(_deadzone(tx, 0.05), dt, 0.9)
         cy = _ema(_deadzone(ty, 0.05), dt, 0.9)
+        if framing == "tight":          # close-up on the face
+            zoom[:] = 1.4
+        elif framing == "push":         # slow push-in during each turn (resets on a cut)
+            level, since = 1.0, 0.0
+            for i in range(n):
+                since = 0.0 if i in cuts else since + dt
+                zoom[i] = 1.0 + min(0.3, since * 0.06)
+        elif framing == "pull":         # starts close, slowly opens up over the clip
+            zoom[:] = np.linspace(1.35, 1.0, n)
+        elif framing == "handheld":     # gentle organic sway, like a camera held by hand
+            t = np.arange(n) * dt
+            cx = cx + 0.008 * np.sin(t * 1.7) + 0.004 * np.sin(t * 4.3 + 1.1)
+            cy = cy + 0.006 * np.sin(t * 2.1 + 0.4) + 0.003 * np.sin(t * 5.2)
+            zoom[:] = 1.1 + 0.015 * np.sin(t * 0.9)
     return CameraPath(cx, cy, zoom)
 
 

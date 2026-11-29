@@ -114,7 +114,7 @@ export default function SupportPage() {
           <li><b className="text-white">YouTube u otra plataforma bloquea la descarga:</b> descarga el video y súbelo como archivo en «Video grabado → Subir archivo».</li>
           <li><b className="text-white">El directo no conecta:</b> revisa que el link sea del canal y que el directo sea público. Puedes empezar antes de que arranque: Clipeo espera.</li>
           <li><b className="text-white">Me quedé sin minutos:</b> mira tu saldo en <Link href="/planes" className="text-amber-300 underline">Plan</Link> y escríbenos por WhatsApp para recargar.</li>
-          <li><b className="text-white">No me llegan los clips a Telegram:</b> revisa <Link href="/telegram" className="text-amber-300 underline">Bot Telegram</Link> y que le hayas dado «Iniciar» al bot.</li>
+          <li><b className="text-white">No me llegan los clips a Telegram:</b> revisa <Link href="/publicar#telegram" className="text-amber-300 underline">Publicar → Telegram</Link> y que le hayas dado «Iniciar» al bot.</li>
         </ul>
       </div>
 

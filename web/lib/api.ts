@@ -36,7 +36,7 @@ export type Job = {
 
 export type Format = "9:16" | "4:5" | "1:1" | "16:9";
 export type Layout = "auto" | "follow" | "split" | "gameplay" | "fit";
-export type Framing = "fixed" | "smooth" | "dynamic" | "zoom";
+export type Framing = "fixed" | "smooth" | "dynamic" | "zoom" | "snap" | "tight" | "push" | "pull" | "handheld";
 export type Rect = [number, number, number, number];
 
 export type RenderOptions = {
@@ -157,6 +157,24 @@ export const FRAMING_LABELS: Record<Framing, string> = {
   smooth: "Suave",
   dynamic: "Dinámica",
   zoom: "Cortes con zoom",
+  snap: "Corte al que habla",
+  tight: "Primer plano",
+  push: "Acercamiento lento",
+  pull: "Alejamiento lento",
+  handheld: "Cámara en mano",
+};
+
+/** One line explaining each camera move (shown under the options). */
+export const FRAMING_HINTS: Record<Framing, string> = {
+  fixed: "La cámara no se mueve en todo el clip.",
+  smooth: "Sigue a quien habla con movimientos suaves.",
+  dynamic: "Sigue rápido cada movimiento.",
+  zoom: "Acerca y aleja en cada cambio de persona.",
+  snap: "Plano fijo por turno y corte directo a quien habla.",
+  tight: "Más cerca de la cara, para que se vean las reacciones.",
+  push: "Se va acercando poco a poco mientras alguien habla.",
+  pull: "Empieza cerca y se abre poco a poco.",
+  handheld: "Un leve vaivén, como si alguien sostuviera la cámara.",
 };
 
 export type Clip = {
@@ -232,6 +250,7 @@ export class ApiError extends Error {
 }
 
 const MESSAGES: Record<string, string> = {
+  live_active: "Termina el directo antes de borrarlo.",
   bad_link: "Los enlaces tienen que empezar por https://",
   bad_email: "Ese correo no es válido.",
   telegram_no_pending: "Primero pega la clave de tu bot.",

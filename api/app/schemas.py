@@ -105,7 +105,7 @@ class GameplayRects(BaseModel):
 class RenderOptions(BaseModel):
     format: Literal["9:16", "4:5", "1:1", "16:9"] = "9:16"
     layout: Literal["auto", "follow", "split", "gameplay", "fit"] = "auto"
-    framing: Literal["fixed", "smooth", "dynamic", "zoom"] = "smooth"
+    framing: Literal["fixed", "smooth", "dynamic", "zoom", "snap", "tight", "push", "pull", "handheld"] = "smooth"
     subtitles: bool = True
     style_id: str = "preset:clasico"      # "preset:<key>" or a saved style's id
     music_id: uuid.UUID | None = None

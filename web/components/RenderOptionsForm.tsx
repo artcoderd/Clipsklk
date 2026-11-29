@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
-  FORMAT_LABELS, FRAMING_LABELS, LAYOUT_LABELS,
+  FORMAT_LABELS, FRAMING_HINTS, FRAMING_LABELS, LAYOUT_LABELS,
   type Format, type Framing, type Layout, type LibraryItem, type RenderOptions, type Style,
 } from "@/lib/api";
 import { GameplayEditor } from "./GameplayEditor";
@@ -68,6 +68,7 @@ export function RenderOptionsForm({
         <Row label="Cámara">
           <Chips<Framing> value={value.framing} onChange={(v) => set("framing", v)}
                           options={Object.entries(FRAMING_LABELS) as [Framing, string][]} />
+          <p className="text-xs text-white/45">{FRAMING_HINTS[value.framing]}</p>
         </Row>
       )}
       {value.layout === "gameplay" && (

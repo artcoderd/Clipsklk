@@ -12,7 +12,6 @@ import { Brand } from "./brand/LogoMark";
 const NAV: [string, string, IconKind][] = [
   ["/", "Proyectos", "projects"],
   ["/publicar", "Publicar", "publish"],
-  ["/telegram", "Bot Telegram", "bot"],
   ["/ganar", "Ganar dinero", "money"],
   ["/soporte", "Soporte", "support"],
   ["/planes", "Plan", "plan"],

@@ -145,6 +145,19 @@ def stop_live(live_id: uuid.UUID, request: Request, user: User = Depends(get_cur
     return live
 
 
+@router.delete("/{live_id}", status_code=204)
+def delete_live_project(live_id: uuid.UUID, request: Request, user: User = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    from app.projects import delete_live
+
+    live = _own(db, user, live_id)
+    if live.status in ACTIVE or live.status == "finishing":
+        raise HTTPException(status.HTTP_409_CONFLICT, "live_active")
+    delete_live(db, live)
+    activity.log(db, "project_deleted", user.id, request, live=str(live_id))
+    db.commit()
+
+
 @router.get("/{live_id}/events")
 async def live_events(live_id: uuid.UUID, request: Request, user: User = Depends(get_current_user),
                       db: Session = Depends(get_db)):

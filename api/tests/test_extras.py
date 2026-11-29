@@ -148,3 +148,86 @@ def test_fonts_bundled():
     from app.media.render import FONTS_DIR
     for f in ("Anton-Regular.ttf", "Bangers-Regular.ttf", "Poppins-Black.ttf", "LuckiestGuy-Regular.ttf"):
         assert (FONTS_DIR / f).exists()
+
+
+@pytest.mark.parametrize("framing", ["fixed", "smooth", "dynamic", "zoom", "snap", "tight", "push", "pull", "handheld"])
+def test_camera_modes(framing):
+    from app.media.render import Face, crop_rect, plan_follow
+    samples, who = [], []
+    for i in range(40):                       # two people taking turns every 2 s
+        t = i * 0.25
+        p = 0 if (t // 2) % 2 == 0 else 1
+        samples.append((t, [Face(0, 0.3, 0.4, 0.1, 0.15, 1.0), Face(1, 0.7, 0.45, 0.1, 0.15, 1.0)]))
+        who.append(p)
+    path = plan_follow(samples, who, 0.0, 10.0, 30.0, framing)
+    assert len(path.cx) == 300 and np.all(np.isfinite(path.cx)) and np.all(path.zoom >= 1.0)
+    for k in (0, 150, 299):
+        x, y, w, h = crop_rect(1920, 1080, 9 / 16, path.cx[k], path.cy[k], path.zoom[k])
+        assert 0 <= x and 0 <= y and x + w <= 1920 and y + h <= 1080
+    if framing == "tight":
+        assert path.zoom.min() > 1.3
+    if framing == "pull":
+        assert path.zoom[0] > path.zoom[-1]
+    if framing == "snap":                     # holds still within a turn
+        assert path.cx[10] == path.cx[40]
+
+
+def test_delete_project_frees_files(client, monkeypatch, video):  # noqa: F811
+    import shutil
+    from app.models import Job, MediaAsset
+    from app.storage import get_storage
+    from tests.media_fixtures import fake_transcript
+
+    def fake_download(url, dest, on_progress=None, max_bytes=None):
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copy(video, dest / "source.mp4")
+        return dest / "source.mp4", {"title": "Charla", "duration": 60}
+
+    monkeypatch.setattr(tasks, "download", fake_download)
+    monkeypatch.setattr(tasks, "transcribe", lambda a, d, on_progress=None, language=None: fake_transcript(d))
+    monkeypatch.setattr(tasks, "analyze_video", lambda *a, **k: {"fps": 4, "size": [640, 360], "samples": [],
+                                                                  "track_person": {}, "people": []})
+    make_user("d@x.com")
+    login(client, "d@x.com")
+    a = client.post("/jobs", json={"url": "https://youtu.be/same", "clip_count": 1, "clip_duration": 20}).json()
+    tasks.process_job.run(a["id"])
+    b = client.post("/jobs", json={"url": "https://youtu.be/same", "clip_count": 1, "clip_duration": 20}).json()
+    tasks.process_job.run(b["id"])
+    db = SessionLocal()
+    asset = db.get(MediaAsset, db.get(Job, __import__("uuid").UUID(a["id"])).asset_id)
+    src = get_storage().local_path(asset.storage_key)
+    db.close()
+    assert src.exists()
+    # Busy projects can't be deleted
+    db = SessionLocal()
+    db.get(Job, __import__("uuid").UUID(b["id"])).status = __import__("app.models", fromlist=["JobStatus"]).JobStatus.running
+    db.commit()
+    db.close()
+    assert client.delete(f"/jobs/{b['id']}").json()["detail"] == "job_busy"
+    db = SessionLocal()
+    db.get(Job, __import__("uuid").UUID(b["id"])).status = __import__("app.models", fromlist=["JobStatus"]).JobStatus.done
+    db.commit()
+    db.close()
+    assert client.delete(f"/jobs/{a['id']}").status_code == 204
+    assert src.exists()                        # still used by the other project
+    assert client.get(f"/jobs/{a['id']}").status_code == 404
+    assert client.delete(f"/jobs/{b['id']}").status_code == 204
+    assert not src.exists()                    # last project gone: the source video is deleted too
+    assert client.get("/jobs").json() == []
+
+
+def test_delete_live_project(client):
+    from app.models import Job, LiveSession
+    make_user("l@x.com")
+    login(client, "l@x.com")
+    live = client.post("/lives", json={"url": "https://www.twitch.tv/someone"}).json()
+    assert client.delete(f"/lives/{live['id']}").json()["detail"] == "live_active"
+    db = SessionLocal()
+    row = db.get(LiveSession, __import__("uuid").UUID(live["id"]))
+    row.status = "ended"
+    db.commit()
+    db.close()
+    assert client.delete(f"/lives/{live['id']}").status_code == 204
+    db = SessionLocal()
+    assert db.query(LiveSession).count() == 0 and db.query(Job).count() == 0
+    db.close()

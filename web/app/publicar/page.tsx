@@ -1,9 +1,10 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 
 import { Icon3D } from "@/components/brand/Icon3D";
+import { TelegramSetup } from "@/components/publish/TelegramSetup";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import {
@@ -28,6 +29,13 @@ function Content() {
   const [tgChat, setTgChat] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showTg, setShowTg] = useState(false);
+  useEffect(() => {
+    if (location.hash === "#telegram") setShowTg(true);
+  }, []);
+  useEffect(() => {
+    if (showTg && location.hash === "#telegram") setTimeout(() => document.getElementById("telegram")?.scrollIntoView({ behavior: "smooth" }), 200);
+  }, [showTg]);
 
   if (loading || !user || !social.status) return <Loading />;
   const accName = (id: string) => social.accounts.find((a) => a.id === id);
@@ -86,7 +94,8 @@ function Content() {
       action: () => connect("tiktok"),
       hint: social.status.tiktok_mode === "inbox" ? "Llega a tu bandeja para terminar en la app" : "Publicación directa" },
     { key: "telegram", name: "Telegram", icon: "telegram", platforms: ["telegram"], ready: true,
-      action: () => { location.href = "/telegram"; }, hint: "Tu bot te manda cada clip" },
+      action: () => { setShowTg(true); setTimeout(() => document.getElementById("telegram")?.scrollIntoView({ behavior: "smooth" }), 50); },
+      hint: "Tu bot te manda cada clip" },
   ];
 
   return (
@@ -135,17 +144,25 @@ function Content() {
         </Card>
       )}
 
-      <details className="mb-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-        <summary className="cursor-pointer text-sm text-white/70">Avanzado: enviar a un canal o grupo de Telegram</summary>
-        <form onSubmit={addTelegram} className="mt-3 space-y-3">
-          <p className="text-xs text-white/50">
-            Añade tu bot como administrador del canal o grupo y escribe su @usuario o ID.
-          </p>
-          <Field label="Token del bot" value={tgToken} onChange={(e) => setTgToken(e.target.value)} required autoComplete="off" />
-          <Field label="Canal o chat (@micanal o ID)" value={tgChat} onChange={(e) => setTgChat(e.target.value)} required />
-          <Button type="submit" disabled={busy} className="w-full">{busy ? "Comprobando…" : "Conectar Telegram"}</Button>
-        </form>
-      </details>
+      {(showTg || group(["telegram"]).length > 0) && (
+        <section id="telegram" className="mb-6 scroll-mt-4">
+          <h2 className="mb-3 flex items-center gap-3 text-xl font-bold"><Icon3D kind="telegram" size={40} /> Bot de Telegram</h2>
+          <TelegramSetup onChange={social.reload} />
+          <div className="mt-4">
+            <details className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <summary className="cursor-pointer text-sm text-white/70">Avanzado: enviar a un canal o grupo de Telegram</summary>
+              <form onSubmit={addTelegram} className="mt-3 space-y-3">
+                <p className="text-xs text-white/50">
+                  Añade tu bot como administrador del canal o grupo y escribe su @usuario o ID.
+                </p>
+                <Field label="Token del bot" value={tgToken} onChange={(e) => setTgToken(e.target.value)} required autoComplete="off" />
+                <Field label="Canal o chat (@micanal o ID)" value={tgChat} onChange={(e) => setTgChat(e.target.value)} required />
+                <Button type="submit" disabled={busy} className="w-full">{busy ? "Comprobando…" : "Conectar Telegram"}</Button>
+              </form>
+            </details>
+          </div>
+        </section>
+      )}
 
       {[["Programados", upcoming], ["Historial", history]].map(([title, list]) => (list as typeof upcoming).length > 0 && (
         <Card key={title as string} className="mb-4">

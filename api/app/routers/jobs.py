@@ -113,6 +113,32 @@ def get_job(job_id: uuid.UUID, user: User = Depends(get_current_user), db: Sessi
     return _own_job(db, user, job_id)
 
 
+@router.delete("/{job_id}", status_code=204)
+def delete_project(job_id: uuid.UUID, request: Request, user: User = Depends(get_current_user),
+                   db: Session = Depends(get_db)):
+    """Deletes the project with its clips and source video (frees space)."""
+    from app.models import LiveSession
+    from app.projects import delete_job, delete_live
+
+    job = _own_job(db, user, job_id)
+    if job.status in (JobStatus.queued, JobStatus.running):
+        raise HTTPException(status.HTTP_409_CONFLICT, "job_busy")
+    live = db.scalar(select(LiveSession).where((LiveSession.job_id == job.id) | (LiveSession.final_job_id == job.id)))
+    if live is not None:
+        from app.routers.lives import ACTIVE
+        if live.status in ACTIVE or live.status == "finishing":
+            raise HTTPException(status.HTTP_409_CONFLICT, "live_active")
+        if live.job_id == job.id:       # the live's own project: delete the whole live
+            delete_live(db, live)
+        else:
+            live.final_job_id = None
+            delete_job(db, job)
+    else:
+        delete_job(db, job)
+    activity.log(db, "project_deleted", user.id, request, job=str(job_id))
+    db.commit()
+
+
 @router.get("/{job_id}/clips", response_model=list[ClipOut])
 def list_clips(job_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _own_job(db, user, job_id)

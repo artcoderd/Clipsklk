@@ -56,6 +56,8 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [showStyles, setShowStyles] = useState(false);
   const [showBrand, setShowBrand] = useState(false);
+  const { t } = useLang();
+  const [listError, setListError] = useState("");
 
   useEffect(() => setRender(loadOptions()), []);
   function changeRender(r: RenderOptions) {
@@ -122,6 +124,17 @@ export default function Home() {
     } finally {
       setBusy(false);
       setUploadPct(null);
+    }
+  }
+
+  async function removeProject(path: string) {
+    if (!window.confirm(t("¿Eliminar este proyecto con todos sus clips? Se libera el espacio y no se puede deshacer."))) return;
+    setListError("");
+    try {
+      await api(path, { method: "DELETE" });
+      loadJobs();
+    } catch (e) {
+      setListError(errorMessage(e));
     }
   }
 
@@ -280,6 +293,7 @@ export default function Home() {
             ))}
             <input className="input-glass !min-h-10 !w-auto flex-1 !py-2 !text-sm" placeholder="Buscar…" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
+          {listError && <p className="mb-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-200">{listError}</p>}
           {shownLives.length === 0 && shownJobs.length === 0 ? (
             <p className="py-6 text-center text-sm text-white/50">
               {q ? "No hay proyectos con ese nombre." : "Todavía no hay proyectos: empieza uno a la izquierda."}
@@ -287,7 +301,8 @@ export default function Home() {
           ) : (
             <div className="space-y-3">
               {shownLives.map((l) => (
-                <Link key={l.id} href={`/live/${l.id}`} className="glass flex items-center gap-3 rounded-2xl p-4 hover:bg-white/10">
+                <div key={l.id} className="flex items-stretch gap-2">
+                <Link href={`/live/${l.id}`} className="glass flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 hover:bg-white/10">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${l.status === "recording" ? "animate-pulse bg-red-500" : ["waiting", "reconnecting", "starting"].includes(l.status) ? "bg-amber-400" : "bg-white/30"}`} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm" data-no-translate>{l.url}</span>
@@ -296,8 +311,15 @@ export default function Home() {
                     </span>
                   </span>
                 </Link>
+                <TrashButton label={l.url} onClick={() => removeProject(`/lives/${l.id}`)} />
+                </div>
               ))}
-              {shownJobs.map((j) => <JobCard key={j.id} job={j} />)}
+              {shownJobs.map((j) => (
+                <div key={j.id} className="flex items-stretch gap-2">
+                  <div className="min-w-0 flex-1"><JobCard job={j} /></div>
+                  <TrashButton label={jobTitle(j)} onClick={() => removeProject(`/jobs/${j.id}`)} />
+                </div>
+              ))}
             </div>
           )}
         </Card>
@@ -307,8 +329,8 @@ export default function Home() {
 }
 
 const TITLE: Record<"es" | "en", string[]> = {
-  es: ["¿Dime", "Qué", "Clipeo", "Montamos", "Hoy?"],
-  en: ["Tell", "Me", "What", "Clipeo", "We're", "Making", "Today?"],
+  es: ["¿Dime", "Qué", "Clipeo", "Hoy?"],
+  en: ["What's", "Today's", "Clipeo?"],
 };
 
 /** The greeting: words jump in one by one and «Clipeo» keeps a moving shine. */
@@ -319,10 +341,19 @@ function AnimatedTitle() {
     <h1 key={lang} className="text-3xl font-black leading-tight sm:text-4xl" data-no-translate aria-label={words.join(" ")}>
       {words.map((w, i) => (
         <span key={i} className="title-word mr-[0.25em] inline-block" style={{ animationDelay: `${i * 0.09}s` }}>
-          {w === "Clipeo" ? <span className="title-shine">{w}</span> : w}
+          {w.startsWith("Clipeo") ? <span className="title-shine">{w}</span> : w}
         </span>
       ))}
     </h1>
+  );
+}
+
+function TrashButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`Eliminar proyecto ${label}`} title="Eliminar proyecto"
+            className="group grid w-12 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/5 transition hover:border-red-400/50 hover:bg-red-500/15">
+      <Icon3D kind="trash" size={26} />
+    </button>
   );
 }
 
