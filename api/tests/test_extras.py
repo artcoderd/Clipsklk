@@ -323,3 +323,25 @@ def test_resume_lost_lives(client, monkeypatch):
     db.commit()
     db.close()
     assert tasks.resume_lost_lives() == []
+
+
+def test_spain_entry_ip_and_invitation_link(client, monkeypatch):
+    from starlette.requests import Request
+    from app.activity import client_ip
+    from app.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "edge_secret", "sekret")
+    monkeypatch.setattr(s, "web_url_es", "https://es.clipeo.us")
+
+    def req(headers):
+        return Request({"type": "http", "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+                        "client": ("9.9.9.9", 1)})
+    assert client_ip(req({"x-real-client-ip": "1.2.3.4", "x-edge-secret": "sekret", "cf-connecting-ip": "5.5.5.5"})) == "1.2.3.4"
+    assert client_ip(req({"x-real-client-ip": "1.2.3.4", "x-edge-secret": "nope", "cf-connecting-ip": "5.5.5.5"})) == "5.5.5.5"
+    owner = make_user("owner@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    es = client.post("/admin/invitations", json={"email": "es@x.com", "region": "es", "send_email": False}).json()
+    assert es["link"].startswith("https://es.clipeo.us/register?token=")
+    main = client.post("/admin/invitations", json={"email": "mx@x.com", "send_email": False}).json()
+    assert not main["link"].startswith("https://es.")
+    assert client.get("/admin/settings").json()["web_url_es"] == "https://es.clipeo.us"

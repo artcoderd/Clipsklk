@@ -61,7 +61,8 @@ def create_invitation(data: InvitationCreateIn, request: Request,
     db.flush()
     activity.log(db, "invitation_created", admin.id, request, email=email, role=data.role.value)
     db.commit()
-    link = f"{s.web_url.rstrip('/')}/register?token={raw}"
+    base = s.web_url_es if data.region == "es" and s.web_url_es else s.web_url
+    link = f"{base.rstrip('/')}/register?token={raw}"
     sent = mailer.invitation(email, link, s.invitation_ttl_days) if data.send_email else False
     return InvitationCreatedOut(**InvitationOut.model_validate(inv).model_dump(), link=link, emailed=sent)
 

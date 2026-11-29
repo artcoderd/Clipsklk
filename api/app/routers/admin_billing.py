@@ -204,7 +204,9 @@ def contact(db: Session) -> dict:
 
 @router.get("/settings")
 def get_app_settings(_: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return {"public_signup": signup_open(db), "costs": _costs(db), "contact": contact(db)}
+    from app.config import get_settings
+    return {"public_signup": signup_open(db), "costs": _costs(db), "contact": contact(db),
+            "web_url_es": get_settings().web_url_es}
 
 
 class SettingsIn(BaseModel):

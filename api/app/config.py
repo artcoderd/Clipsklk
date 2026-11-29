@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     environment: str = "development"  # development | production
     # Public URL of the web app, used to build invitation links.
     web_url: str = "http://localhost:3000"
+    # Optional second entry for Spain (not through Cloudflare, see ops/es-proxy):
+    # invitations can use it, and it passes each visitor's real IP with this secret.
+    web_url_es: str | None = None
+    edge_secret: str | None = None
 
     database_url: str = "postgresql+psycopg://clipeo:clipeo@localhost:5432/clipeo"
     redis_url: str = "redis://localhost:6379/0"

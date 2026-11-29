@@ -102,6 +102,7 @@ export const EN: Record<string, string> = {
   "¿Eliminar este proyecto con todos sus clips? Se libera el espacio y no se puede deshacer.": "Delete this project with all its clips? It frees the space and can't be undone.",
   "Eliminar proyecto": "Delete project", "Termina el directo antes de borrarlo.": "End the live stream before deleting it.",
   "Publicar → Telegram": "Publish → Telegram",
+  "Enlace para": "Link for", "España (es.clipeo.us)": "Spain (es.clipeo.us)",
   "Clip en camino ✓ Aparecerá en la línea de tiempo.": "Clip on its way ✓ It will show on the timeline.",
   "▶ Ver": "▶ Watch", "✂️ Sacar clip de esta parte": "✂️ Clip this part", "✂️ Manual": "✂️ Manual",
   "Sacar clips a mano funciona mientras el directo está en vivo.": "Clipping by hand works while the stream is live.",

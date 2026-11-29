@@ -86,6 +86,8 @@ export default function AdminPage() {
   const [activity, setActivity] = useState<Activity[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("user");
+  const [region, setRegion] = useState<"main" | "es">("main");
+  const [esUrl, setEsUrl] = useState<string | null>(null);
   const [newLink, setNewLink] = useState("");
   const [emailed, setEmailed] = useState(false);
   const [error, setError] = useState("");
@@ -99,6 +101,7 @@ export default function AdminPage() {
         api<Activity[]>("/admin/activity?limit=50"),
       ]);
       setStats(s);
+      api<{ web_url_es: string | null }>("/admin/settings").then((x) => setEsUrl(x.web_url_es)).catch(() => {});
       setUsers(u);
       setInvites(i);
       setActivity(a);
@@ -116,7 +119,7 @@ export default function AdminPage() {
     e.preventDefault();
     setError("");
     try {
-      const inv = await api<Invitation>("/admin/invitations", { method: "POST", json: { email, role } });
+      const inv = await api<Invitation>("/admin/invitations", { method: "POST", json: { email, role, region } });
       setNewLink(inv.link ?? "");
       setEmailed(!!inv.emailed);
       setEmail("");
@@ -211,6 +214,15 @@ export default function AdminPage() {
               <select className="input-glass" value={role} onChange={(e) => setRole(e.target.value as Role)}>
                 <option value="user">Usuario</option>
                 <option value="admin">Administrador</option>
+              </select>
+            </label>
+          )}
+          {esUrl && (
+            <label className="block space-y-1.5">
+              <span className="text-sm text-white/70">Enlace para</span>
+              <select className="input-glass" value={region} onChange={(e) => setRegion(e.target.value as "main" | "es")}>
+                <option value="main">Todo el mundo</option>
+                <option value="es">España (es.clipeo.us)</option>
               </select>
             </label>
           )}

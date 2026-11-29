@@ -1,0 +1,23 @@
+# Spain entry for Clipeo (es.clipeo.us).
+# In Spain, during football matches, ISPs block Cloudflare addresses. This small
+# server (outside Spain, with its own IP, DNS only) passes every request to the
+# main site through Cloudflare, where there is no block.
+{$ES_HOST} {
+	request_body {
+		max_size 4GB
+	}
+	reverse_proxy {$ORIGIN_URL} {
+		header_up Host {$ORIGIN_HOST}
+		# The visitor's real address, signed so Clipeo can trust it (login limits per person).
+		header_up X-Real-Client-IP {remote_host}
+		header_up X-Edge-Secret {$EDGE_SECRET}
+		# Redirects to the main domain stay on this entry.
+		header_down Location "^https://{$ORIGIN_HOST}(.*)$" "https://{$ES_HOST}$1"
+		flush_interval -1
+		transport http {
+			tls_server_name {$ORIGIN_HOST}
+			dial_timeout 15s
+			response_header_timeout 15m
+		}
+	}
+}

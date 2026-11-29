@@ -52,6 +52,7 @@ class InvitationCreateIn(BaseModel):
     email: EmailStr
     role: Role = Role.user
     send_email: bool = True
+    region: Literal["main", "es"] = "main"   # "es": the link uses the Spain entry (es.clipeo.us)
 
 
 class InvitationOut(BaseModel):
