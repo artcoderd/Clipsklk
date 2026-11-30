@@ -1,0 +1,267 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:MB;src:url(fonts/Montserrat-Black.ttf)}
+@font-face{font-family:MX;src:url(fonts/Montserrat-ExtraBold.ttf)}
+@font-face{font-family:MBold;src:url(fonts/Montserrat-Bold.ttf)}
+@font-face{font-family:Bangers;src:url(fonts/Bangers-Regular.ttf)}
+@font-face{font-family:Bebas;src:url(fonts/BebasNeue-Bold.otf)}
+@font-face{font-family:Luckiest;src:url(fonts/LuckiestGuy-Regular.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07060d;color:#f5f3ff;font-family:MX,sans-serif}
+#stage{position:absolute;inset:0;overflow:hidden}
+.abs{position:absolute}
+.scene{position:absolute;inset:0;opacity:0}
+.glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.grad{background:linear-gradient(90deg,#e879f9,#f472b6,#fdba74);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gold{background:linear-gradient(90deg,#fcd34d,#f472b6,#c084fc,#f472b6,#fcd34d);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.h{font-family:MB;font-size:96px;line-height:1.02;letter-spacing:-2px;text-align:center;left:60px;right:60px}
+.sub{font-family:MBold;font-size:44px;color:rgba(255,255,255,.7);text-align:center;left:80px;right:80px}
+/* logo */
+.logo{width:var(--s);height:var(--s);perspective:calc(var(--s)*6)}
+.logo .in{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.logo .ly,.logo .fc{position:absolute;inset:0;border-radius:28%}
+.logo .ly{background:linear-gradient(135deg,#6b21a8,#9d174d 55%,#9a3412)}
+.logo .fc{display:grid;place-items:center;background:linear-gradient(135deg,#c084fc,#ec4899 50%,#fb923c);
+  box-shadow:inset 0 calc(var(--s)*.06) calc(var(--s)*.1) rgba(255,255,255,.45),inset 0 calc(var(--s)*-.08) calc(var(--s)*.12) rgba(0,0,0,.25)}
+.logo .fc::after{content:"";position:absolute;inset:6% 10% 52% 10%;border-radius:40% 40% 50% 50%;background:linear-gradient(to bottom,rgba(255,255,255,.55),rgba(255,255,255,0))}
+.word{display:inline-block}
+/* cards */
+.card{background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.12);border-radius:44px;backdrop-filter:blur(10px)}
+.pill{position:absolute;display:flex;align-items:center;gap:18px;padding:22px 34px;border-radius:999px;font-family:MB;font-size:40px;color:#fff;
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.6),inset 0 3px 4px rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,0,0,.25)}
+.dot{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:26px}
+.btn{position:absolute;border-radius:36px;font-family:MB;font-size:46px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,#c084fc,#ec4899 50%,#fb923c);box-shadow:0 20px 50px -12px rgba(236,72,153,.7),inset 0 4px 5px rgba(255,255,255,.4)}
+.phone{position:absolute;border-radius:70px;background:#111;border:14px solid #1d1b26;box-shadow:0 60px 120px -30px rgba(0,0,0,.9),0 0 0 3px rgba(255,255,255,.08);overflow:hidden}
+.phone .notch{position:absolute;top:18px;left:50%;width:150px;height:40px;margin-left:-75px;background:#000;border-radius:30px;z-index:5}
+.icon{position:absolute;width:190px;height:190px;border-radius:30%;display:grid;place-items:center;
+  box-shadow:0 26px 40px -14px rgba(0,0,0,.7),inset 0 5px 7px rgba(255,255,255,.45),inset 0 -14px 22px rgba(0,0,0,.3)}
+.icon::after{content:"";position:absolute;inset:5% 12% 55% 12%;border-radius:45% 45% 50% 50%;background:linear-gradient(to bottom,rgba(255,255,255,.5),rgba(255,255,255,0))}
+.icon b{font-family:MB;font-size:80px;color:#fff;filter:drop-shadow(0 4px 2px rgba(0,0,0,.3))}
+.icon span{position:absolute;bottom:-62px;left:-40px;right:-40px;text-align:center;font-family:MBold;font-size:32px;color:rgba(255,255,255,.75)}
+.thumb{position:absolute;width:200px;height:356px;border-radius:28px;overflow:hidden;border:3px solid rgba(255,255,255,.25);box-shadow:0 30px 50px -15px rgba(0,0,0,.8)}
+.cursor{position:absolute;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 12px rgba(255,255,255,.25);z-index:50}
+</style></head>
+<body><div id="stage">
+  <div class="glow" id="g1" style="width:900px;height:900px;background:rgba(236,72,153,.35)"></div>
+  <div class="glow" id="g2" style="width:800px;height:800px;background:rgba(168,85,247,.32)"></div>
+  <div class="glow" id="g3" style="width:600px;height:600px;background:rgba(251,146,60,.22)"></div>
+
+  <!-- S1 intro -->
+  <div class="scene" id="s1">
+    <div class="abs" id="s1logo" style="left:340px;top:470px"><div class="logo" style="--s:400px"><div class="in" id="s1in"></div></div></div>
+    <div class="abs h" id="s1brand" style="top:960px;font-size:150px"><span class="grad">Clipeo</span></div>
+    <div class="abs h" id="s1title" style="top:1200px;font-size:112px"></div>
+  </div>
+
+  <!-- S2 link -->
+  <div class="scene" id="s2">
+    <div class="abs h" id="s2h" style="top:250px">Pega un enlace<br><span class="grad">y listo</span></div>
+    <div class="abs card" id="s2box" style="left:70px;right:70px;top:760px;height:170px;display:flex;align-items:center;padding:0 46px;font-family:MBold;font-size:42px;color:#fff">
+      <span style="font-size:52px;margin-right:24px">🔗</span><span id="s2url"></span><span id="s2caret" style="display:inline-block;width:5px;height:56px;background:#f472b6;margin-left:6px"></span>
+    </div>
+    <div class="btn" id="s2btn" style="left:200px;right:200px;top:990px;height:150px">✂️ Crear clips</div>
+    <div id="s2pills"></div>
+    <div class="cursor" id="s2cur" style="opacity:0"></div>
+  </div>
+
+  <!-- S3 subtitles -->
+  <div class="scene" id="s3">
+    <div class="abs h" id="s3h" style="top:150px;font-size:88px">Clips verticales con<br><span class="grad">subtítulos animados</span></div>
+    <div class="phone" id="s3ph" style="left:265px;top:500px;width:550px;height:1000px">
+      <div class="notch"></div>
+      <div id="s3vid" style="position:absolute;inset:0"></div>
+      <div id="s3subs" style="position:absolute;left:30px;right:30px;top:600px;text-align:center;line-height:1.05"></div>
+    </div>
+    <div class="abs sub" id="s3style" style="top:1620px;font-family:MB;font-size:52px"></div>
+    <div class="abs sub" style="top:1710px;font-size:38px" id="s3s2">12 letras · 11 animaciones · 8 estilos</div>
+  </div>
+
+  <!-- S4 live -->
+  <div class="scene" id="s4">
+    <div class="abs h" id="s4h" style="top:150px;font-size:92px">Graba <span style="color:#ef4444">en vivo</span><br><span class="grad">y saca los mejores clips</span></div>
+    <div class="abs card" id="s4player" style="left:50px;right:50px;top:520px;height:700px;overflow:hidden;padding:0">
+      <div id="s4video" style="position:absolute;left:0;right:0;top:0;height:540px;overflow:hidden"></div>
+      <div class="abs" id="s4badge" style="left:30px;top:30px;padding:12px 26px;border-radius:20px;background:#ef4444;font-family:MB;font-size:34px">● EN VIVO</div>
+      <div class="abs" style="right:30px;top:30px;padding:12px 22px;border-radius:20px;background:rgba(0,0,0,.55);font-family:MBold;font-size:30px" id="s4clock">00:00:00</div>
+      <div class="abs" style="left:40px;right:40px;top:590px;height:60px;border-radius:18px;background:rgba(255,255,255,.08)" id="s4tl">
+        <div id="s4fill" style="position:absolute;left:0;top:0;bottom:0;border-radius:18px;background:linear-gradient(90deg,rgba(192,132,252,.5),rgba(236,72,153,.6))"></div>
+        <div id="s4marks"></div>
+      </div>
+    </div>
+    <div class="btn" id="s4b5" style="left:60px;width:460px;top:1270px;height:130px;font-size:42px">⚡ Sacar 5 clips</div>
+    <div class="btn" id="s4b10" style="right:60px;width:460px;top:1270px;height:130px;font-size:42px;background:linear-gradient(135deg,#f59e0b,#ec4899)">⚡ Sacar 10 clips</div>
+    <div id="s4thumbs"></div>
+    <div class="abs sub" id="s4multi" style="top:1760px;font-family:MB;font-size:48px;color:#fff">🔴 Varios directos a la vez</div>
+    <div class="cursor" id="s4cur" style="opacity:0"></div>
+  </div>
+
+  <!-- S5 publish -->
+  <div class="scene" id="s5">
+    <div class="abs h" id="s5h" style="top:150px;font-size:92px">Publica en<br><span class="grad">un solo toque</span></div>
+    <div class="phone" id="s5ph" style="left:290px;top:470px;width:500px;height:930px"><div class="notch"></div>
+      <img id="s5img" src="shot.png" style="position:absolute;left:0;top:0;width:100%"></div>
+    <div id="s5icons"></div>
+    <div class="abs sub" id="s5s" style="top:1760px;font-family:MB;font-size:46px;color:#fff">📱 Todo desde tu celular</div>
+  </div>
+
+  <!-- S6 CTA -->
+  <div class="scene" id="s6">
+    <div class="abs" id="s6logo" style="left:390px;top:300px"><div class="logo" style="--s:300px"><div class="in" id="s6in"></div></div></div>
+    <div class="abs h" id="s6t" style="top:700px;font-size:118px"><span class="gold" id="s6gold">¿Dime Qué<br>Clipeo Hoy?</span></div>
+    <div class="abs h" id="s6url" style="top:1030px;font-size:100px">clipeo.us</div>
+    <div class="btn" id="s6wa" style="left:130px;right:130px;top:1260px;height:170px;font-size:52px;background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 20px 60px -10px rgba(34,197,94,.7),inset 0 4px 5px rgba(255,255,255,.4)">💬 Pídelo por WhatsApp</div>
+    <div class="abs sub" id="s6s" style="top:1500px;font-size:40px">YouTube · Twitch · Kick · TikTok · Facebook</div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+function logo(el,layers=7,depth=8){
+  let h='';for(let i=0;i<layers;i++)h+=`<div class="ly" style="transform:translateZ(${-(i+1)*depth}px);filter:brightness(${.85-i*.07})"></div>`;
+  h+=`<div class="fc"><svg viewBox="0 0 40 40" width="62%" height="62%"><path d="M11 7h-2a5 5 0 0 0-5 5v16a5 5 0 0 0 5 5h2" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M29 7h2a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5h-2" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M16 12.5v15a1.6 1.6 0 0 0 2.4 1.4l11.5-7.5a1.6 1.6 0 0 0 0-2.8L18.4 11.1A1.6 1.6 0 0 0 16 12.5z" fill="#fff"/></svg></div>`;
+  el.innerHTML=h;
+}
+logo($('s1in'),9,10);logo($('s6in'),9,8);
+const TW=["¿Dime","Qué","Clipeo","Hoy?"];
+$('s1title').innerHTML=TW.map((w,i)=>`<span class="word gold" id="tw${i}">${w}</span>`).join(' ');
+
+// fake "video" backgrounds: streamer scene
+function streamer(hue,cam=true){return `<div style="position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,hsl(${hue},70%,35%),hsl(${hue+40},60%,12%) 70%)"></div>
+ <div style="position:absolute;left:50%;top:22%;width:46%;aspect-ratio:1;margin-left:-23%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f1c7a3,#c98f6b 70%)"></div>
+ <div style="position:absolute;left:50%;top:17%;width:50%;height:13%;margin-left:-25%;border-radius:50% 50% 20% 20%;background:#2a1a12"></div>
+ <div style="position:absolute;left:41%;top:33%;width:5%;aspect-ratio:1;border-radius:50%;background:#1b1b1b"></div>
+ <div style="position:absolute;left:54%;top:33%;width:5%;aspect-ratio:1;border-radius:50%;background:#1b1b1b"></div>
+ <div style="position:absolute;left:50%;top:39.5%;width:18%;height:4%;margin-left:-9%;border-radius:0 0 50% 50%;background:#7a2d2d;transform-origin:50% 0" class="mouth"></div>
+ <div style="position:absolute;left:50%;top:47%;width:90%;height:60%;margin-left:-45%;border-radius:45% 45% 0 0;background:linear-gradient(135deg,hsl(${hue+180},70%,50%),hsl(${hue+200},70%,30%))"></div>
+ <div style="position:absolute;left:8%;top:34%;width:22%;height:16%;border-radius:40%;border:10px solid #222;border-right:none;opacity:.9"></div>
+ <div style="position:absolute;right:8%;top:34%;width:22%;height:16%;border-radius:40%;border:10px solid #222;border-left:none;opacity:.9"></div>`}
+$('s3vid').innerHTML=streamer(280);
+$('s4video').innerHTML=`<div style="position:absolute;inset:0;background:linear-gradient(135deg,#1e1b4b,#3b0764)"></div>
+  <div style="position:absolute;left:0;top:0;width:60%;height:100%">${streamer(200)}</div>
+  <div style="position:absolute;right:0;top:0;width:40%;height:100%;background:rgba(0,0,0,.45);padding:100px 24px 24px;font-family:MBold;font-size:26px;line-height:1.7" id="s4chat"></div>`;
+
+const PL=[["YouTube","#ef4444","▶"],["Twitch","#9146ff","◆"],["Kick","#22c55e","K"],["TikTok","#111","♪"],["Facebook","#1877f2","f"]];
+$('s2pills').innerHTML=PL.map((p,i)=>`<div class="pill" id="pl${i}" style="background:${p[1]};${p[0]=='TikTok'?'border:3px solid #25f4ee':''}"><div class="dot">${p[2]}</div>${p[0]}</div>`).join('');
+const PILLPOS=[[90,1290],[560,1290],[150,1450],[470,1450],[300,1610]];
+const URL="youtube.com/watch?v=mi-video";
+
+const SUBS=[["NO","LO","VAS","A"],["CREER","LO","QUE"],["PASÓ","DESPUÉS"]];
+const STY=[
+ {n:"Estilo Gamer",f:"Bangers",c:"#fff",hl:"#facc15",st:"#000",sz:96},
+ {n:"Estilo Impacto",f:"MB",c:"#fff",hl:"#22d3ee",st:"#000",sz:88},
+ {n:"Estilo Cómic",f:"Luckiest",c:"#fff",hl:"#f472b6",st:"#1e1b4b",sz:86},
+];
+
+const CHAT=["juan: JAJAJA 😂","ana: noooo 😱","leo: CLIP ESO","mar: 🔥🔥🔥","sam: increíble","rob: jajajaja","eva: OMG","tito: otra vez!!"];
+const MARKS=[.18,.33,.47,.61,.78];
+const TH=[[230,"#c084fc"],[280,"#fb923c"],[160,"#22d3ee"],[330,"#f472b6"],[100,"#facc15"]];
+$('s4thumbs').innerHTML=TH.map((h,i)=>`<div class="thumb" id="th${i}" style="opacity:0">${streamer(h[0])}<div style="position:absolute;bottom:24px;left:0;right:0;text-align:center;font-family:Bangers;font-size:42px;color:#fff;-webkit-text-stroke:3px #000;paint-order:stroke fill">CLIP ${i+1}</div></div>`).join('');
+
+const IC=[["TikTok","linear-gradient(135deg,#111,#333)","♪"],["Reels","linear-gradient(135deg,#f58529,#dd2a7b 50%,#8134af)","◎"],["Shorts","linear-gradient(135deg,#ff4d4d,#c40000)","▶"],["Facebook","linear-gradient(135deg,#3b82f6,#1d4ed8)","f"],["Telegram","linear-gradient(135deg,#38bdf8,#0284c7)","➤"],["YouTube","linear-gradient(135deg,#ef4444,#991b1b)","▶"]];
+$('s5icons').innerHTML=IC.map((c,i)=>`<div class="icon" id="ic${i}" style="background:${c[1]}"><b>${c[2]}</b><span>${c[0]}</span></div>`).join('');
+const ICPOS=[[40,520],[850,560],[30,900],[860,940],[60,1300],[840,1320]];
+
+const SC=[[0,3.6],[3.6,8.4],[8.4,13.8],[13.8,19.8],[19.8,24.6],[24.6,30.5]];
+function sceneOp(t,i){const[a,b]=SC[i];const fi=i==0?1:seg(t,a,a+.35);const fo=i==5?1:1-seg(t,b-.3,b);return Math.min(fi,fo)}
+function sceneScale(t,i){const[a,b]=SC[i];return 1+0.04*(1-eo(seg(t,a,a+.6)))+0.05*seg(t,b-.3,b)}
+
+window.render=function(t){
+  // glows drift
+  $('g1').style.transform=`translate(${-200+Math.sin(t*.5)*200}px,${200+Math.cos(t*.4)*150}px)`;
+  $('g2').style.transform=`translate(${500+Math.cos(t*.45)*180}px,${900+Math.sin(t*.35)*200}px)`;
+  $('g3').style.transform=`translate(${300+Math.sin(t*.7)*250}px,${1400+Math.cos(t*.6)*120}px)`;
+  for(let i=0;i<6;i++){const e=$('s'+(i+1));const o=sceneOp(t,i);e.style.opacity=o;e.style.display=o>0?'block':'none';e.style.transform=`scale(${sceneScale(t,i)})`}
+
+  // S1
+  {const x=seg(t,0,1.4),ex=eo(x);
+   $('s1in').style.transform=`scale(${lerp(.2,1,back(x))}) rotateY(${lerp(-540,-12,ex)+Math.sin(t*1.5)*12*seg(t,1.4,2)}deg) rotateX(${lerp(40,6,ex)}deg)`;
+   $('s1in').style.opacity=cl(x*3);
+   const b=seg(t,.7,1.3);$('s1brand').style.opacity=b;$('s1brand').style.transform=`translateY(${(1-eo(b))*80}px)`;
+   TW.forEach((w,i)=>{const y=seg(t,1.4+i*.28,1.4+i*.28+.45);const e=$('tw'+i);e.style.opacity=y;e.style.transform=`translateY(${(1-back(y))*90}px) rotate(${(1-y)*-8}deg) scale(${lerp(.7,1,back(y))})`;
+     e.style.backgroundPosition=`${(t*60)%200}% 0`});}
+
+  // S2
+  {const a=SC[1][0];
+   const h=seg(t,a,a+.5);$('s2h').style.transform=`translateY(${(1-back(h))*120}px)`;$('s2h').style.opacity=h;
+   const bx=seg(t,a+.3,a+.8);$('s2box').style.transform=`scale(${lerp(.8,1,back(bx))})`;$('s2box').style.opacity=bx;
+   const n=Math.floor(cl((t-(a+.9))/1.5)*URL.length);$('s2url').textContent=URL.slice(0,n);
+   $('s2caret').style.opacity=(Math.floor(t*3)%2||n<URL.length)?1:0;
+   const bt=seg(t,a+1.2,a+1.6);const press=seg(t,a+2.7,a+2.85)-seg(t,a+2.85,a+3.05);
+   $('s2btn').style.opacity=bt;$('s2btn').style.transform=`scale(${lerp(.6,1,back(bt))*(1-press*.08)})`;
+   $('s2btn').style.filter=`brightness(${1+press*.4})`;
+   const cu=$('s2cur');const cm=seg(t,a+2.1,a+2.7);cu.style.opacity=seg(t,a+2,a+2.2)*(1-seg(t,a+3.3,a+3.5));
+   cu.style.left=lerp(820,520,eio(cm))+'px';cu.style.top=lerp(1300,1040,eio(cm))+'px';cu.style.transform=`scale(${1-press*.3})`;
+   PL.forEach((p,i)=>{const y=seg(t,a+2.9+i*.12,a+3.3+i*.12);const e=$('pl'+i);e.style.left=PILLPOS[i][0]+'px';e.style.top=PILLPOS[i][1]+Math.sin(t*2+i)*8+'px';
+     e.style.opacity=y;e.style.transform=`scale(${lerp(.3,1,back(y))}) rotate(${(i%2?3:-3)*(1-y)}deg)`});}
+
+  // S3
+  {const a=SC[2][0];
+   const h=seg(t,a,a+.5);$('s3h').style.opacity=h;$('s3h').style.transform=`translateY(${(1-back(h))*100}px)`;
+   // 16:9 -> 9:16 morph
+   const m=eio(seg(t,a+.4,a+1.3));
+   const w=lerp(960,550,m),hh=lerp(540,1000,m);const ph=$('s3ph');
+   ph.style.width=w+'px';ph.style.height=hh+'px';ph.style.left=(540-w/2)+'px';ph.style.top=(lerp(700,500,m))+'px';
+   ph.style.borderRadius=lerp(30,70,m)+'px';
+   const si=Math.min(2,Math.floor(cl((t-(a+1.3))/1.35)*3));const s=STY[si];
+   const st=t-(a+1.3);const wi=Math.floor(st/0.22);
+   let k=0,html='';const flat=SUBS.flat();const cur=((wi%flat.length)+flat.length)%flat.length;let line=0,c=0;
+   for(let l=0;l<SUBS.length;l++){if(cur<c+SUBS[l].length){line=l;break}c+=SUBS[l].length}
+   const words=SUBS[line];
+   html=words.map((wd,j)=>{const act=c+j===cur;const sc=act?1.18:1;
+     return `<span style="display:inline-block;margin:0 10px;font-family:${s.f};font-size:${s.sz}px;color:${act?s.hl:s.c};-webkit-text-stroke:${s.f=='MB'?10:8}px ${s.st};paint-order:stroke fill;transform:scale(${sc}) rotate(${act&&si==0?-4:0}deg);text-shadow:0 8px 0 rgba(0,0,0,.5)">${wd}</span>`}).join('');
+   $('s3subs').innerHTML=st>0?html:'';$('s3subs').style.top=(hh*.6)+'px';
+   const sl=seg(t,a+1.3,a+1.6);$('s3style').innerHTML=`✨ <span class="grad">${s.n}</span>`;$('s3style').style.opacity=sl;
+   $('s3s2').style.opacity=seg(t,a+1.6,a+2);
+   ph.querySelectorAll('.mouth').forEach(e=>e.style.transform=`scaleY(${.6+Math.abs(Math.sin(t*14))*.9})`);}
+
+  // S4
+  {const a=SC[3][0];
+   const h=seg(t,a,a+.5);$('s4h').style.opacity=h;$('s4h').style.transform=`translateY(${(1-back(h))*100}px)`;
+   const p=seg(t,a+.2,a+.7);$('s4player').style.opacity=p;$('s4player').style.transform=`translateY(${(1-eo(p))*120}px)`;
+   $('s4badge').style.boxShadow=`0 0 0 ${8*Math.abs(Math.sin(t*3))}px rgba(239,68,68,.4)`;
+   const secs=Math.floor(3600*1+ (t-a)*137);$('s4clock').textContent=`${String(Math.floor(secs/3600)).padStart(2,'0')}:${String(Math.floor(secs/60)%60).padStart(2,'0')}:${String(secs%60).padStart(2,'0')}`;
+   const fill=lerp(.1,.92,seg(t,a,a+6));$('s4fill').style.width=fill*100+'%';
+   const nChat=Math.floor((t-a)*2.2);let ch='';for(let i=Math.max(0,nChat-7);i<nChat;i++)ch+=`<div>${CHAT[i%CHAT.length]}</div>`;$('s4chat').innerHTML=ch;
+   $('s4player').querySelectorAll('.mouth').forEach(e=>e.style.transform=`scaleY(${.6+Math.abs(Math.sin(t*12))*.9})`);
+   const pressT=a+2.4;const press=seg(t,pressT,pressT+.12)-seg(t,pressT+.12,pressT+.3);
+   $('s4b10').style.transform=`scale(${(1-press*.08)*lerp(.6,1,back(seg(t,a+.8,a+1.2)))})`;$('s4b10').style.opacity=seg(t,a+.8,a+1.2);
+   $('s4b5').style.transform=`scale(${lerp(.6,1,back(seg(t,a+.7,a+1.1)))})`;$('s4b5').style.opacity=seg(t,a+.7,a+1.1);
+   const cu=$('s4cur');const cm=seg(t,a+1.7,a+2.35);cu.style.opacity=seg(t,a+1.6,a+1.8)*(1-seg(t,a+2.9,a+3.1));
+   cu.style.left=lerp(540,780,eio(cm))+'px';cu.style.top=lerp(1650,1310,eio(cm))+'px';cu.style.transform=`scale(${1-press*.3})`;
+   let mk='';MARKS.forEach((x,i)=>{const y=seg(t,pressT+.3+i*.15,pressT+.55+i*.15);if(y>0)mk+=`<div style="position:absolute;left:calc(${x*100}% - 8px);top:-14px;width:16px;height:88px;border-radius:8px;background:${TH[i][1]};transform:scaleY(${back(y)});box-shadow:0 0 18px ${TH[i][1]}"></div>`});$('s4marks').innerHTML=mk;
+   TH.forEach((th,i)=>{const y=seg(t,pressT+.6+i*.18,pressT+1.1+i*.18);const e=$('th'+i);
+     const sx=50+MARKS[i]*900,sy=1150,ex=40+i*205,ey=1330+(i%2)*20;e.style.left=lerp(sx,ex,eo(y))+'px';e.style.top=lerp(sy,ey,eo(y))+'px';
+     e.style.opacity=y;e.style.transform=`scale(${lerp(.2,.92,back(y))}) rotate(${(i-2)*3*y}deg)`});
+   $('s4b5').style.display=$('s4b10').style.display=t>pressT+.7?'none':'grid';
+   $('s4multi').style.opacity=seg(t,a+4.2,a+4.6);$('s4multi').style.transform=`translateY(${(1-back(seg(t,a+4.2,a+4.6)))*60}px)`;}
+
+  // S5
+  {const a=SC[4][0];
+   const h=seg(t,a,a+.5);$('s5h').style.opacity=h;$('s5h').style.transform=`translateY(${(1-back(h))*100}px)`;
+   const p=seg(t,a+.2,a+.8);$('s5ph').style.opacity=p;$('s5ph').style.transform=`translateY(${(1-eo(p))*200}px) rotate(${(1-eo(p))*-6}deg)`;
+   const img=$('s5img');const ih=img.naturalHeight?img.naturalHeight*(472/img.naturalWidth):2000;
+   img.style.transform=`translateY(${-eio(seg(t,a+.8,a+4.6))*Math.max(0,ih-902)*0.55}px)`;
+   IC.forEach((c,i)=>{const y=seg(t,a+.9+i*.2,a+1.4+i*.2);const e=$('ic'+i);
+     e.style.left=ICPOS[i][0]+'px';e.style.top=ICPOS[i][1]+Math.sin(t*2.2+i)*14+'px';e.style.opacity=y;
+     e.style.transform=`perspective(500px) rotateY(${(i%2?-14:14)+Math.sin(t*2+i)*6}deg) rotateX(8deg) scale(${lerp(.2,.85,back(y))})`});
+   $('s5s').style.opacity=seg(t,a+2.4,a+2.8);}
+
+  // S6
+  {const a=SC[5][0];
+   const x=seg(t,a,a+1);$('s6in').style.transform=`scale(${lerp(.3,1,back(x))}) rotateY(${lerp(-360,0,eo(x))+Math.sin(t*1.6)*16}deg) rotateX(${6+Math.sin(t*1.2)*5}deg)`;
+   const g=seg(t,a+.4,a+.9);$('s6t').style.opacity=g;$('s6t').style.transform=`scale(${lerp(.6,1,back(g))})`;
+   $('s6gold').style.backgroundPosition=`${(t*70)%200}% 0`;
+   const u=seg(t,a+.8,a+1.2);$('s6url').style.opacity=u;$('s6url').style.transform=`translateY(${(1-back(u))*60}px)`;
+   const w=seg(t,a+1.2,a+1.6);$('s6wa').style.opacity=w;$('s6wa').style.transform=`scale(${lerp(.5,1,back(w))*(1+Math.sin(t*5)*.025*seg(t,a+1.8,a+2))})`;
+   $('s6s').style.opacity=seg(t,a+1.7,a+2.1);
+   const fadeEnd=seg(t,29.4,30);document.getElementById('stage').style.opacity=1-fadeEnd*0.0;}
+};
+window.render(0);
+</script></body></html>
