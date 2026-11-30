@@ -8,6 +8,7 @@ import { Icon3D } from "@/components/brand/Icon3D";
 import { ClipCard } from "@/components/ClipCard";
 import { ClipEditor } from "@/components/ClipEditor";
 import { PublishSheet } from "@/components/PublishSheet";
+import { BatchPublishSheet } from "@/components/BatchPublishSheet";
 import { jobTitle } from "@/components/JobCard";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
@@ -40,6 +41,8 @@ export default function JobPage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batch, setBatch] = useState(false);
+  const [batchDone, setBatchDone] = useState("");
   const [deleting, setDeleting] = useState(false);
   const { t } = useLang();
 
@@ -238,6 +241,9 @@ export default function JobPage() {
                     <Button variant="ghost" className="!min-h-10 text-sm" onClick={() => setSelected(selected.size === clips.length ? new Set() : new Set(clips.map((c) => c.id)))}>
                       {selected.size === clips.length ? "Quitar todos" : "Seleccionar todos"}
                     </Button>
+                    <Button className="!min-h-10 text-sm" disabled={!selected.size} onClick={() => setBatch(true)}>
+                      {`📅 Programar (${selected.size})`}
+                    </Button>
                     <Button variant="danger" className="!min-h-10 text-sm" disabled={!selected.size || deleting} onClick={() => removeClips([...selected])}>
                       {`🗑 Eliminar (${selected.size})`}
                     </Button>
@@ -249,6 +255,9 @@ export default function JobPage() {
                   <span className="px-2 text-sm text-white/60">{`${clips.length} clip${clips.length === 1 ? "" : "s"}`}</span>
                   <span className="flex gap-2">
                     <Button variant="ghost" className="!min-h-10 text-sm" onClick={() => setSelecting(true)}>Seleccionar</Button>
+                    <Button className="!min-h-10 text-sm" onClick={() => { setSelected(new Set(clips.filter((c) => c.render_status === "ready").map((c) => c.id))); setBatch(true); }}>
+                      📅 Programar todos
+                    </Button>
                     <Button variant="danger" className="!min-h-10 text-sm" disabled={deleting} onClick={() => removeClips(clips.map((c) => c.id), true)}>
                       🗑 Eliminar todos
                     </Button>
@@ -268,6 +277,14 @@ export default function JobPage() {
               ))}
             </section>
           )}
+          {batch && (
+            <BatchPublishSheet clipIds={[...selected].filter((id) => clips.some((c) => c.id === id && c.render_status === "ready"))}
+                               accounts={social.accounts} status={social.status}
+                               onClose={() => setBatch(false)}
+                               onDone={(p) => { setBatch(false); setSelecting(false); setSelected(new Set()); social.reload();
+                                                setBatchDone(`✓ ${new Set(p.map((x) => x.clip_id)).size} clips programados. Los ves en Publicar → Programados.`); }} />
+          )}
+          {batchDone && <p className="rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-200">{batchDone}</p>}
           {publishing && (
             <PublishSheet clip={publishing} accounts={social.accounts} status={social.status}
                           onClose={() => setPublishing(null)} onDone={() => setTimeout(social.reload, 300)} />

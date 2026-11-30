@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import activity
-from app.billing import (AUTO_DELETE_CHOICES, DEFAULT_COSTS, auto_delete_days, balance, get_setting, grant, max_lives, period_after, set_setting, signup_open,
+from app.billing import (AUTO_DELETE_CHOICES, DEFAULT_COSTS, DEFAULT_RATES, auto_delete_days, currency_rates, balance, get_setting, grant, max_lives, period_after, set_setting, signup_open,
                          subscription)
 from app.db import get_db
 from app.deps import require_admin, require_owner
@@ -207,7 +207,8 @@ def get_app_settings(_: User = Depends(require_admin), db: Session = Depends(get
     from app.config import get_settings
     return {"public_signup": signup_open(db), "costs": _costs(db), "contact": contact(db),
             "web_url_es": get_settings().web_url_es, "max_lives": max_lives(db),
-            "live_slots": get_settings().live_worker_slots, "auto_delete_days": auto_delete_days(db)}
+            "live_slots": get_settings().live_worker_slots, "auto_delete_days": auto_delete_days(db),
+            "currency_rates": currency_rates(db)}
 
 
 class SettingsIn(BaseModel):
@@ -216,6 +217,7 @@ class SettingsIn(BaseModel):
     contact: dict[str, str] | None = None
     max_lives: int | None = None
     auto_delete_days: int | None = None
+    currency_rates: dict[str, float] | None = None
 
 
 @router.put("/settings")
@@ -223,6 +225,9 @@ def put_app_settings(data: SettingsIn, request: Request, owner: User = Depends(r
                      db: Session = Depends(get_db)):
     if data.public_signup is not None:
         set_setting(db, "public_signup", data.public_signup)
+    if data.currency_rates is not None:
+        clean = {k: float(v) for k, v in data.currency_rates.items() if k in DEFAULT_RATES and 0 < float(v) < 1e7}
+        set_setting(db, "currency_rates", {**currency_rates(db), **clean})
     if data.auto_delete_days is not None:
         if data.auto_delete_days not in AUTO_DELETE_CHOICES:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_days")

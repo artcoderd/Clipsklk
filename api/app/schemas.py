@@ -404,6 +404,14 @@ class PublishIn(BaseModel):
     options: dict = Field(default_factory=dict)
 
 
+class BatchPublishIn(BaseModel):
+    clip_ids: list[uuid.UUID] = Field(min_length=1, max_length=30)
+    account_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    start_at: datetime | None = None              # first post (None = in 10 minutes)
+    every_hours: float = Field(default=24, ge=1, le=168)
+    options: dict = Field(default_factory=dict)
+
+
 class PublicationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID

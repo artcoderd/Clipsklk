@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocalPrices } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 
 import { Loading, Shell } from "@/components/Shell";
@@ -21,6 +22,7 @@ const date = (d: string) => new Date(d).toLocaleDateString("es", { day: "numeric
 
 export default function PlansPage() {
   const { user, loading } = useMe();
+  const local = useLocalPrices();
   const [me, setMe] = useState<MyBilling | null>(null);
   const [plans, setPlans] = useState<PlanInfo[]>([]);
   const [packs, setPacks] = useState<PackInfo[]>([]);
@@ -129,6 +131,7 @@ export default function PlansPage() {
             <div>
               <p className="text-lg font-semibold">{p.name}</p>
               <p className="text-2xl font-bold">{p.price_label}</p>
+              {local(p.price_label) && <p className="text-xs text-white/50" data-no-translate>{local(p.price_label)}</p>}
             </div>
             <ul className="flex-1 space-y-1 text-sm text-white/70">
               <li>{p.monthly_minutes.toLocaleString("es")} minutos al mes</li>
@@ -167,7 +170,8 @@ export default function PlansPage() {
               <Card key={k.id} className="flex flex-col gap-3">
                 <p className="flex items-baseline justify-between">
                   <span className="font-semibold">{k.name}</span>
-                  <span className="text-xl font-bold">{k.price_label}</span>
+                  <span className="text-right text-xl font-bold">{k.price_label}
+                    {local(k.price_label) && <span className="block text-xs font-normal text-white/50" data-no-translate>{local(k.price_label)}</span>}</span>
                 </p>
                 {k.buyable && me?.stripe && (
                   <Button disabled={!!busy} onClick={() => go("/billing/checkout", { pack_id: k.id }, k.id)}>

@@ -479,3 +479,63 @@ def test_fight_detection_clips_right_away():
     assert len(peaks) == 1 and peaks[0].reasons[0] == "pelea" and 33 <= peaks[0].second <= 36
     a, b = clipper.window(peaks[0])
     assert b - a == 40 and peaks[0].second - a == 16    # mostly what comes after
+
+
+def test_reminder_before_auto_delete(client, clip, monkeypatch):  # noqa: F811
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import Job
+    from app.projects import due_for_reminder
+    from app.worker import tasks as t
+    c, _ = clip
+    db = SessionLocal()
+    job = db.get(Job, __import__("uuid").UUID(c["job_id"]))
+    assert due_for_reminder(db, 2) == []                       # just finished
+    db.query(Job).filter(Job.id == job.id).update({"updated_at": datetime.now(timezone.utc) - timedelta(hours=40)})
+    db.commit()
+    due = due_for_reminder(db, 2)
+    assert len(due) == 1 and due[0][2] == job.title and due[0][3] == f"/jobs/{job.id}"
+    db.close()
+    sent = []
+    monkeypatch.setattr(t, "_notify", lambda db, uid, title, body, url, tag, telegram=False: sent.append((title, url)))
+    t.delete_expired_projects.run()
+    t.delete_expired_projects.run()                            # only once per project
+    assert len(sent) == 1 and "se borra" in sent[0][0]
+    assert client.get(f"/clips/{c['id']}").status_code == 200   # not deleted yet
+
+
+def test_batch_schedule_over_the_week(client, clip, fake):  # noqa: F811
+    from datetime import datetime, timedelta, timezone
+    c, queued = clip
+    job_id = c["job_id"]
+    tasks.process_job.run  # noqa: B018  (fixture made one clip; make two more)
+    more = client.post(f"/jobs/{job_id}/more", json={"count": 2})
+    if more.status_code in (200, 201, 202):
+        tasks.process_job.run(job_id)
+    clips = client.get(f"/jobs/{job_id}/clips").json()
+    tg = client.post("/social/telegram", json={"bot_token": TG_TOKEN, "chat_id": "@micanal"}).json()
+    start = datetime.now(timezone.utc) + timedelta(hours=2)
+    r = client.post("/publications/batch", json={"clip_ids": [x["id"] for x in clips], "account_ids": [tg["id"]],
+                                                 "start_at": start.isoformat(), "every_hours": 24})
+    assert r.status_code == 201, r.text
+    pubs = sorted(r.json(), key=lambda p: p["scheduled_at"])
+    assert len(pubs) == len(clips) and all(p["status"] == "scheduled" for p in pubs)
+    times = [datetime.fromisoformat(p["scheduled_at"].replace("Z", "+00:00")) for p in pubs]
+    assert all(abs((times[i] - start - timedelta(hours=24 * i)).total_seconds()) < 2 for i in range(len(times)))
+    assert queued == []                                          # nothing goes out now
+    past = client.post("/publications/batch", json={"clip_ids": [clips[0]["id"]], "account_ids": [tg["id"]],
+                                                    "start_at": (start - timedelta(days=1)).isoformat()})
+    assert past.json()["detail"] == "schedule_in_past"
+    far = client.post("/publications/batch", json={"clip_ids": [x["id"] for x in clips], "account_ids": [tg["id"]],
+                                                   "every_hours": 168, "start_at": (start + timedelta(days=70)).isoformat()})
+    assert len(clips) == 1 or far.json()["detail"] == "schedule_too_far"
+
+
+def test_currency_rates_for_local_prices(client):
+    info = client.get("/site/info").json()
+    assert info["currency_rates"]["EUR"] > 0 and info["currency_rates"]["DOP"] > 10
+    owner = make_user("money@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    r = client.put("/admin/settings", json={"currency_rates": {"EUR": 0.9, "XXX": 5, "DOP": -1}}).json()
+    assert r["currency_rates"]["EUR"] == 0.9 and "XXX" not in r["currency_rates"] and r["currency_rates"]["DOP"] > 0
+    assert client.get("/site/info").json()["currency_rates"]["EUR"] == 0.9

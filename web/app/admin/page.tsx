@@ -22,7 +22,20 @@ type Invitation = {
 };
 type Activity = { id: number; user_id: string | null; action: string; detail: Record<string, unknown>; ip: string | null; created_at: string };
 type AIUse = { provider: string; model: string; calls: number; input_tokens: number; output_tokens: number; cached_tokens: number };
-type Stats = { users: number; active_jobs: number; jobs_total: number; ai_usage_30d: AIUse[] };
+type Stats = { users: number; active_jobs: number; jobs_total: number; ai_usage_30d: AIUse[]; live_now?: number;
+  scheduled_posts?: number; disk?: { free_gb: number; total_gb: number; used_pct: number } | null };
+
+/** A folded section of the panel: only the summary shows until you open it. */
+function Fold({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
+  return (
+    <details open={open} className="group mb-4 rounded-3xl border border-white/10 bg-white/[0.03]">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-5 font-semibold">
+        {title}<span className="text-white/50 transition group-open:rotate-180">⌄</span>
+      </summary>
+      <div className="px-2 pb-2 sm:px-3">{children}</div>
+    </details>
+  );
+}
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Dueño", admin: "Administrador", user: "Usuario" };
 const fmt = (d: string) => new Date(d).toLocaleString("es", { dateStyle: "short", timeStyle: "short" });
@@ -169,40 +182,30 @@ export default function AdminPage() {
       <h1 className="mb-4 text-2xl font-bold">Panel de administración</h1>
 
       {stats && (
-        <div className="mb-6 grid grid-cols-3 gap-3">
-          {[
-            ["Usuarios", stats.users],
-            ["Trabajos activos", stats.active_jobs],
-            ["Trabajos totales", stats.jobs_total],
-          ].map(([label, n]) => (
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([
+            ["🔴 Directos grabando", stats.live_now ?? 0, ""],
+            ["⚙️ Proyectos en proceso", stats.active_jobs, ""],
+            ["💾 Espacio libre", stats.disk ? `${stats.disk.free_gb} GB` : "—",
+             stats.disk && stats.disk.used_pct >= 85 ? "text-red-300" : ""],
+            ["👥 Usuarios", stats.users, ""],
+          ] as [string, string | number, string][]).map(([label, n, tone]) => (
             <Card key={label} className="!p-4 text-center">
-              <p className="text-2xl font-bold">{n}</p>
+              <p className={`text-2xl font-bold ${tone}`}>{n}</p>
               <p className="text-xs text-white/50">{label}</p>
             </Card>
           ))}
         </div>
       )}
-
-      {stats && stats.ai_usage_30d.length > 0 && (
-        <Card className="mb-6">
-          <h2 className="mb-3 text-lg font-semibold">Uso de IA (30 días)</h2>
-          <ul className="space-y-2 text-sm">
-            {stats.ai_usage_30d.map((u) => (
-              <li key={u.provider + u.model} className="flex flex-wrap justify-between gap-2">
-                <span>{u.model} <span className="text-white/40">· {u.calls} llamadas</span></span>
-                <span className="text-white/60">
-                  {(u.input_tokens / 1000).toFixed(1)}k entrada ({(u.cached_tokens / 1000).toFixed(1)}k de caché) ·{" "}
-                  {(u.output_tokens / 1000).toFixed(1)}k salida
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-white/40">Multiplica por el precio por millón de tokens de tu proveedor para estimar el costo.</p>
-        </Card>
+      {stats?.disk && stats.disk.used_pct >= 85 && (
+        <p className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-200">
+          El disco está casi lleno. Baja los días de «Borrar proyectos terminados» en Ajustes o borra proyectos viejos.
+        </p>
+      )}
+      {stats && (stats.scheduled_posts ?? 0) > 0 && (
+        <p className="mb-4 text-sm text-white/60">{`📅 ${stats.scheduled_posts} publicaciones programadas esperando su hora.`}</p>
       )}
 
-      <BillingAdmin isOwner={isOwner} />
-      <StoreAdmin isOwner={isOwner} />
 
       <Card className="mb-6 space-y-4">
         <h2 className="text-lg font-semibold">Invitar a alguien</h2>
@@ -265,7 +268,10 @@ export default function AdminPage() {
         )}
       </Card>
 
-      <Card className="mb-6">
+      <Fold title="💳 Planes, ventas y ajustes"><BillingAdmin isOwner={isOwner} /></Fold>
+      <Fold title="🛍️ Tienda"><StoreAdmin isOwner={isOwner} /></Fold>
+      <Fold title="👥 Usuarios">
+      <Card className="">
         <h2 className="mb-3 text-lg font-semibold">Usuarios</h2>
         <ul className="divide-y divide-white/5">
           {users.map((u) => {
@@ -306,6 +312,26 @@ export default function AdminPage() {
         </ul>
       </Card>
 
+      </Fold>
+      {stats && stats.ai_usage_30d.length > 0 && (
+        <Fold title="🤖 Uso de IA (30 días)">
+          <Card>
+            <ul className="space-y-2 text-sm">
+              {stats.ai_usage_30d.map((u) => (
+                <li key={u.provider + u.model} className="flex flex-wrap justify-between gap-2">
+                  <span>{u.model} <span className="text-white/40">· {u.calls} llamadas</span></span>
+                  <span className="text-white/60">
+                    {(u.input_tokens / 1000).toFixed(1)}k entrada ({(u.cached_tokens / 1000).toFixed(1)}k de caché) ·{" "}
+                    {(u.output_tokens / 1000).toFixed(1)}k salida
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-white/40">Multiplica por el precio por millón de tokens de tu proveedor para estimar el costo.</p>
+          </Card>
+        </Fold>
+      )}
+      <Fold title="🕑 Actividad reciente">
       <Card>
         <h2 className="mb-3 text-lg font-semibold">Actividad reciente</h2>
         <ul className="space-y-2 text-xs">
@@ -319,6 +345,7 @@ export default function AdminPage() {
           ))}
         </ul>
       </Card>
+      </Fold>
     </Shell>
   );
 }

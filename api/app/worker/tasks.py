@@ -451,8 +451,9 @@ def process_job(self, job_id: str) -> None:
             job.title = asset.title
         _make_clips(db, job, asset, prog, work)
         prog.push(status=JobStatus.done, stage="done", progress=100, focus_person=None)
-        _notify(db, job.user_id, "Tus clips están listos ✨", job.title or "Proyecto terminado", f"/jobs/{job.id}",
-                f"job-{job.id}")
+        n = len(job.clips)
+        _notify(db, job.user_id, f"¡Tus {n} clips están listos! ✨" if n != 1 else "¡Tu clip está listo! ✨",
+                job.title or "Proyecto terminado", f"/jobs/{job.id}", f"job-{job.id}", telegram=True)
     except PipelineError as e:
         log.warning("job %s failed: %s", job_id, e)
         _fail(db, job, e.code)
@@ -520,12 +521,31 @@ def rerender_clip(self, clip_id: str) -> None:
         db.close()
 
 
-def _notify(db, user_id, title: str, body: str, url: str, tag: str) -> None:
+def _notify(db, user_id, title: str, body: str, url: str, tag: str, telegram: bool = False) -> None:
+    """Phone notification (web push) and, for the important ones, a message
+    from the user's own Telegram bot when they connected one."""
     try:
         from app.push import send_to_user
         send_to_user(db, user_id, title, body, url, tag)
     except Exception:
         log.warning("push notification failed", exc_info=True)
+    if telegram:
+        _telegram_note(db, user_id, f"{title}\n{body}\n{get_settings().web_url}{url}")
+
+
+def _telegram_note(db, user_id, text: str) -> None:
+    from app.models import SocialAccount
+    from app.social import telegram
+    from app.social.crypto import decrypt
+    try:
+        for acc in db.scalars(select(SocialAccount).where(SocialAccount.user_id == user_id,
+                                                           SocialAccount.platform == "telegram",
+                                                           SocialAccount.status == "ok")).all():
+            token, chat = decrypt(acc.token_enc), (acc.meta or {}).get("chat_id")
+            if token and chat:
+                telegram.say(token, str(chat), text)
+    except Exception:
+        log.warning("telegram note failed", exc_info=True)
 
 
 # --- Live -------------------------------------------------------------------
@@ -925,10 +945,16 @@ def publish_post(self, publication_id: str) -> None:
 def delete_expired_projects() -> int:
     """Hourly: frees disk space by removing projects that finished long enough ago."""
     from app.billing import auto_delete_days
-    from app.projects import delete_expired
+    from app.projects import delete_expired, due_for_reminder
     db = SessionLocal()
     try:
-        n = delete_expired(db, auto_delete_days(db))
+        days = auto_delete_days(db)
+        r = get_redis()
+        for user_id, key, title, url in due_for_reminder(db, days):
+            if r.set(f"clipeo:reminded:{key}", "1", nx=True, ex=4 * 86400):
+                _notify(db, user_id, "Tu proyecto se borra en unas horas 🗑️",
+                        f"«{title}»: descarga o publica los clips que quieras guardar.", url, f"expire-{key}", telegram=True)
+        n = delete_expired(db, days)
         if n:
             log.info("auto-delete: removed %d finished projects", n)
         return n

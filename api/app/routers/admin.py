@@ -19,8 +19,23 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 @router.get("/stats")
 def stats(_: User = Depends(require_admin), db: Session = Depends(get_db)):
+    import shutil
+
     from sqlalchemy import func
+
+    from app.config import get_settings
+    from app.models import LiveSession, Publication
+    try:
+        du = shutil.disk_usage(get_settings().storage_dir)
+        disk = {"free_gb": round(du.free / 1e9, 1), "total_gb": round(du.total / 1e9, 1),
+                "used_pct": round(100 * (du.total - du.free) / du.total)}
+    except OSError:
+        disk = None
     return {
+        "live_now": db.scalar(select(func.count()).select_from(LiveSession).where(
+            LiveSession.status.in_(("starting", "waiting", "recording", "reconnecting")))),
+        "scheduled_posts": db.scalar(select(func.count()).select_from(Publication).where(Publication.status == "scheduled")),
+        "disk": disk,
         "users": db.scalar(select(func.count()).select_from(User)),
         "active_jobs": db.scalar(select(func.count()).select_from(Job)
                                  .where(Job.status.in_([JobStatus.queued, JobStatus.running]))),

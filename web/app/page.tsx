@@ -7,6 +7,9 @@ import { Icon3D } from "@/components/brand/Icon3D";
 import { JobCard, jobTitle } from "@/components/JobCard";
 import { BrandKit } from "@/components/project/BrandKit";
 import { StylePicker } from "@/components/project/StylePicker";
+import { BrandPreview, TemplatePicker } from "@/components/project/Templates";
+import { Welcome } from "@/components/Welcome";
+import { looksLive } from "@/lib/detect";
 import { RenderOptionsForm } from "@/components/RenderOptionsForm";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
@@ -34,7 +37,7 @@ const DURATIONS = [15, 30, 45, 60, 90];
 export default function Home() {
   const router = useRouter();
   const { user, loading } = useMe();
-  const [mode, setMode] = useState<"video" | "live">("video");
+  const [liveOverride, setLiveOverride] = useState<boolean | null>(null);   // null = detect from the link
   const [tab, setTab] = useState<"link" | "file">("link");
   const [lives, setLives] = useState<Live[]>([]);
   const [autoClips, setAutoClips] = useState(true);
@@ -145,6 +148,8 @@ export default function Home() {
 
   if (loading || !user) return <Loading />;
 
+  const detectedLive = looksLive(url);
+  const mode: "video" | "live" = tab === "file" ? "video" : (liveOverride ?? detectedLive) ? "live" : "video";
   const style = library.styles.find((x) => x.id === render.style_id);
   const brandCount = [render.logo_id, render.frame_id, render.music_id, render.intro_sound_id].filter(Boolean).length;
   const liveJobIds = new Set(lives.map((l) => l.job_id));
@@ -154,19 +159,11 @@ export default function Home() {
 
   return (
     <Shell user={user} wide>
+      <Welcome />
       <section className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <AnimatedTitle />
           <p className="mt-1 text-white/60">Pega un link y Clipeo encuentra los mejores momentos.</p>
-        </div>
-        <div className="flex rounded-2xl border border-white/10 bg-black/30 p-1" role="tablist">
-          {(["live", "video"] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                    className={`flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold transition ${mode === m ? "bg-white text-black" : "text-white/70 hover:text-white"}`}>
-              <span className={`h-2.5 w-2.5 rounded-full ${m === "live" ? "bg-red-500" : "bg-sky-400"}`} />
-              {m === "live" ? "En vivo" : "Video grabado"}
-            </button>
-          ))}
         </div>
       </section>
 
@@ -174,35 +171,40 @@ export default function Home() {
         <Card className="h-fit">
           <h2 className="mb-4 flex items-center gap-3 text-xl font-bold">
             <Icon3D kind={mode === "live" ? "live" : "video"} size={38} />
-            {mode === "live" ? "Clips de un live" : "Clips de un video"}
+            {mode === "live" ? "Clips de un live" : "Crear clips"}
           </h2>
-          {mode === "video" && (
-            <div role="tablist" className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-black/30 p-1">
-              {(["link", "file"] as const).map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                        className={`min-h-11 rounded-xl text-sm font-semibold transition ${tab === t ? "bg-white/12 text-white" : "text-white/50"}`}>
-                  {t === "link" ? "Pegar link" : "Subir archivo"}
-                </button>
-              ))}
-            </div>
-          )}
 
           <form onSubmit={submit} className="space-y-4">
             <div>
-              <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm font-semibold">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-xs">1</span>
-                {mode === "live" ? "Link del live" : tab === "link" ? "Link del video" : "Tu archivo"}
-                <span className="font-normal text-white/40">
-                  {mode === "live" ? "Twitch, Kick, YouTube Live, TikTok Live…" : "YouTube, Twitch, Kick, TikTok, Facebook"}
+                {tab === "link" ? "Pega el link" : "Tu archivo"}
+                <span className="w-full pl-8 text-xs font-normal text-white/40">
+                  {tab === "link" ? "video o directo de YouTube, Twitch, Kick, TikTok, Facebook" : "video de tu teléfono o computadora"}
                 </span>
               </p>
-              {mode === "live" || tab === "link" ? (
-                <div className="flex gap-2">
-                  <input className="input-glass" type="url" inputMode="url" required
-                         placeholder={mode === "live" ? "https://www.twitch.tv/canal · https://kick.com/canal" : "https://youtube.com/watch?v=…"}
-                         value={url} onChange={(e) => setUrl(e.target.value)} />
-                  <Button type="button" variant="ghost" onClick={pasteFromClipboard} className="shrink-0 px-4">Pegar</Button>
-                </div>
+              {tab === "link" ? (
+                <>
+                  <div className="flex gap-2">
+                    <input className="input-glass" type="url" inputMode="url" required
+                           placeholder="https://… (video o canal en vivo)"
+                           value={url} onChange={(e) => { setUrl(e.target.value); setLiveOverride(null); }} />
+                    <Button type="button" variant="ghost" onClick={() => { pasteFromClipboard(); setLiveOverride(null); }} className="shrink-0 px-4">Pegar</Button>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    {url.trim() && (
+                      <>
+                        <span className={`rounded-full px-3 py-1.5 font-semibold ${mode === "live" ? "bg-red-500/20 text-red-200" : "bg-sky-500/15 text-sky-200"}`}>
+                          {mode === "live" ? "🔴 Es un directo: lo grabamos en vivo" : "🎬 Video grabado"}
+                        </span>
+                        <button type="button" onClick={() => setLiveOverride(mode !== "live")} className="rounded-full px-2 py-1.5 text-white/50 underline hover:text-white">
+                          {mode === "live" ? "No, es un video" : "Es un directo"}
+                        </button>
+                      </>
+                    )}
+                    <button type="button" onClick={() => setTab("file")} className="ml-auto rounded-full bg-white/8 px-3 py-1.5 text-white/70 hover:bg-white/12">⬆ Subir archivo</button>
+                  </div>
+                </>
               ) : (
                 <button type="button" onClick={() => fileInput.current?.click()}
                         className="flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/15 bg-black/20 p-4 text-center text-white/60 transition hover:border-fuchsia-400/60">
@@ -212,10 +214,29 @@ export default function Home() {
                   <input ref={fileInput} type="file" accept="video/*,audio/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 </button>
               )}
+              {tab === "file" && (
+                <button type="button" onClick={() => { setTab("link"); setFile(null); }} className="mt-2 text-xs text-white/50 underline hover:text-white">
+                  ← Mejor pego un link
+                </button>
+              )}
             </div>
 
-            {mode === "live" && (
-              <div className="space-y-4 rounded-2xl bg-black/20 p-4">
+            <div>
+              <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm font-semibold">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-xs">2</span>
+                Elige una plantilla <span className="w-full pl-8 text-xs font-normal text-white/40">letra, marco, música y sonido de una vez</span>
+              </p>
+              <TemplatePicker value={render} onChange={changeRender} />
+              <div className="mt-3 rounded-2xl bg-black/20 p-3">
+                <BrandPreview value={render} styles={library.styles} frames={library.frames} logos={library.logos}
+                              music={library.music} sounds={library.sounds} />
+              </div>
+            </div>
+
+            <Section open={showOptions} onToggle={() => setShowOptions((v) => !v)} icon="⚙︎" title="Personalizar"
+                     summary={`${mode === "live" ? "" : `${clipCount} clips · `}${clipDuration} s · ${FORMAT_LABELS[render.format].split(" ")[0]} · ${LAYOUT_LABELS[render.layout]}`}>
+              {mode === "live" && (
+              <div className="mb-5 space-y-4 rounded-2xl bg-black/20 p-4">
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span>Usar el chat<span className="block text-xs text-white/50">lee el chat de Twitch, Kick o YouTube para encontrar momentos</span></span>
                   <input type="checkbox" checked={useChat} onChange={(e) => setUseChat(e.target.checked)} className="h-6 w-6 accent-fuchsia-500" />
@@ -240,8 +261,6 @@ export default function Home() {
               </div>
             )}
 
-            <Section open={showOptions} onToggle={() => setShowOptions((v) => !v)} icon="⚙︎" title="Personalizar"
-                     summary={`${mode === "live" ? "" : `${clipCount} clips · `}${clipDuration} s · ${FORMAT_LABELS[render.format].split(" ")[0]} · ${LAYOUT_LABELS[render.layout]}`}>
               <div className="grid gap-5 sm:grid-cols-2">
                 {mode !== "live" && (
                   <label className="block">
@@ -310,7 +329,7 @@ export default function Home() {
           {listError && <p className="mb-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-200">{listError}</p>}
           {shownLives.length === 0 && shownJobs.length === 0 ? (
             <p className="py-6 text-center text-sm text-white/50">
-              {q ? "No hay proyectos con ese nombre." : "Todavía no hay proyectos: empieza uno a la izquierda."}
+              {q ? "No hay proyectos con ese nombre." : "Todavía no hay proyectos: pega un link y toca «Crear clips»."}
             </p>
           ) : (
             <div className="space-y-3">

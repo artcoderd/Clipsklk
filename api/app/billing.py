@@ -178,6 +178,18 @@ def max_lives(db: Session) -> int:
     return max(1, min(int(v), s.live_worker_slots))
 
 
+# How many units of each currency one US dollar buys (the owner updates them in
+# the panel). Prices are set in USD; visitors also see an approximate local price.
+DEFAULT_RATES = {"EUR": 0.86, "MXN": 18.5, "DOP": 63.0, "COP": 3900.0, "ARS": 1450.0, "PEN": 3.6, "CLP": 950.0,
+                 "GTQ": 7.7, "HNL": 26.0, "CRC": 505.0, "BOB": 6.9, "UYU": 40.0, "PYG": 7300.0, "NIO": 36.7,
+                 "GBP": 0.76}
+
+
+def currency_rates(db: Session) -> dict[str, float]:
+    saved = get_setting(db, "currency_rates", None) or {}
+    return {k: float(saved.get(k, v)) for k, v in DEFAULT_RATES.items()}
+
+
 AUTO_DELETE_CHOICES = (0, 1, 2, 3, 7)
 
 

@@ -31,7 +31,7 @@ type PlanRow = {
   max_active_jobs: number; stripe_price_id: string | null; active: boolean; sort: number;
 };
 type PackRow = { id: string; name: string; minutes: number; price_label: string; price_cents: number; stripe_price_id: string | null; active: boolean };
-type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number; auto_delete_days?: number };
+type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number; auto_delete_days?: number; currency_rates?: Record<string, number> };
 const CONTACT_LABELS: [string, string, string][] = [
   ["whatsapp_group", "Grupo de WhatsApp (actualizaciones)", "https://chat.whatsapp.com/…"],
   ["instagram", "Instagram", "https://instagram.com/tu_cuenta"],
@@ -209,6 +209,7 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [packs, setPacks] = useState<PackRow[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [rates, setRates] = useState<Record<string, number> | null>(null);
   const [costs, setCosts] = useState<Record<string, number>>({});
   const [contactForm, setContactForm] = useState<Record<string, string>>({});
   const [finance, setFinance] = useState<Finance | null>(null);
@@ -289,6 +290,24 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
             <input type="checkbox" className="h-6 w-6" disabled={!isOwner} checked={settings.public_signup}
               onChange={(e) => saveSettings({ public_signup: e.target.checked })} aria-label="Registro público" />
           </label>
+          {settings.currency_rates && (
+            <details className="rounded-2xl bg-black/20 p-3">
+              <summary className="cursor-pointer text-sm">💱 Precios en moneda local <span className="text-xs text-white/50">(cuánto vale 1 US$ en cada moneda)</span></summary>
+              <p className="mt-2 text-xs text-white/50">Tus precios se ponen en dólares (por ejemplo «US$19/mes»). Cada visitante ve además el precio aproximado en su moneda. Actualiza los valores de vez en cuando.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {Object.entries(rates ?? settings.currency_rates).map(([code, v]) => (
+                  <label key={code} className="text-xs text-white/60">
+                    <span data-no-translate>{code}</span>
+                    <input type="number" step="any" min={0} className={input} value={v} disabled={!isOwner}
+                           onChange={(e) => setRates({ ...(rates ?? settings.currency_rates!), [code]: +e.target.value })} />
+                  </label>
+                ))}
+              </div>
+              {isOwner && rates && (
+                <Button className="mt-3" onClick={() => saveSettings({ currency_rates: rates }).then(() => setRates(null))}>Guardar monedas</Button>
+              )}
+            </details>
+          )}
           <label className="flex items-center justify-between gap-3">
             <span>
               <span className="block">Borrar proyectos terminados</span>

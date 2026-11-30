@@ -16,7 +16,7 @@ from app.deps import get_current_user
 from app.models import Clip, Publication, SocialAccount, User
 from app.redis_client import get_redis
 from app.routers.clips import _own_clip
-from app.schemas import (PublicationOut, PublishIn, SocialAccountOut, TelegramBotIn, TelegramIn,
+from app.schemas import (BatchPublishIn, PublicationOut, PublishIn, SocialAccountOut, TelegramBotIn, TelegramIn,
                          TelegramPrefsIn)
 from app.social import meta, telegram, tiktok
 from app.social.crypto import encrypt
@@ -230,6 +230,39 @@ def publish(clip_id: uuid.UUID, data: PublishIn, request: Request, user: User = 
     for pub in pubs:
         if pub.status == "publishing":
             enqueue_publish(pub.id)
+    return pubs
+
+
+@router.post("/publications/batch", response_model=list[PublicationOut], status_code=201)
+def publish_batch(data: BatchPublishIn, request: Request, user: User = Depends(get_current_user),
+                  db: Session = Depends(get_db)):
+    """Schedules several clips, one after another (every N hours), on the chosen accounts."""
+    now = datetime.now(timezone.utc)
+    start = data.start_at or now + timedelta(minutes=10)
+    start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
+    if start < now - timedelta(minutes=1):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "schedule_in_past")
+    clips = [c for c in (_own_clip(db, user, cid) for cid in dict.fromkeys(data.clip_ids)) if c.render_status == "ready"]
+    if not clips:
+        raise HTTPException(status.HTTP_409_CONFLICT, "clip_busy")
+    if start + timedelta(hours=data.every_hours * (len(clips) - 1)) > now + timedelta(days=75):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "schedule_too_far")
+    accounts = [_own_account(db, user, aid) for aid in dict.fromkeys(data.account_ids)]
+    for acc in accounts:
+        if acc.platform == "tiktok" and get_settings().tiktok_post_mode == "direct" \
+                and not data.options.get("privacy_level"):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "tiktok_privacy_required")
+    pubs = []
+    for i, clip in enumerate(sorted(clips, key=lambda c: c.index)):
+        when = start + timedelta(hours=data.every_hours * i)
+        caption = clip.caption or clip.title or ""
+        for acc in accounts:
+            pub = Publication(user_id=user.id, clip_id=clip.id, account_id=acc.id, caption=caption,
+                              options=data.options, scheduled_at=when, status="scheduled")
+            db.add(pub)
+            pubs.append(pub)
+    activity.log(db, "publish_batch", user.id, request, clips=len(clips), accounts=len(accounts))
+    db.commit()
     return pubs
 
 

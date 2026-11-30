@@ -6,6 +6,7 @@ import { Icon3D } from "@/components/brand/Icon3D";
 import { Loading, Shell } from "@/components/Shell";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { useLocalPrices } from "@/lib/currency";
 import { useMe } from "@/lib/useMe";
 import { WhatsAppIcon, waLink } from "@/lib/whatsapp";
 
@@ -16,6 +17,7 @@ const GLOW = ["from-fuchsia-500/25", "from-sky-500/25", "from-amber-500/25", "fr
 export default function StorePage() {
   const { user, loading } = useMe();
   const { t } = useLang();
+  const local = useLocalPrices();
   const [data, setData] = useState<{ whatsapp: string | null; products: Product[] } | null>(null);
   useEffect(() => {
     if (user) api<{ whatsapp: string | null; products: Product[] }>("/site/store").then(setData).catch(() => setData({ whatsapp: null, products: [] }));
@@ -49,6 +51,7 @@ export default function StorePage() {
               </div>
               <p className="mb-5 text-3xl font-black">
                 {p.price ? <span data-no-translate>{p.price}</span> : <span className="text-lg font-semibold text-white/60">Consulta el precio</span>}
+                {p.price && local(p.price) && <span className="block text-sm font-medium text-white/55" data-no-translate>{local(p.price)}</span>}
               </p>
               {data.whatsapp ? (
                 <a href={waLink(data.whatsapp, `${t("Hola, quiero comprar en la tienda de Clipeo:")} ${p.name} — ${p.detail}${p.price ? ` (${p.price})` : ""}`)}

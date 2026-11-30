@@ -93,3 +93,26 @@ def delete_expired(db: Session, days: int, now: datetime | None = None) -> int:
         db.commit()
         removed += 1
     return removed
+
+
+REMIND_BEFORE = timedelta(hours=12)
+
+
+def due_for_reminder(db: Session, days: int, now: datetime | None = None) -> list[tuple]:
+    """Projects that will be deleted within the next 12 hours:
+    [(user_id, key, title, url)]. The caller makes sure each is reminded once."""
+    if days <= 0:
+        return []
+    now = now or datetime.now(timezone.utc)
+    lo, hi = now - timedelta(days=days), now - timedelta(days=days) + REMIND_BEFORE
+    out = []
+    for live in db.scalars(select(LiveSession).where(LiveSession.status.in_(("ended", "failed")),
+                                                     LiveSession.ended_at.is_not(None),
+                                                     LiveSession.ended_at >= lo, LiveSession.ended_at < hi)).all():
+        out.append((live.user_id, f"live-{live.id}", "Directo", f"/live/{live.id}"))
+    live_jobs = select(LiveSession.job_id).where(LiveSession.job_id.is_not(None)).union(
+        select(LiveSession.final_job_id).where(LiveSession.final_job_id.is_not(None)))
+    for job in db.scalars(select(Job).where(Job.status == JobStatus.done, Job.updated_at >= lo, Job.updated_at < hi,
+                                            Job.id.not_in(live_jobs))).all():
+        out.append((job.user_id, f"job-{job.id}", job.title or "Proyecto", f"/jobs/{job.id}"))
+    return out
