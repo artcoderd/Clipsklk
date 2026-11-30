@@ -247,3 +247,50 @@ async def job_events(job_id: uuid.UUID, request: Request, user: User = Depends(g
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
+
+
+MAX_PARTS = 10
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
+
+
+@router.post("/auto", response_model=JobOut, status_code=201)
+def create_auto_edit(request: Request, files: list[UploadFile] = File(...), options: str = Form("{}"),
+                     render: str = Form("{}"), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Automatic editor: several clips in, one finished video out (see app/media/autoedit.py)."""
+    from app.schemas import AutoEditOptions
+    if not 1 <= len(files) <= MAX_PARTS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "auto_parts")
+    try:
+        opts = AutoEditOptions.model_validate_json(options or "{}")
+        render_opts = validate_render(db, user.id, RenderOptions.model_validate_json(render or "{}"))
+    except ValidationError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_render_options")
+    names = [PurePath(f.filename or "video").name[:255] for f in files]
+    if any(PurePath(n).suffix.lower() not in VIDEO_EXT for n in names):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "unsupported_file_type")
+    _check_quota(db, user)
+    if opts.zoom:
+        from app.media.autoedit import FRAMING
+        render_opts["framing"] = FRAMING[opts.pace]
+    job = Job(user_id=user.id, source=JobSource.upload, original_filename=names[0], title="Edición automática",
+              clip_count=1, clip_duration=min(180, max(10, opts.target_seconds or 180)), render=render_opts,
+              ai={"use_ai": False, "rules": ""})
+    db.add(job)
+    db.flush()
+    storage, left = get_storage(), get_settings().max_upload_mb * 1024 * 1024
+    parts = []
+    try:
+        for i, (f, name) in enumerate(zip(files, names)):
+            key = f"users/{user.id}/jobs/{job.id}/part{i}{PurePath(name).suffix.lower()}"
+            left -= storage.save_stream(key, f.file, left)
+            parts.append({"key": key, "name": name})
+    except StorageError as e:
+        db.rollback()
+        for p in parts:
+            storage.delete_prefix(p["key"])
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(e))
+    job.auto_edit = {"parts": parts, "options": opts.model_dump()}
+    activity.log(db, "job_created", user.id, request, job=str(job.id), source="auto", parts=len(parts))
+    db.commit()
+    enqueue_job(job.id)
+    return job

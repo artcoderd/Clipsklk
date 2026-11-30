@@ -23,11 +23,14 @@ type EditorData = {
 };
 type Tool = "texto" | "imagen" | "sonido" | "musica" | "marcador";
 
+/** A library file's URL (Clipeo's own sounds and songs have their own address). */
+const libUrl = (id: string) => (id.startsWith("builtin:") ? `/api/library/builtin/${id.slice(8)}` : `/api/library/${id}/file`);
+
 export default function EditorPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { user, loading } = useMe();
-  const library = useLibrary(!!user);
+  const library = useLibrary(!!user, true);
   const [data, setData] = useState<EditorData | null>(null);
   const [doc, setDoc] = useState<EditDoc | null>(null);
   const [past, setPast] = useState<EditDoc[]>([]);
@@ -164,7 +167,7 @@ export default function EditorPage() {
       }
       for (const s of doc.sounds) {
         if (lastT.current < s.t && now >= s.t && now - lastT.current < 0.5) {
-          const a = new Audio(`/api/library/${s.library_id}/file`);
+          const a = new Audio(libUrl(s.library_id));
           a.volume = Math.min(1, s.volume);
           a.play().catch(() => {});
         }
@@ -258,7 +261,7 @@ export default function EditorPage() {
               {data.proxy.status === "failed" ? "No se pudo preparar la vista previa." : "Preparando la vista previa…"}
             </div>
           )}
-          {doc.music && <audio ref={music} src={`/api/library/${doc.music.library_id}/file`} loop />}
+          {doc.music && <audio ref={music} src={libUrl(doc.music.library_id)} loop />}
           <div className="flex items-center justify-center gap-3">
             <button onClick={toggle} aria-label={playing ? "Pausa" : "Reproducir"}
                     className="accent-gradient h-14 w-14 rounded-full text-xl">{playing ? "❚❚" : "▶"}</button>

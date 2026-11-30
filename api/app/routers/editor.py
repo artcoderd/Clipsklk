@@ -117,8 +117,14 @@ def proxy_file(clip_id: uuid.UUID, user: User = Depends(get_current_user), db: S
     return _serve(clip.proxy_key, "video/mp4")
 
 
-def _check_library(db: Session, user: User, item_id: uuid.UUID, kinds: tuple[str, ...]) -> None:
-    item = db.get(LibraryItem, item_id)
+def _check_library(db: Session, user: User, item_id, kinds: tuple[str, ...]) -> None:
+    if str(item_id).startswith("builtin:"):          # Clipeo's own sounds and songs
+        from app.builtin_assets import parse
+        found = parse(str(item_id))
+        if found is None or found[0] not in kinds:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_library_item")
+        return
+    item = db.get(LibraryItem, uuid.UUID(str(item_id)))
     if item is None or item.user_id != user.id or item.kind not in kinds:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_library_item")
 

@@ -26,6 +26,7 @@ export type Job = {
   focus_person: number | null;
   ai: { use_ai?: boolean | null; rules?: string };
   ai_status: string | null;
+  auto_edit?: { parts: { name: string }[]; options: AutoEditOptions; starts?: number[] } | null;
   status: JobStatus;
   progress: number;
   stage: string;
@@ -270,6 +271,8 @@ const MESSAGES: Record<string, string> = {
   email_taken: "Ese correo ya está registrado.",
   unsupported_url: "Ese link no es de YouTube, Twitch, Kick, TikTok o Facebook.",
   unsupported_file_type: "Formato no soportado. Usa MP4, MOV, MKV, WEBM, MP3 o WAV.",
+  auto_parts: "Sube de 1 a 10 clips.",
+  auto_needs_video: "Uno de los archivos no tiene imagen. El editor automático necesita videos.",
   file_too_large: "El archivo es demasiado grande.",
   too_many_active_jobs: "Ya tienes varios trabajos en proceso. Espera a que terminen.",
   "2fa_required": "Activa la verificación en dos pasos para entrar al panel.",
@@ -331,6 +334,7 @@ export const JOB_ERRORS: Record<string, string> = {
   download_failed: "No pudimos descargar el video. Inténtalo de nuevo o súbelo como archivo.",
   invalid_media: "El archivo no es un video o audio válido.",
   no_audio: "El video no tiene audio, así que no podemos encontrar momentos.",
+  auto_needs_video: "Uno de los archivos no tiene imagen. El editor automático necesita videos.",
   no_moments: "No encontramos momentos para recortar.",
   no_person_moments: "No encontramos más momentos en los que hable esa persona.",
   person_not_found: "No encontramos a esa persona en el video.",
@@ -422,9 +426,40 @@ export function uploadVideo(
   });
 }
 
+export type AutoEditOptions = {
+  pace: "calm" | "normal" | "fast"; target_seconds: number | null; remove_silences: boolean;
+  hook: "auto" | "custom" | "none"; hook_text: string; whoosh: boolean; zoom: boolean;
+};
+
+/** Automatic editor: uploads the clips (in order) with the options. */
+export function uploadAutoEdit(files: File[], options: AutoEditOptions, render: RenderOptions,
+                               onProgress: (pct: number) => void): Promise<Job> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    form.append("options", JSON.stringify(options));
+    form.append("render", JSON.stringify(render));
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/jobs/auto");
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as Job);
+      else reject(new ApiError(xhr.status, codeFrom(body)));
+    };
+    xhr.onerror = () => reject(new Error("network"));
+    xhr.send(form);
+  });
+}
+
 export const STAGE_LABELS: Record<string, string> = {
   queued: "En cola",
   starting: "Preparando",
+  joining: "Uniendo tus clips",
+  auto_editing: "Editando: cortes, título y efectos",
   fetching: "Descargando video",
   extracting_audio: "Extrayendo audio",
   transcribing: "Transcribiendo palabra por palabra",

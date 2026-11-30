@@ -44,10 +44,12 @@ log = logging.getLogger(__name__)
 # Progress ranges (start %, end %) for each stage shown to the user.
 STAGES = {
     "fetching": (2, 20),
+    "joining": (2, 20),          # automatic editor: the clips joined into one video
     "extracting_audio": (20, 24),
     "transcribing": (24, 56),
     "detecting_moments": (56, 60),
     "detecting_faces": (60, 76),
+    "auto_editing": (76, 78),
     "rendering": (78, 99),
 }
 
@@ -340,7 +342,13 @@ def _edit_plan(db, clip: Clip, work: Path):
     ids = {i["library_id"] for i in doc.get("images", [])} | {s["library_id"] for s in doc.get("sounds", [])}
     if doc.get("music"):
         ids.add(doc["music"]["library_id"])
+    from app import builtin_assets
     for item_id in ids:
+        if str(item_id).startswith("builtin:"):
+            found = builtin_assets.parse(item_id)
+            if found and found[0] in ("sound", "music"):
+                files[item_id] = builtin_assets.path(*found)
+            continue
         item = db.get(LibraryItem, uuid.UUID(item_id))
         if item is None or item.user_id != clip.user_id:
             continue   # deleted from the library since: skipped
@@ -426,6 +434,64 @@ def _make_clips(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> 
         job.clip_count = len(existing) + len(moments)
 
 
+def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
+    """Automatic editor, step 1: the uploaded parts joined into one source video."""
+    from app.media.autoedit import montage
+    storage = get_storage()
+    prog.stage("joining")
+    parts = job.auto_edit["parts"]
+    local = []
+    for i, p in enumerate(parts):
+        path = storage.local_path(p["key"])
+        if path is None:
+            path = work / f"part{i}{Path(p['key']).suffix}"
+            storage.get_file(p["key"], path)
+        local.append(path)
+    dest = work / "montage.mp4"
+    starts = montage(local, dest, work, ffmpeg._encoder_args(ffmpeg.video_encoder()))
+    key = f"users/{job.user_id}/jobs/{job.id}/source.mp4"
+    storage.put_file(key, dest, "video/mp4")
+    if storage.local_path(key) is None:
+        dest.rename(work / "source.mp4")
+    else:
+        dest.unlink(missing_ok=True)
+    job.storage_key = key
+    job.auto_edit = {**job.auto_edit, "starts": starts}
+    db.commit()
+    for p in parts:                     # the joined video replaces them
+        try:
+            storage.delete_prefix(p["key"])
+        except Exception:
+            log.warning("could not delete %s", p["key"])
+
+
+def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> None:
+    """Automatic editor, step 2: plan the edit and render it as the project's one clip."""
+    from app.media.autoedit import plan
+    if db.scalar(select(Clip.id).where(Clip.job_id == job.id).limit(1)):
+        return
+    prog.stage("auto_editing")
+    transcript = _load_json(asset.transcript_key, work)
+    analysis = _load_json(asset.analysis_key, work)
+    vision = _load_json(asset.vision_key, work)
+    opts = job.auto_edit.get("options") or {}
+    doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
+    hook = doc.pop("_hook", None)
+    keeps_text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", []))[:5000]
+    title = (hook or job.title or "Edición automática").strip(" …").capitalize()[:120]
+    clip = Clip(job_id=job.id, user_id=job.user_id, index=1, start=0.0, end=asset.duration, score=1.0,
+                reasons=["edición automática"], text=keeps_text, render=dict(job.render or {}), edit=doc,
+                render_status="rendering", version=0, title=title, caption=hook.capitalize() if hook else "",
+                hashtags=[], cover_t=None)
+    db.add(clip)
+    job.title = title if hook else job.title
+    db.commit()
+    prog.stage("rendering")
+    src = _source_file(asset, work)
+    _render_one(db, clip, asset, src, vision, transcript, work, prog.within("rendering"))
+    events.publish(job.id, "clip", ClipOut.model_validate(clip).model_dump(mode="json"))
+
+
 def _asset_lock(job: Job):
     digest = hashlib.sha256(f"{job.user_id}:{_asset_key(job)}".encode()).hexdigest()[:32]
     # Two jobs for the same video wait for each other instead of downloading twice.
@@ -444,12 +510,17 @@ def process_job(self, job_id: str) -> None:
         prog = Progress(db, job)
         prog.push(status=JobStatus.running, stage="starting", progress=max(job.progress, 1), error=None)
         work.mkdir(parents=True, exist_ok=True)
+        if job.auto_edit and not job.storage_key:
+            _build_montage(db, job, prog, work)
         with _asset_lock(job):
             asset = _get_asset(db, job)
             _prepare_asset(db, job, asset, prog, work)
         if asset.title and not job.title:
             job.title = asset.title
-        _make_clips(db, job, asset, prog, work)
+        if job.auto_edit:
+            _auto_edit(db, job, asset, prog, work)
+        else:
+            _make_clips(db, job, asset, prog, work)
         prog.push(status=JobStatus.done, stage="done", progress=100, focus_person=None)
         n = len(job.clips)
         _notify(db, job.user_id, f"¡Tus {n} clips están listos! ✨" if n != 1 else "¡Tu clip está listo! ✨",

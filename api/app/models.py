@@ -119,6 +119,8 @@ class Job(Base):
     prepaid: Mapped[bool] = mapped_column(default=False)
     # AI options for this project: {"use_ai": bool, "rules": str}
     ai: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Automatic editor: {"parts": [{"key", "name"}], "options": {...}, "starts": [...]} (None = normal clips)
+    auto_edit: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # How the last selection went: "ai:<provider>" or "fallback:<reason>" (shown to the user).
     ai_status: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[JobStatus] = mapped_column(Enum(JobStatus, name="job_status"), default=JobStatus.queued)

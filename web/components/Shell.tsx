@@ -11,6 +11,7 @@ import { Brand } from "./brand/LogoMark";
 
 const NAV: [string, string, IconKind][] = [
   ["/", "Proyectos", "projects"],
+  ["/auto", "Editor", "magic"],
   ["/publicar", "Publicar", "publish"],
   ["/planes", "Planes", "plan"],
   ["/tienda", "Tienda", "store"],
@@ -45,7 +46,7 @@ export function Shell({ user, children, wide = false }: { user: User | null; chi
         </nav>
       </header>
       {user && (
-        <nav className="mb-6 grid grid-cols-5 gap-1 text-[11px] sm:flex sm:flex-wrap sm:gap-2 sm:text-sm" aria-label="Secciones">
+        <nav className="mb-6 grid grid-cols-6 gap-0.5 text-[10.5px] sm:flex sm:flex-wrap sm:gap-2 sm:text-sm" aria-label="Secciones">
           {NAV.map(([href, label, icon]) => {
             const active = href === "/" ? path === "/" : path.startsWith(href);
             return (

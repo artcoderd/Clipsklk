@@ -164,6 +164,9 @@ export default function Home() {
         <div>
           <AnimatedTitle />
           <p className="mt-1 text-white/60">Pega un link y Clipeo encuentra los mejores momentos.</p>
+          <Link href="/auto" className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-500/25 to-pink-500/25 px-4 py-2 text-sm font-semibold text-white/90 ring-1 ring-white/10 hover:ring-fuchsia-400/60">
+            🪄 ¿Ya tienes tus clips? Prueba el Editor automático →
+          </Link>
         </div>
       </section>
 

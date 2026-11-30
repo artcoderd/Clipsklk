@@ -235,6 +235,7 @@ class JobOut(BaseModel):
     focus_person: int | None
     ai: dict
     ai_status: str | None
+    auto_edit: dict | None = None
     status: JobStatus
     progress: int
     stage: str
@@ -333,16 +334,26 @@ class EditImageIn(BaseModel):
     w: float = Field(ge=0.03, le=1)
 
 
+def _lib_id(v):
+    """A library item id, or one of Clipeo's own ("builtin:sound/whoosh")."""
+    v = str(v)
+    return v if v.startswith("builtin:") else str(uuid.UUID(v))
+
+
 class EditSoundIn(BaseModel):
     id: str = _ID
-    library_id: uuid.UUID
+    library_id: str
     t: float
     volume: float = Field(default=1.0, ge=0, le=2)
 
+    _check = field_validator("library_id")(classmethod(lambda cls, v: _lib_id(v)))
+
 
 class EditMusicIn(BaseModel):
-    library_id: uuid.UUID
+    library_id: str
     volume: float = Field(default=0.15, ge=0, le=1)
+
+    _check = field_validator("library_id")(classmethod(lambda cls, v: _lib_id(v)))
 
 
 class EditMarkerIn(BaseModel):
@@ -402,6 +413,16 @@ class PublishIn(BaseModel):
     scheduled_at: datetime | None = None       # None = now
     # TikTok: privacy_level (required for direct posts), allow_comment/duet/stitch
     options: dict = Field(default_factory=dict)
+
+
+class AutoEditOptions(BaseModel):
+    pace: Literal["calm", "normal", "fast"] = "normal"
+    target_seconds: int | None = Field(default=60, ge=10, le=600)    # None = keep everything
+    remove_silences: bool = True
+    hook: Literal["auto", "custom", "none"] = "auto"
+    hook_text: str = Field(default="", max_length=110)
+    whoosh: bool = True
+    zoom: bool = True
 
 
 class BatchPublishIn(BaseModel):

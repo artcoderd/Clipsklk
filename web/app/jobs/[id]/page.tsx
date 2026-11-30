@@ -173,7 +173,8 @@ export default function JobPage() {
               </p>
               <h1 className="mt-1 break-words text-lg font-semibold">{title}</h1>
               <p className="mt-1 text-sm text-white/50">
-                {job.clip_count} clips · {job.clip_duration}s cada uno
+                {job.auto_edit ? `🪄 Edición automática de ${job.auto_edit.parts.length} clip${job.auto_edit.parts.length === 1 ? "" : "s"}`
+                  : `${job.clip_count} clips · ${job.clip_duration}s cada uno`}
               </p>
             </div>
             {job.status !== "done" && (
@@ -192,7 +193,12 @@ export default function JobPage() {
                 {JOB_ERRORS[job.error] ?? JOB_ERRORS.processing_failed}
               </p>
             )}
-            {job.status === "done" && (
+            {job.status === "done" && job.auto_edit && (
+              <p className="text-sm text-white/60">
+                Tu video está listo abajo. Toca «✂️ Editar» para ajustar cortes, textos o música, o <Link href="/auto" className="underline">haz otro</Link>.
+              </p>
+            )}
+            {job.status === "done" && !job.auto_edit && (
               <div className="flex items-center gap-2">
                 <select
                   aria-label="Cuántos clips más"
@@ -209,7 +215,7 @@ export default function JobPage() {
                 </Button>
               </div>
             )}
-            {job.status === "done" && people.length > 1 && (
+            {job.status === "done" && !job.auto_edit && people.length > 1 && (
               <div className="space-y-2">
                 <p className="text-sm text-white/70">Clips solo de una persona</p>
                 <div className="flex gap-3 overflow-x-auto pb-1">

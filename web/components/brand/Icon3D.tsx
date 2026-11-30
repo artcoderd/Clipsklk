@@ -2,7 +2,7 @@
 export type IconKind =
   | "facebook" | "instagram" | "tiktok" | "telegram" | "youtube" | "whatsapp" | "email" | "megaphone"
   | "money" | "support" | "projects" | "publish" | "plan" | "bot" | "live" | "video" | "music" | "frame"
-  | "logo" | "sound" | "style" | "trash" | "x" | "store";
+  | "logo" | "sound" | "style" | "trash" | "x" | "store" | "magic";
 
 const BG: Record<IconKind, string> = {
   facebook: "linear-gradient(145deg,#4f8cff,#1d4ed8)",
@@ -29,6 +29,7 @@ const BG: Record<IconKind, string> = {
   trash: "linear-gradient(145deg,#fca5a5,#b91c1c)",
   x: "linear-gradient(145deg,#3f3f46,#09090b)",
   store: "linear-gradient(145deg,#fcd34d,#ea580c)",
+  magic: "linear-gradient(145deg,#a78bfa,#db2777)",
 };
 
 const W = { fill: "none", stroke: "#fff", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -53,6 +54,8 @@ function Glyph({ kind }: { kind: IconKind }) {
       return <g {...W}><rect x="4" y="6.5" width="16" height="11" rx="2.5" /><path d="m5 8 7 5 7-5" /></g>;
     case "megaphone":
       return <g {...W}><path d="M4.5 10.5v3a1 1 0 0 0 1 1H8l6 4V5.5l-6 4H5.5a1 1 0 0 0-1 1z" /><path d="M17.5 9a4 4 0 0 1 0 6" /><path d="m8 14.5 1.2 4" /></g>;
+    case "magic":
+      return <g {...W}><path d="m5 19 9.5-9.5" /><path d="m13 8 3 3" /><path d="M17 3.5v3M15.5 5h3M19.5 10v2M18.5 11h2M9.5 4v2M8.5 5h2" /></g>;
     case "store":
       return <g {...W}><path d="M5 8.5h14l-1.2 10.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z" /><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5" /></g>;
     case "money":

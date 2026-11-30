@@ -1,0 +1,221 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { Icon3D } from "@/components/brand/Icon3D";
+import { BrandKit } from "@/components/project/BrandKit";
+import { BrandPreview, TemplatePicker, applyTemplate } from "@/components/project/Templates";
+import { Loading, Shell } from "@/components/Shell";
+import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
+import { DEFAULT_RENDER, errorMessage, uploadAutoEdit, type AutoEditOptions, type RenderOptions } from "@/lib/api";
+import { useLibrary } from "@/lib/useLibrary";
+import { useMe } from "@/lib/useMe";
+
+const MAX = 10;
+const LENGTHS: [number | null, string][] = [[15, "15 s"], [30, "30 s"], [60, "1 min"], [90, "1:30"], [null, "Todo"]];
+const PACES: [AutoEditOptions["pace"], string, string][] = [
+  ["calm", "Tranquilo", "deja respirar las pausas"],
+  ["normal", "Normal", "quita los silencios"],
+  ["fast", "Rápido", "cortes pegados y zoom, estilo TikTok"],
+];
+
+type Item = { file: File; url: string; seconds: number | null };
+
+function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-sm">
+      <span>{label}<span className="block text-xs text-white/50">{hint}</span></span>
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-fuchsia-500" />
+    </label>
+  );
+}
+
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+/** «Editor automático»: several clips in, one finished video out. */
+export default function AutoEditorPage() {
+  const router = useRouter();
+  const { user, loading } = useMe();
+  const library = useLibrary(!!user, true);
+  const input = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [render, setRender] = useState<RenderOptions>(() => applyTemplate(DEFAULT_RENDER, "epico"));
+  const [opts, setOpts] = useState<AutoEditOptions>({ pace: "normal", target_seconds: 60, remove_silences: true, hook: "auto",
+                                                       hook_text: "", whoosh: true, zoom: true });
+  const [brand, setBrand] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [drag, setDrag] = useState(false);
+  useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), []);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  function add(list: FileList | File[]) {
+    setError("");
+    const videos = Array.from(list).filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|m4v|avi)$/i.test(f.name));
+    const room = MAX - items.length;
+    const next = videos.slice(0, room).map((file) => ({ file, url: URL.createObjectURL(file), seconds: null }));
+    if (videos.length > room) setError(`Máximo ${MAX} clips.`);
+    setItems((prev) => [...prev, ...next]);
+  }
+  const move = (i: number, d: number) => setItems((prev) => {
+    const out = [...prev];
+    const j = i + d;
+    if (j < 0 || j >= out.length) return prev;
+    [out[i], out[j]] = [out[j], out[i]];
+    return out;
+  });
+  const remove = (i: number) => setItems((prev) => {
+    URL.revokeObjectURL(prev[i].url);
+    return prev.filter((_, k) => k !== i);
+  });
+  const set = (p: Partial<AutoEditOptions>) => setOpts((o) => ({ ...o, ...p }));
+
+  async function go() {
+    setError("");
+    setPct(0);
+    try {
+      const job = await uploadAutoEdit(items.map((i) => i.file), opts, render, setPct);
+      router.push(`/jobs/${job.id}`);
+    } catch (e) {
+      setError(errorMessage(e));
+      setPct(null);
+    }
+  }
+
+  if (loading || !user) return <Loading />;
+  const total = items.reduce((s, i) => s + (i.seconds ?? 0), 0);
+  const size = items.reduce((s, i) => s + i.file.size, 0) / 1024 / 1024;
+
+  return (
+    <Shell user={user} wide>
+      <div className="mb-6 flex items-start gap-4">
+        <Icon3D kind="magic" size={60} />
+        <div>
+          <h1 className="text-3xl font-black">Editor automático</h1>
+          <p className="mt-1 max-w-2xl text-white/60">
+            Sube tus clips y Clipeo los convierte en un video listo para publicar: sin silencios, con subtítulos animados,
+            música, título de gancho, zoom y efectos.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <Card className="space-y-4">
+            <h2 className="flex items-center gap-2 font-bold">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-sm">1</span>
+              Sube tus clips <span className="text-sm font-normal text-white/40">{`${items.length}/${MAX} · en el orden en que saldrán`}</span>
+            </h2>
+            <button type="button" onClick={() => input.current?.click()}
+                    onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+                    onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
+                    className={`flex min-h-28 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed p-4 text-center transition ${drag ? "border-fuchsia-400 bg-fuchsia-500/10" : "border-white/15 bg-black/20 hover:border-fuchsia-400/60"}`}>
+              <span className="text-3xl">🎞️</span>
+              <span className="mt-2 text-sm text-white/70">Toca para elegir videos (o arrástralos aquí)</span>
+              <span className="text-xs text-white/40">MP4, MOV, WEBM… de tu teléfono o computadora</span>
+            </button>
+            <input ref={input} type="file" accept="video/*" multiple hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
+            {items.length > 0 && (
+              <ul className="space-y-2">
+                {items.map((it, i) => (
+                  <li key={it.url} className="flex items-center gap-3 rounded-2xl bg-black/25 p-2">
+                    <span className="w-5 text-center text-sm font-bold text-fuchsia-300">{i + 1}</span>
+                    <video src={it.url} muted playsInline preload="metadata" className="h-14 w-10 shrink-0 rounded-lg bg-black object-cover"
+                           onLoadedMetadata={(e) => { const d = e.currentTarget.duration; setItems((prev) => prev.map((x) => x.url === it.url ? { ...x, seconds: d } : x)); }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm" data-no-translate>{it.file.name}</span>
+                      <span className="text-xs text-white/45">{it.seconds ? fmt(it.seconds) : "…"} · {(it.file.size / 1024 / 1024).toFixed(1)} MB</span>
+                    </span>
+                    <span className="flex shrink-0 gap-1">
+                      <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Mover arriba"
+                              className="h-9 w-9 rounded-xl bg-white/8 disabled:opacity-30">↑</button>
+                      <button type="button" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="Mover abajo"
+                              className="h-9 w-9 rounded-xl bg-white/8 disabled:opacity-30">↓</button>
+                      <button type="button" onClick={() => remove(i)} aria-label="Quitar" className="h-9 w-9 rounded-xl bg-white/8 hover:bg-red-500/30">✕</button>
+                    </span>
+                  </li>
+                ))}
+                <li className="px-2 text-xs text-white/45">{`Total: ${fmt(total)} · ${size.toFixed(1)} MB`}</li>
+              </ul>
+            )}
+          </Card>
+
+          <Card className="space-y-4">
+            <h2 className="flex items-center gap-2 font-bold">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-sm">2</span>
+              Elige el estilo
+            </h2>
+            <TemplatePicker value={render} onChange={setRender} />
+            <div className="rounded-2xl bg-black/20 p-3">
+              <BrandPreview value={render} styles={library.styles} frames={library.frames} logos={library.logos} music={library.music} sounds={library.sounds} />
+            </div>
+            <button type="button" onClick={() => setBrand((v) => !v)} className="text-sm text-white/60 underline hover:text-white">
+              {brand ? "Ocultar" : "Cambiar música, marco, sonido o logo"}
+            </button>
+            {brand && <BrandKit value={render} onChange={setRender} lib={library} />}
+          </Card>
+        </div>
+
+        <Card className="h-fit space-y-5">
+          <h2 className="flex items-center gap-2 font-bold">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-sm">3</span>
+            ¿Cómo lo quieres?
+          </h2>
+          <div>
+            <p className="mb-2 text-sm text-white/70">Duración del video final</p>
+            <div className="flex flex-wrap gap-2">
+              {LENGTHS.map(([v, l]) => (
+                <button key={l} type="button" onClick={() => set({ target_seconds: v })} aria-pressed={opts.target_seconds === v}
+                        className={`min-h-10 rounded-xl px-3 text-sm ${opts.target_seconds === v ? "accent-gradient" : "bg-white/8 text-white/70"}`}>{l}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-white/40">Si tus clips duran más, nos quedamos con los mejores momentos de cada uno.</p>
+          </div>
+          <div>
+            <p className="mb-2 text-sm text-white/70">Ritmo</p>
+            <div className="grid grid-cols-3 gap-2">
+              {PACES.map(([v, l, h]) => (
+                <button key={v} type="button" onClick={() => set({ pace: v })} aria-pressed={opts.pace === v}
+                        className={`rounded-2xl p-2 text-left text-sm ${opts.pace === v ? "bg-white text-black" : "bg-white/8 text-white/75"}`}>
+                  <b className="block">{l}</b><span className="text-[11px] opacity-70">{h}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-3 rounded-2xl bg-black/20 p-4">
+            <Toggle on={opts.remove_silences} onChange={(v) => set({ remove_silences: v })} label="Quitar silencios" hint="corta las pausas y los «eeh»" />
+            <Toggle on={render.subtitles} onChange={(v) => setRender({ ...render, subtitles: v })} label="Subtítulos animados" hint="palabra por palabra, con la letra de la plantilla" />
+            <Toggle on={opts.zoom} onChange={(v) => set({ zoom: v })} label="Zoom y movimiento de cámara" hint="sigue a quien habla y acerca en los momentos fuertes" />
+            <Toggle on={opts.whoosh} onChange={(v) => set({ whoosh: v })} label="Whoosh entre clips" hint="un efecto de sonido en cada cambio de clip" />
+          </div>
+          <div>
+            <p className="mb-2 text-sm text-white/70">Título al inicio</p>
+            <div className="flex flex-wrap gap-2">
+              {([["auto", "Automático"], ["custom", "Escribirlo"], ["none", "Sin título"]] as const).map(([v, l]) => (
+                <button key={v} type="button" onClick={() => set({ hook: v })} aria-pressed={opts.hook === v}
+                        className={`min-h-10 rounded-xl px-3 text-sm ${opts.hook === v ? "accent-gradient" : "bg-white/8 text-white/70"}`}>{l}</button>
+              ))}
+            </div>
+            {opts.hook === "custom" && (
+              <input className="input-glass mt-2" maxLength={110} placeholder="Ej.: NO VAS A CREER LO QUE PASÓ"
+                     value={opts.hook_text} onChange={(e) => set({ hook_text: e.target.value })} />
+            )}
+            {opts.hook === "auto" && <p className="mt-1 text-xs text-white/40">Usamos la frase más fuerte de tu video como gancho.</p>}
+          </div>
+
+          {pct !== null && (
+            <div className="space-y-1">
+              <ProgressBar value={pct} />
+              <p className="text-xs text-white/50">{`Subiendo… ${pct}%`}</p>
+            </div>
+          )}
+          <ErrorText>{error}</ErrorText>
+          <Button className="w-full text-lg" disabled={!items.length || pct !== null || (opts.hook === "custom" && !opts.hook_text.trim())} onClick={go}>
+            {pct !== null ? "Subiendo…" : "🪄 Editar mi video"}
+          </Button>
+          <p className="text-center text-xs text-white/40">Tarda unos minutos. Te avisamos cuando esté listo y luego puedes retocarlo en el editor.</p>
+        </Card>
+      </div>
+    </Shell>
+  );
+}
