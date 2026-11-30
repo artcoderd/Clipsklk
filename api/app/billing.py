@@ -178,6 +178,15 @@ def max_lives(db: Session) -> int:
     return max(1, min(int(v), s.live_worker_slots))
 
 
+AUTO_DELETE_CHOICES = (0, 1, 2, 3, 7)
+
+
+def auto_delete_days(db: Session) -> int:
+    """Finished projects are deleted this many days after they end (0 = never)."""
+    v = get_setting(db, "auto_delete_days", 2)
+    return int(v) if int(v) in AUTO_DELETE_CHOICES else 2
+
+
 def signup_open(db: Session) -> bool:
     """Public sign-up: off by default; the owner turns it on from the panel."""
     from app.config import get_settings

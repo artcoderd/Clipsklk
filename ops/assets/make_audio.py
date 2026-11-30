@@ -1,0 +1,543 @@
+"""Builds Clipeo's built-in background songs and start sound effects.
+
+Everything is synthesized from scratch with numpy (no samples, no third-party
+music), so the files are ours to ship and use in clips.
+
+    python ops/assets/make_audio.py        # writes api/app/assets/builtin/{music,sounds}
+"""
+import subprocess
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
+import numpy as np
+
+SR = 44100
+ROOT = Path(__file__).resolve().parents[2] / "api" / "app" / "assets" / "builtin"
+rng = np.random.default_rng(11)
+
+
+# ---------------------------------------------------------------- helpers
+def n_(sec):
+    return int(sec * SR)
+
+
+def ts(n):
+    return np.arange(n) / SR
+
+
+def hz(m):
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def env(n, a=0.005, d=0.2, s=0.0, hold=None):
+    t = ts(n)
+    e = np.minimum(1, t / max(a, 1e-4))
+    dec = s + (1 - s) * np.exp(-np.maximum(0, t - a) / d)
+    e = e * dec
+    if hold is not None:  # release after `hold` seconds
+        rel = np.clip(1 - (t - hold) / 0.08, 0, 1)
+        e *= np.where(t > hold, rel, 1)
+    return e
+
+
+def lowpass(x, cutoff):
+    """One-pole low-pass; cutoff in Hz (scalar or per-sample array)."""
+    c = np.broadcast_to(np.clip(2 * np.pi * np.asarray(cutoff) / SR, 0.0005, 1), x.shape)
+    y = np.empty_like(x)
+    acc = 0.0
+    for i in range(len(x)):
+        acc += c[i] * (x[i] - acc)
+        y[i] = acc
+    return y
+
+
+def lp_fast(x, cutoff):
+    """Fixed-cutoff low-pass via FFT (fast, for long signals)."""
+    X = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    X *= 1 / np.sqrt(1 + (f / cutoff) ** 4)
+    return np.fft.irfft(X, len(x))
+
+
+def hp_fast(x, cutoff):
+    X = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    X *= 1 / np.sqrt(1 + (cutoff / np.maximum(f, 1)) ** 4)
+    return np.fft.irfft(X, len(x))
+
+
+def osc(kind, freq, n, detune=0.0):
+    t = ts(n)
+    ph = 2 * np.pi * freq * (1 + detune) * t
+    if kind == "sine":
+        return np.sin(ph)
+    if kind == "tri":
+        return 2 / np.pi * np.arcsin(np.sin(ph))
+    if kind == "square":
+        return np.sign(np.sin(ph)) * 0.6
+    if kind == "pulse":
+        return np.where((freq * t) % 1 < 0.25, 0.6, -0.6)
+    # band-limited saw
+    k = max(1, min(30, int(SR / 2 / max(freq, 1))))
+    return sum(np.sin(ph * i) / i for i in range(1, k + 1)) * 0.55
+
+
+class Track:
+    def __init__(self, seconds):
+        self.n = n_(seconds)
+        self.buf = np.zeros((self.n, 2))
+
+    def add(self, sig, start, gain=1.0, pan=0.0):
+        i = n_(start)
+        if i >= self.n or len(sig) == 0:
+            return
+        sig = sig[: self.n - i] * gain
+        self.buf[i:i + len(sig), 0] += sig * np.sqrt((1 - pan) / 2) * 1.414
+        self.buf[i:i + len(sig), 1] += sig * np.sqrt((1 + pan) / 2) * 1.414
+
+    def master(self, drive=1.3, peak=0.85, fade_in=0.05, fade_out=1.5, loop_xfade=False):
+        x = self.buf
+        if fade_in:
+            k = n_(fade_in)
+            x[:k] *= np.linspace(0, 1, k)[:, None]
+        if fade_out:
+            k = n_(fade_out)
+            x[-k:] *= np.linspace(1, 0, k)[:, None]
+        x = np.tanh(x * drive) / np.tanh(drive)
+        x /= max(1e-9, np.abs(x).max()) / peak
+        return x
+
+
+# ---------------------------------------------------------------- drums
+def kick(punch=110, low=45, d=0.18):
+    n = n_(0.5)
+    t = ts(n)
+    f = low + punch * np.exp(-t * 30)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.001, d)
+
+
+def snare(tone=190, d=0.12):
+    n = n_(0.3)
+    body = np.sin(2 * np.pi * tone * ts(n)) * env(n, 0.001, 0.05)
+    noise = hp_fast(rng.normal(size=n), 1500) * env(n, 0.001, d)
+    return body * 0.5 + noise * 0.5
+
+
+def clap():
+    n = n_(0.3)
+    x = hp_fast(rng.normal(size=n), 900)
+    e = sum(env(n, 0.001, 0.01) * (ts(n) >= o) for o in (0, 0.01, 0.022)) + env(n, 0.03, 0.08) * 0.8
+    return x * np.clip(e, 0, 1) * 0.55
+
+
+def hat(open_=False, bright=7000):
+    n = n_(0.3 if open_ else 0.07)
+    return hp_fast(rng.normal(size=n), bright) * env(n, 0.001, 0.09 if open_ else 0.018) * 0.45
+
+
+def tom(m=45, d=0.35):
+    n = n_(0.8)
+    t = ts(n)
+    f = hz(m) * (1 + 0.6 * np.exp(-t * 18))
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.002, d)
+
+
+def boom808(m, dur, glide_from=None):
+    n = n_(dur + 0.1)
+    t = ts(n)
+    f = np.full(n, hz(m))
+    if glide_from is not None:
+        f = hz(m) + (hz(glide_from) - hz(m)) * np.exp(-t * 14)
+    f = f * (1 + 1.5 * np.exp(-t * 40))
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    return np.tanh(x * 1.8) * env(n, 0.002, dur * 0.7, hold=dur)
+
+
+# ---------------------------------------------------------------- instruments
+def pad(chord, dur, kind="saw", cutoff=1800, att=0.25):
+    n = n_(dur)
+    x = sum(osc(kind, hz(m), n, d) for m in chord for d in (-0.004, 0.004)) / (len(chord) * 2)
+    x = lp_fast(x, cutoff)
+    e = np.minimum(1, ts(n) / att) * np.minimum(1, (dur - ts(n)) / 0.15)
+    return x * np.clip(e, 0, 1)
+
+
+def pluck(m, dur=0.25, kind="saw", cutoff=3500, d=0.12):
+    n = n_(dur)
+    x = osc(kind, hz(m), n)
+    x = lowpass(x, cutoff * np.exp(-ts(n) * 10) + 300)
+    return x * env(n, 0.002, d)
+
+
+def keys(chord, dur):  # soft electric-piano-ish
+    n = n_(dur)
+    t = ts(n)
+    x = sum(np.sin(2 * np.pi * hz(m) * t + 0.8 * np.sin(2 * np.pi * hz(m) * 2 * t) * np.exp(-t * 3)) for m in chord)
+    return x / len(chord) * env(n, 0.004, 0.9, s=0.0)
+
+
+def bass(m, dur, kind="saw", cutoff=600):
+    n = n_(dur)
+    x = osc(kind, hz(m), n) + 0.5 * osc("sine", hz(m - 12), n)
+    return lp_fast(x, cutoff) * env(n, 0.004, dur * 0.8, s=0.4, hold=dur * 0.9)
+
+
+def lead(m, dur, kind="square", vib=0.0):
+    n = n_(dur)
+    t = ts(n)
+    f = hz(m) * (1 + vib * np.sin(2 * np.pi * 5.5 * t) * np.minimum(1, t / 0.2))
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) if kind == "sine" else np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.5
+    return x * env(n, 0.01, dur, s=0.7, hold=dur * 0.85)
+
+
+def brass(chord, dur):
+    n = n_(dur)
+    x = sum(osc("saw", hz(m), n) for m in chord) / len(chord)
+    cut = 400 + 2600 * np.minimum(1, ts(n) / 0.08) * np.exp(-ts(n) * 2)
+    return lowpass(x, cut) * env(n, 0.02, dur, s=0.6, hold=dur * 0.85)
+
+
+# ---------------------------------------------------------------- songs
+def song_energia():
+    bpm = 124; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]
+    bl = [45, 41, 36, 43]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]; sec = bar // 8
+        for beat in range(4):
+            tb = t0 + beat * b
+            duck = pad(ch, b, cutoff=1200 + 800 * (sec % 2)) * (0.4 + 0.6 * np.minimum(1, ts(n_(b)) / (b * .6)))
+            T.add(duck, tb, 0.22, pan=0.25 if beat % 2 else -0.25)
+            if sec > 0 or bar >= 4:
+                T.add(kick(), tb, 0.9)
+                T.add(hat(), tb + b / 2, 0.6, 0.3)
+                if beat % 2:
+                    T.add(clap(), tb, 0.6)
+                T.add(bass(bl[bar % 4], b / 2 * 0.9), tb + b / 2, 0.5)
+        if sec in (1, 3):
+            for k in range(16):
+                T.add(pluck(ch[k % 3] + 12 + (12 if k % 4 == 3 else 0)), t0 + k * b / 4, 0.16, 0.5 if k % 2 else -0.5)
+    return T.master()
+
+
+def song_lofi():
+    bpm = 80; b = 60 / bpm; bars = 20; sw = 0.06
+    T = Track(bars * 4 * b)
+    prog = [[50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59], [45, 48, 52, 55]]
+    bl = [38, 43, 36, 33]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        T.add(lp_fast(keys(ch, 4 * b), 2200), t0, 0.35)
+        T.add(lp_fast(keys([m + 12 for m in ch[1:]], 2 * b), 1800), t0 + 2.5 * b, 0.15, 0.3)
+        T.add(bass(bl[bar % 4], 1.8 * b, kind="sine", cutoff=300), t0, 0.45)
+        T.add(bass(bl[bar % 4] + 7, 0.9 * b, kind="sine", cutoff=300), t0 + 2.5 * b, 0.35)
+        if bar >= 2:
+            for beat in range(4):
+                tb = t0 + beat * b
+                if beat in (0, 2):
+                    T.add(lp_fast(kick(60, 48, 0.2), 900), tb + (0.02 if beat == 2 else 0), 0.8)
+                else:
+                    T.add(lp_fast(snare(180, 0.1), 4000), tb, 0.45)
+                T.add(lp_fast(hat(), 6000), tb + b / 2 + sw, 0.35, 0.3)
+                T.add(lp_fast(hat(), 6000), tb, 0.2, -0.3)
+    crackle = (rng.random(T.n) > 0.9993) * rng.normal(size=T.n) * 0.15 + rng.normal(size=T.n) * 0.004
+    T.buf += lp_fast(crackle, 5000)[:, None]
+    return T.master(drive=1.1, fade_in=1.0)
+
+
+def song_epico():
+    bpm = 90; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    prog = [[50, 57, 62, 65], [46, 53, 58, 62], [41, 48, 53, 57], [48, 55, 60, 64]]
+    bl = [38, 34, 29, 36]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]; big = bar >= 8
+        T.add(pad(ch, 4 * b, cutoff=900 if not big else 2400, att=0.6), t0, 0.35)
+        T.add(pad([m - 12 for m in ch[:2]], 4 * b, cutoff=500), t0, 0.3)
+        for k in range(8):  # string ostinato
+            T.add(pluck(ch[(k * 2) % 4] + 12, 0.3, cutoff=2500, d=0.2), t0 + k * b / 2, 0.14, -0.4 if k % 2 else 0.4)
+        T.add(bass(bl[bar % 4], 4 * b * 0.95, cutoff=400), t0, 0.35)
+        if big:
+            for beat in range(4):
+                tb = t0 + beat * b
+                T.add(tom(36, 0.5), tb, 0.8)
+                if beat in (1, 3):
+                    T.add(snare(160, 0.25), tb, 0.55)
+                T.add(tom(43, 0.25), tb + b * 0.75, 0.35, 0.3)
+            T.add(brass([m + 12 for m in ch[1:]], 1.5 * b), t0, 0.22)
+            T.add(brass([m + 12 for m in ch[1:]], 1.5 * b), t0 + 2 * b, 0.18)
+        if bar % 8 == 7:  # riser into the next section
+            n = n_(4 * b)
+            T.add(lowpass(rng.normal(size=n), np.linspace(200, 8000, n)) * np.linspace(0, 1, n) ** 2, t0, 0.25)
+    return T.master(drive=1.2)
+
+
+def song_trap():
+    bpm = 140; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[60, 63, 67], [56, 60, 63], [63, 67, 70], [58, 62, 65]]
+    bl = [36, 32, 39, 34]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[(bar // 2) % 4]
+        if bar % 2 == 0:
+            T.add(pad(ch, 8 * b, kind="tri", cutoff=1600), t0, 0.22)
+        for k in range(8):  # dark bell melody
+            if k in (0, 3, 6):
+                T.add(pluck(ch[k % 3] + 12, 0.5, kind="tri", cutoff=5000, d=0.3), t0 + k * b / 2, 0.16, 0.2)
+        if bar >= 4:
+            T.add(kick(90, 50, 0.25), t0, 0.8)
+            T.add(kick(90, 50, 0.25), t0 + 2.5 * b, 0.6)
+            T.add(clap(), t0 + 2 * b, 0.7)
+            T.add(boom808(bl[(bar // 2) % 4], 1.4 * b), t0, 0.6)
+            T.add(boom808(bl[(bar // 2) % 4], 1.2 * b, glide_from=bl[(bar // 2) % 4] + 7), t0 + 2.5 * b, 0.55)
+            for k in range(16):
+                if bar % 4 == 3 and k >= 12:  # hat roll
+                    for r in range(3):
+                        T.add(hat(), t0 + k * b / 4 + r * b / 12, 0.3, 0.3)
+                else:
+                    T.add(hat(), t0 + k * b / 4, 0.32 if k % 2 == 0 else 0.2, 0.3)
+    return T.master(drive=1.4)
+
+
+def song_suspenso():
+    bpm = 100; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    roots = [45, 45, 46, 44]
+    for bar in range(bars):
+        t0 = bar * 4 * b; r = roots[bar % 4]
+        T.add(pad([r + 12, r + 15, r + 19], 4 * b, cutoff=700, att=1.0), t0, 0.3)
+        for k in range(8):  # pulsing bass ostinato
+            T.add(bass(r - 12 if k % 2 == 0 else r, b / 2 * 0.8, cutoff=500), t0 + k * b / 2, 0.4)
+        for k in range(4):  # clock tick
+            T.add(hp_fast(rng.normal(size=n_(0.02)), 3000) * env(n_(0.02), 0.0005, 0.004), t0 + k * b, 0.5, 0.6 if k % 2 else -0.6)
+        if bar >= 8:
+            T.add(lp_fast(kick(70, 42, 0.35), 1200), t0, 0.8)
+            T.add(lp_fast(kick(70, 42, 0.35), 1200), t0 + 2.5 * b, 0.5)
+        if bar >= 16 and bar % 2 == 0:
+            T.add(lead(r + 24 + 3, 2 * b, kind="sine", vib=0.01), t0 + 2 * b, 0.12, 0.2)
+    return T.master(drive=1.2)
+
+
+def song_divertido():
+    bpm = 118; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]]
+    bl = [48, 43, 45, 41]
+    mel = [72, 74, 76, 79, 76, 74, 72, 67, 69, 72, 74, 72, 69, 67, 65, 67]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k in range(8):  # bouncy offbeat chords
+            if k % 2 == 1:
+                T.add(pad(ch, b * 0.35, kind="square", cutoff=2500, att=0.005), t0 + k * b / 2, 0.18)
+        for beat in range(4):
+            tb = t0 + beat * b
+            T.add(bass(bl[bar % 4] + (12 if beat % 2 else 0), b * 0.45, cutoff=900), tb, 0.45)
+            if bar >= 2:
+                T.add(kick(100, 50, 0.15), tb, 0.75)
+                T.add(hat(), tb + b / 2, 0.4, 0.3)
+                if beat % 2:
+                    T.add(clap(), tb, 0.55)
+        if bar >= 8 and (bar // 4) % 2 == 0:
+            for k in range(4):
+                m = mel[(bar % 4) * 4 + k]
+                T.add(lead(m, b * 0.9, kind="sine", vib=0.006), t0 + k * b, 0.17, -0.2)
+    return T.master()
+
+
+def song_gaming():
+    bpm = 128; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]]
+    bl = [45, 41, 43, 40]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k in range(16):  # chiptune arpeggio
+            m = ch[k % 3] + 12 + (12 if (k // 3) % 2 else 0)
+            n = n_(b / 4)
+            T.add(osc("pulse", hz(m), n) * env(n, 0.001, 0.08, s=0.3), t0 + k * b / 4, 0.12, 0.3)
+        for k in range(8):
+            n = n_(b / 2 * 0.8)
+            T.add(osc("tri", hz(bl[bar % 4] + (12 if k % 2 else 0)), n) * env(n, 0.001, 0.2, s=0.5), t0 + k * b / 2, 0.45)
+        if bar >= 4:
+            for beat in range(4):
+                tb = t0 + beat * b
+                T.add(kick(140, 55, 0.12), tb, 0.8)
+                if beat % 2:
+                    T.add(snare(220, 0.08), tb, 0.45)
+                T.add(hat(bright=9000), tb + b / 2, 0.3)
+        if bar >= 16 and bar % 2 == 0:
+            for k, m in enumerate([76, 79, 81, 79, 76, 74, 72, 74]):
+                T.add(lead(m, b / 2 * 0.9), t0 + k * b / 2, 0.08, -0.3)
+    return T.master(drive=1.3)
+
+
+SONGS = {
+    "energia": ("Energía", song_energia),
+    "lofi": ("Lo-fi relajado", song_lofi),
+    "epico": ("Épico", song_epico),
+    "trap": ("Trap", song_trap),
+    "suspenso": ("Suspenso", song_suspenso),
+    "divertido": ("Divertido", song_divertido),
+    "gaming": ("Gaming", song_gaming),
+}
+
+
+# ---------------------------------------------------------------- sound effects
+def sfx(seconds):
+    return Track(seconds)
+
+
+def fx_impacto():
+    T = sfx(2.2)
+    n = n_(2.2); t = ts(n)
+    f = 28 + 90 * np.exp(-t * 7)
+    T.add(np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.001, 0.7), 0, 1.0)
+    T.add(lp_fast(rng.normal(size=n), 2500) * env(n, 0.001, 0.12), 0, 0.6)
+    T.add(lp_fast(rng.normal(size=n), 700) * env(n, 0.05, 0.9), 0, 0.25)
+    return T.master(drive=2.0, fade_in=0, fade_out=0.3)
+
+
+def fx_boom():
+    T = sfx(3.0)
+    n = n_(3.0); t = ts(n)
+    f = 40 + 60 * np.exp(-t * 4)
+    T.add(np.tanh(2.5 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * env(n, 0.001, 1.1), 0, 0.9)
+    T.add(lowpass(rng.normal(size=n), 3000 * np.exp(-t * 3) + 100) * env(n, 0.001, 0.8), 0, 0.7)
+    return T.master(drive=1.8, fade_in=0, fade_out=0.5)
+
+
+def fx_whoosh():
+    T = sfx(1.0)
+    n = n_(1.0); t = ts(n)
+    cut = 300 + 5000 * np.sin(np.pi * t / 1.0) ** 2
+    x = lowpass(rng.normal(size=n), cut) * np.sin(np.pi * t / 1.0) ** 2
+    T.buf[:, 0] += x * np.clip(1.4 - t * 1.2, 0, 1)
+    T.buf[:, 1] += x * np.clip(0.2 + t * 1.2, 0, 1)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.05)
+
+
+def fx_riser():
+    T = sfx(2.5)
+    n = n_(2.5); t = ts(n)
+    x = lowpass(rng.normal(size=n), 200 + 9000 * (t / 2.5) ** 2) * (t / 2.5) ** 2
+    f = 200 * 2 ** (t * 1.6)
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * (t / 2.5) ** 2
+    T.add(x * 0.8 + tone * 0.3, 0, 1)
+    T.add(kick(120, 40, 0.5), 2.35, 0.9)
+    return T.master(drive=1.4, fade_in=0, fade_out=0.1)
+
+
+def fx_golpe_bajo():
+    T = sfx(1.6)
+    T.add(boom808(31, 1.2), 0, 1)
+    T.add(kick(160, 45, 0.3), 0, 0.7)
+    return T.master(drive=2.2, fade_in=0, fade_out=0.2)
+
+
+def fx_glitch():
+    T = sfx(0.9)
+    for i in range(14):
+        n = n_(rng.uniform(0.02, 0.06))
+        kind = ["square", "saw", "pulse"][i % 3]
+        T.add(osc(kind, rng.uniform(80, 2000), n) * env(n, 0.001, 0.03), i * 0.055, 0.6, rng.uniform(-0.8, 0.8))
+    T.add(hp_fast(rng.normal(size=n_(0.8)), 2000) * env(n_(0.8), 0.001, 0.05), 0, 0.4)
+    return T.master(drive=1.5, fade_in=0, fade_out=0.05)
+
+
+def fx_ding():
+    T = sfx(2.0)
+    n = n_(2.0); t = ts(n)
+    x = sum(np.sin(2 * np.pi * hz(88) * r * t) * np.exp(-t * (2 + i * 2)) / (i + 1)
+            for i, r in enumerate([1, 2.76, 5.4, 8.9]))
+    T.add(x, 0, 0.9)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.3)
+
+
+def fx_trueno():
+    T = sfx(3.5)
+    n = n_(3.5); t = ts(n)
+    crack = hp_fast(rng.normal(size=n), 1200) * env(n, 0.001, 0.08)
+    rumble = lp_fast(rng.normal(size=n), 250) * (env(n, 0.05, 1.4) * (1 + 0.5 * np.sin(2 * np.pi * 3 * t)))
+    T.add(crack * 0.8 + rumble * 4, 0, 1)
+    return T.master(drive=1.6, fade_in=0, fade_out=0.8)
+
+
+def fx_explosion():
+    T = sfx(3.0)
+    n = n_(3.0); t = ts(n)
+    x = lowpass(rng.normal(size=n), 5000 * np.exp(-t * 2.5) + 80) * env(n, 0.001, 0.9)
+    T.add(x * 1.5, 0, 1)
+    T.add(kick(80, 30, 0.8), 0, 1)
+    return T.master(drive=2.4, fade_in=0, fade_out=0.6)
+
+
+def fx_suspenso():
+    T = sfx(2.5)
+    n = n_(2.5)
+    T.add(pad([45, 46, 52], 2.5, cutoff=600, att=0.05) * np.exp(-ts(n) * 0.8), 0, 1)
+    T.add(tom(33, 1.0), 0, 0.9)
+    return T.master(drive=1.4, fade_in=0, fade_out=0.6)
+
+
+def fx_victoria():
+    T = sfx(2.2)
+    for i, ch in enumerate([[60, 64, 67], [65, 69, 72], [67, 71, 74]]):
+        T.add(brass(ch, 0.28 if i < 2 else 1.4), i * 0.2, 0.9)
+    T.add(fx_ding_tail(), 0.4, 0.3)
+    return T.master(drive=1.3, fade_in=0, fade_out=0.4)
+
+
+def fx_ding_tail():
+    n = n_(1.5)
+    return np.sin(2 * np.pi * hz(96) * ts(n)) * np.exp(-ts(n) * 3)
+
+
+def fx_record_scratch():
+    T = sfx(0.8)
+    n = n_(0.6); t = ts(n)
+    speed = np.sin(np.pi * t / 0.6) * np.where(t < 0.3, 1, -1)
+    ph = np.cumsum(300 + 900 * np.abs(speed)) / SR
+    x = lowpass(rng.normal(size=n), 800 + 3000 * np.abs(speed)) * (0.5 + 0.5 * np.sin(2 * np.pi * ph))
+    T.add(x, 0, 1)
+    return T.master(drive=1.5, fade_in=0, fade_out=0.05)
+
+
+SOUNDS = {
+    "impacto": ("Impacto épico", fx_impacto),
+    "boom": ("Boom cinematográfico", fx_boom),
+    "explosion": ("Explosión", fx_explosion),
+    "trueno": ("Trueno", fx_trueno),
+    "golpe-bajo": ("Golpe de bajo", fx_golpe_bajo),
+    "riser": ("Subida + golpe", fx_riser),
+    "whoosh": ("Whoosh", fx_whoosh),
+    "glitch": ("Glitch", fx_glitch),
+    "suspenso": ("Tensión", fx_suspenso),
+    "victoria": ("Victoria", fx_victoria),
+    "ding": ("Ding", fx_ding),
+    "scratch": ("Disco rayado", fx_record_scratch),
+}
+
+
+def write_mp3(x, dest: Path, bitrate="160k"):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        with wave.open(tmp.name, "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", tmp.name,
+                        "-c:a", "libmp3lame", "-b:a", bitrate, str(dest)], check=True)
+
+
+if __name__ == "__main__":
+    only = set(sys.argv[1:])
+    for key, (name, fn) in SONGS.items():
+        if not only or key in only:
+            write_mp3(fn(), ROOT / "music" / f"{key}.mp3")
+            print("music", key)
+    for key, (name, fn) in SOUNDS.items():
+        if not only or key in only:
+            write_mp3(fn(), ROOT / "sounds" / f"{key}.mp3", "192k")
+            print("sound", key)

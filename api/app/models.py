@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, DateTime, Enum, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -226,7 +227,9 @@ class LiveSession(Base):
     platform: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # starting | waiting | recording | reconnecting | finishing | ended | failed
     status: Mapped[str] = mapped_column(String(16), default="starting")
-    chat_status: Mapped[str] = mapped_column(String(16), default="none")   # none | connected | reconnecting
+    # none | connected | reconnecting | unavailable | off
+    chat_status: Mapped[str] = mapped_column(String(16), default="none")
+    use_chat: Mapped[bool] = mapped_column(default=True, server_default=sa_true())   # read the chat (or audio only)
     auto_clips: Mapped[bool] = mapped_column(default=True)
     ai_review: Mapped[bool] = mapped_column(default=True)   # AI looks at the last minutes periodically
     sensitivity: Mapped[str] = mapped_column(String(8), default="normal")   # low | normal | high

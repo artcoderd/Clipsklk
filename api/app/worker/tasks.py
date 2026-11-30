@@ -244,7 +244,13 @@ def resolve_settings(db, user_id: uuid.UUID, options: dict, work: Path) -> Rende
     def library_file(item_id, kind) -> Path | None:
         if item_id is None:
             return None
-        item = db.get(LibraryItem, item_id)
+        if isinstance(item_id, str) and item_id.startswith("builtin:"):
+            from app import builtin_assets
+            found = builtin_assets.parse(item_id)
+            if found is None or found[0] != kind:
+                return None
+            return builtin_assets.path(*found)
+        item = db.get(LibraryItem, uuid.UUID(str(item_id)))
         if item is None or item.user_id != user_id or item.kind != kind:
             return None
         dest = work / f"{kind}-{item.id}{Path(item.storage_key).suffix}"
@@ -912,6 +918,21 @@ def publish_post(self, publication_id: str) -> None:
             db.commit()
     finally:
         shutil.rmtree(work, ignore_errors=True)
+        db.close()
+
+
+@celery_app.task(name="app.worker.tasks.delete_expired_projects")
+def delete_expired_projects() -> int:
+    """Hourly: frees disk space by removing projects that finished long enough ago."""
+    from app.billing import auto_delete_days
+    from app.projects import delete_expired
+    db = SessionLocal()
+    try:
+        n = delete_expired(db, auto_delete_days(db))
+        if n:
+            log.info("auto-delete: removed %d finished projects", n)
+        return n
+    finally:
         db.close()
 
 

@@ -109,14 +109,23 @@ class RenderOptions(BaseModel):
     framing: Literal["fixed", "smooth", "dynamic", "zoom", "snap", "tight", "push", "pull", "handheld"] = "smooth"
     subtitles: bool = True
     style_id: str = "preset:clasico"      # "preset:<key>" or a saved style's id
-    music_id: uuid.UUID | None = None
+    music_id: str | None = None              # a library item id or "builtin:music/<key>"
     music_volume: float = Field(default=0.15, ge=0, le=1)
     logo_id: uuid.UUID | None = None
     logo_position: Literal["top-left", "top-right"] = "top-right"
-    frame_id: uuid.UUID | None = None        # transparent PNG over the whole clip
-    intro_sound_id: uuid.UUID | None = None  # sound effect at the start of every clip
+    frame_id: str | None = None        # transparent PNG over the whole clip (or "builtin:frame/<key>")
+    intro_sound_id: str | None = None  # sound effect at the start of every clip (or "builtin:sound/<key>")
     gameplay: GameplayRects | None = None
     person: int | None = Field(default=None, ge=0)
+
+    @field_validator("music_id", "frame_id", "intro_sound_id")
+    @classmethod
+    def _asset_id(cls, v):
+        if v is None or v == "":
+            return None
+        if v.startswith("builtin:"):
+            return v
+        return str(uuid.UUID(v))
 
 
 class AIOptions(BaseModel):
@@ -237,6 +246,7 @@ class JobOut(BaseModel):
 class LiveIn(BaseModel):
     url: str = Field(max_length=2048)
     auto_clips: bool = True
+    use_chat: bool = True
     ai_review: bool = True
     ai: AIOptions = AIOptions()
     sensitivity: Literal["low", "normal", "high"] = "normal"
@@ -247,6 +257,7 @@ class LiveIn(BaseModel):
 
 class LiveUpdateIn(BaseModel):
     auto_clips: bool | None = None
+    use_chat: bool | None = None
     ai_review: bool | None = None
     sensitivity: Literal["low", "normal", "high"] | None = None
 
@@ -262,6 +273,7 @@ class LiveOut(BaseModel):
     platform: str | None
     status: str
     chat_status: str
+    use_chat: bool = True
     auto_clips: bool
     ai_review: bool
     sensitivity: str

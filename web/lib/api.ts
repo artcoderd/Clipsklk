@@ -135,7 +135,7 @@ export const PUB_ERRORS: Record<string, string> = {
 
 export type Style = { id: string; name: string; preset: boolean; config: StyleConfig };
 export type LibraryKind = "logo" | "music" | "image" | "sound" | "frame";
-export type LibraryItem = { id: string; kind: LibraryKind; name: string; size: number; created_at: string };
+export type LibraryItem = { id: string; kind: LibraryKind; name: string; size?: number; created_at?: string; builtin?: boolean };
 export type Person = { id: number; seconds: number };
 
 export const FORMAT_LABELS: Record<Format, string> = {
@@ -209,7 +209,8 @@ export type Live = {
   url: string;
   platform: string | null;
   status: LiveStatus;
-  chat_status: "none" | "connected" | "reconnecting";
+  chat_status: "none" | "connected" | "reconnecting" | "unavailable" | "off";
+  use_chat?: boolean;
   auto_clips: boolean;
   ai_review: boolean;
   sensitivity: "low" | "normal" | "high";
@@ -224,7 +225,8 @@ export type Live = {
   ended_at: string | null;
 };
 
-export type LiveActivity = { recorded: number; interest: number[]; chat: number[]; chat_messages?: number };
+export type LiveActivity = { recorded: number; interest: number[]; chat: number[]; chat_messages?: number;
+  chat_recent?: { u: string; m: string }[] };
 
 export type LiveEvent =
   | { type: "live"; live: Live }
@@ -438,6 +440,7 @@ export const STAGE_LABELS: Record<string, string> = {
 export const REASON_LABELS: Record<string, string> = {
   risas: "😂 Risas",
   gritos: "😱 Gritos",
+  pelea: "🥊 Pelea",
   volumen: "🔊 Volumen",
   "emoción": "🔥 Emoción",
   "conversación": "💬 Conversación",

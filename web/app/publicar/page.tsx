@@ -1,5 +1,6 @@
 "use client";
 
+import { EarnSection } from "@/components/earn/EarnSection";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
@@ -37,6 +38,10 @@ function Content() {
     if (showTg && location.hash === "#telegram") setTimeout(() => document.getElementById("telegram")?.scrollIntoView({ behavior: "smooth" }), 200);
   }, [showTg]);
 
+  const ready = !(loading || !user || !social.status);
+  useEffect(() => {
+    if (ready && location.hash === "#ganar") setTimeout(() => document.getElementById("ganar")?.scrollIntoView({ behavior: "smooth" }), 250);
+  }, [ready]);
   if (loading || !user || !social.status) return <Loading />;
   const accName = (id: string) => social.accounts.find((a) => a.id === id);
   const upcoming = social.pubs.filter((p) => p.status === "scheduled" || p.status === "publishing");
@@ -82,6 +87,8 @@ function Content() {
       </button>
     </li>
   );
+  const isOwner = user.role === "owner" || user.role === "admin";
+  const origin = typeof window === "undefined" ? "" : window.location.origin.replace("://es.", "://");
   const group = (platforms: Platform[]) => social.accounts.filter((a) => platforms.includes(a.platform));
 
   const tiles: { key: string; name: string; icon: "facebook" | "instagram" | "tiktok" | "telegram"; platforms: Platform[];
@@ -130,12 +137,27 @@ function Content() {
                   {tl.key === "telegram" ? (n ? "Ajustes" : "Conectar") : n ? "Añadir otra" : "Conectar"}
                 </Button>
               ) : (
-                <span className="rounded-xl bg-white/5 px-3 py-2 text-xs text-white/40">Próximamente</span>
+                <span className="rounded-xl bg-white/5 px-3 py-2 text-xs text-white/40">{isOwner ? "Falta activarla" : "Próximamente"}</span>
               )}
             </div>
           );
         })}
       </div>
+
+      {isOwner && (!social.status.meta || !social.status.tiktok) && (
+        <Card className="mb-6 space-y-2 border border-amber-400/30">
+          <h2 className="font-semibold">🔧 Activa Facebook, Instagram y TikTok (solo tú ves esto)</h2>
+          <p className="text-sm text-white/70">
+            Para que las personas enlacen sus cuentas y publiquen solas, crea tus apps de desarrollador en Meta
+            {!social.status.meta ? " (falta)" : " ✓"} y TikTok{!social.status.tiktok ? " (falta)" : " ✓"} y pon sus claves en el archivo .env del servidor.
+          </p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-white/70">
+            <li>Meta: developers.facebook.com → crear app de Empresa → Inicio de sesión con Facebook. Dirección de vuelta: <code className="break-all text-fuchsia-200" data-no-translate>{origin}/api/social/callback/meta</code></li>
+            <li>TikTok: developers.tiktok.com → Login Kit + Content Posting API. Dirección de vuelta: <code className="break-all text-fuchsia-200" data-no-translate>{origin}/api/social/callback/tiktok</code></li>
+            <li>Guía completa paso a paso: archivo <b>docs/CONECTAR-REDES.md</b> de tu proyecto.</li>
+          </ol>
+        </Card>
+      )}
 
       {social.accounts.length > 0 && (
         <Card className="mb-4">
@@ -194,6 +216,7 @@ function Content() {
           </ul>
         </Card>
       ))}
+      <EarnSection />
     </Shell>
   );
 }

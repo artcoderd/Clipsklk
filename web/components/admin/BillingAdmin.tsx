@@ -31,7 +31,7 @@ type PlanRow = {
   max_active_jobs: number; stripe_price_id: string | null; active: boolean; sort: number;
 };
 type PackRow = { id: string; name: string; minutes: number; price_label: string; price_cents: number; stripe_price_id: string | null; active: boolean };
-type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number };
+type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number; auto_delete_days?: number };
 const CONTACT_LABELS: [string, string, string][] = [
   ["whatsapp_group", "Grupo de WhatsApp (actualizaciones)", "https://chat.whatsapp.com/…"],
   ["instagram", "Instagram", "https://instagram.com/tu_cuenta"],
@@ -288,6 +288,19 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
             </span>
             <input type="checkbox" className="h-6 w-6" disabled={!isOwner} checked={settings.public_signup}
               onChange={(e) => saveSettings({ public_signup: e.target.checked })} aria-label="Registro público" />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block">Borrar proyectos terminados</span>
+              <span className="text-xs text-white/50">Libera espacio en la computadora: se borran los clips y el video original de cada proyecto ya terminado.</span>
+            </span>
+            <select className="rounded-xl border border-white/10 bg-white/5 px-3 py-2" disabled={!isOwner}
+              value={settings.auto_delete_days ?? 2} aria-label="Borrar proyectos terminados"
+              onChange={(e) => saveSettings({ auto_delete_days: +e.target.value })}>
+              {[[1, "Después de 1 día"], [2, "Después de 2 días"], [3, "Después de 3 días"], [7, "Después de 7 días"], [0, "Nunca"]].map(([n, l]) => (
+                <option key={n} value={n} className="bg-neutral-900">{l}</option>
+              ))}
+            </select>
           </label>
           <label className="flex items-center justify-between gap-3">
             <span>

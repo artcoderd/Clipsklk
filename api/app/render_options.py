@@ -24,7 +24,13 @@ def validate_render(db: Session, user_id: uuid.UUID, opts: RenderOptions) -> dic
                           (opts.intro_sound_id, "sound")):
         if item_id is None:
             continue
-        item = db.get(LibraryItem, item_id)
+        if isinstance(item_id, str) and item_id.startswith("builtin:"):
+            from app.builtin_assets import parse
+            found = parse(item_id)
+            if found is None or found[0] != kind:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid_{kind}")
+            continue
+        item = db.get(LibraryItem, uuid.UUID(str(item_id)))
         if item is None or item.user_id != user_id or item.kind != kind:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid_{kind}")
     return opts.model_dump(mode="json")

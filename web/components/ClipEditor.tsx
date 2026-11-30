@@ -11,7 +11,7 @@ import { Button, ErrorText } from "./ui";
 export function ClipEditor({ clip, jobId, onClose, onQueued }: {
   clip: Clip; jobId: string; onClose: () => void; onQueued: (c: Clip) => void;
 }) {
-  const library = useLibrary();
+  const library = useLibrary(true, true);
   const [opts, setOpts] = useState<RenderOptions>({ ...DEFAULT_RENDER, ...clip.render } as RenderOptions);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

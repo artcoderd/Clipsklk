@@ -18,6 +18,27 @@ import numpy as np
 from app.media.analysis import FPS, HOP, SR, _laugh_periodicity, signals
 
 THRESHOLDS = {"low": 0.8, "normal": 0.6, "high": 0.45}
+FIGHT_THRESHOLD = {"low": 0.75, "normal": 0.6, "high": 0.5}
+FIGHT_COOLDOWN = 30.0   # a fight can go on: allow another clip sooner than usual
+
+
+def fight_scores(laugh, scream, volume, fight_msgs, connected) -> np.ndarray:
+    """0..1 per second: an argument or a fight going on.
+
+    Audio: shouting that lasts (most of the last 6 seconds well above normal
+    loudness or screaming), which a single laugh or one yell doesn't do.
+    Chat: several messages about a fight/drama ("pelea", "se armó", 😡, 👊...)
+    within 8 seconds. Either is enough; both together make it surer."""
+    n = len(laugh)
+    if n == 0:
+        return np.zeros(0, np.float32)
+    shouting = ((np.maximum(scream, 0.9 * volume) >= 0.45) & (laugh < 0.5)).astype(np.float32)
+    frac = np.convolve(shouting, np.ones(6) / 6, mode="full")[:n]          # causal 6 s
+    audio = np.clip((frac - 0.5) / 0.35, 0, 1)
+    msgs = np.convolve(np.asarray(fight_msgs, np.float32) * np.asarray(connected, np.float32),
+                       np.ones(8), mode="full")[:n]                          # causal 8 s
+    chat = np.clip((msgs - 1) / 3, 0, 1)
+    return np.clip(np.maximum(audio, chat) + 0.3 * np.minimum(audio, chat), 0, 1).astype(np.float32)
 
 
 def combine(laugh, scream, volume, chat):
@@ -111,6 +132,20 @@ class AutoClipper:
         th = THRESHOLDS.get(self.sensitivity, THRESHOLDS["normal"])
         if t_now >= len(interest):
             return None
+        # A fight/argument: clip it right away (no waiting for the peak to pass).
+        fight = parts.get("fight")
+        if fight is not None and t_now < len(fight) and \
+                float(fight[t_now]) >= FIGHT_THRESHOLD.get(self.sensitivity, 0.6) and \
+                t_now - self.last_peak >= FIGHT_COOLDOWN:
+            hour_ago = t_now - 3600
+            self.made = [m for m in self.made if m > hour_ago]
+            if len(self.made) < self.max_per_hour:
+                self._candidate = None
+                self.last_peak = t_now
+                self.made.append(t_now)
+                extra = [name for name, key, lim in (("gritos", "scream", 0.5), ("chat", "chat", 0.5))
+                         if key in parts and parts[key][max(0, t_now - 5):t_now + 1].max() >= lim]
+                return Peak(t_now, max(float(fight[t_now]), float(interest[t_now])), ["pelea"] + extra)
         v = float(interest[t_now])
         if v >= th and t_now - self.last_peak >= max(self.cooldown, self.clip_seconds):
             if self._candidate is None or v > self._candidate.score:
@@ -131,8 +166,10 @@ class AutoClipper:
         return None
 
     def window(self, peak: Peak) -> tuple[float, float]:
-        """Clip around a peak: build-up before, the payoff in the last third."""
-        start = max(0.0, peak.second - 0.7 * self.clip_seconds)
+        """Clip around a peak: build-up before, the payoff in the last third.
+        A fight is caught a few seconds in, so most of the clip is what follows."""
+        before = 0.4 if "pelea" in peak.reasons else 0.7
+        start = max(0.0, peak.second - before * self.clip_seconds)
         return start, start + self.clip_seconds
 
 
@@ -155,9 +192,11 @@ class LiveDetector:
         rates = np.array([c[0] for c in chat], np.float32)
         hype = np.array([c[1] for c in chat], np.float32)
         conn = np.array([c[2] for c in chat], bool)
+        fights = np.array([c[3] if len(c) > 3 else 0 for c in chat], np.float32)
         parts = {k: np.array(sig[k], np.float32) for k in ("laugh", "scream", "volume")}
         parts["chat"] = chat_scores(rates, hype, conn)
-        raw = combine(parts["laugh"], parts["scream"], parts["volume"], parts["chat"])
+        parts["fight"] = fight_scores(parts["laugh"], parts["scream"], parts["volume"], fights, conn)
+        raw = np.maximum(combine(parts["laugh"], parts["scream"], parts["volume"], parts["chat"]), parts["fight"])
         # Causal 2 s average: a single noisy second doesn't fire a clip.
         parts["interest"] = np.convolve(raw, np.ones(2) / 2, mode="full")[:len(raw)]
         parts["rate"] = rates
@@ -176,10 +215,13 @@ class LiveDetector:
                       np.array(self.audio.periodic, np.float32), causal=False)
         chat = [self.chat_at(s) for s in range(total)]
         parts = {k: np.array(sig[k], np.float32) for k in ("laugh", "scream", "volume")}
+        conn = np.array([c[2] for c in chat], bool)
         parts["chat"] = chat_scores(np.array([c[0] for c in chat], np.float32), np.array([c[1] for c in chat], np.float32),
-                                    np.array([c[2] for c in chat], bool))
-        interest = np.convolve(combine(parts["laugh"], parts["scream"], parts["volume"], parts["chat"]),
-                               np.ones(3) / 3, mode="same")
+                                    conn)
+        parts["fight"] = fight_scores(parts["laugh"], parts["scream"], parts["volume"],
+                                      np.array([c[3] if len(c) > 3 else 0 for c in chat], np.float32), conn)
+        interest = np.convolve(np.maximum(combine(parts["laugh"], parts["scream"], parts["volume"], parts["chat"]),
+                                          parts["fight"]), np.ones(3) / 3, mode="same")
         taken = list(avoid)
         out = []
         min_len = max(3.0, 0.6 * clip_seconds)
@@ -195,7 +237,7 @@ class LiveDetector:
             length = min(clip_seconds, hi - lo)
             start = min(max(lo, float(s) - 0.7 * length), hi - length)
             end = start + length
-            reasons = [name for name, key, lim in (("risas", "laugh", 0.5), ("gritos", "scream", 0.5),
+            reasons = [name for name, key, lim in (("pelea", "fight", 0.6), ("risas", "laugh", 0.5), ("gritos", "scream", 0.5),
                                                    ("volumen", "volume", 0.6), ("chat", "chat", 0.5))
                        if parts[key][max(0, s - 3):s + 4].max() >= lim] or ["emoción"]
             taken.append((start, end))

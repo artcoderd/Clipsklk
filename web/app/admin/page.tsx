@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { BillingAdmin } from "@/components/admin/BillingAdmin";
+import { StoreAdmin } from "@/components/admin/StoreAdmin";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import { api, ApiError, errorMessage, type Role, type User } from "@/lib/api";
@@ -201,6 +202,7 @@ export default function AdminPage() {
       )}
 
       <BillingAdmin isOwner={isOwner} />
+      <StoreAdmin isOwner={isOwner} />
 
       <Card className="mb-6 space-y-4">
         <h2 className="text-lg font-semibold">Invitar a alguien</h2>

@@ -82,7 +82,7 @@ def start_live(data: LiveIn, request: Request, user: User = Depends(get_current_
               stage="live", progress=0, ai=data.ai.model_dump())
     db.add(job)
     db.flush()
-    live = LiveSession(user_id=user.id, url=url, platform=platform, auto_clips=data.auto_clips,
+    live = LiveSession(user_id=user.id, url=url, platform=platform, auto_clips=data.auto_clips, use_chat=data.use_chat,
                        ai_review=data.ai_review,
                        sensitivity=data.sensitivity, clip_duration=data.clip_duration,
                        final_clips=data.final_clips, render=render, job_id=job.id,
@@ -163,6 +163,10 @@ def update_live(live_id: uuid.UUID, data: LiveUpdateIn, user: User = Depends(get
         live.auto_clips = cmd["auto_clips"] = data.auto_clips
     if data.sensitivity is not None:
         live.sensitivity = cmd["sensitivity"] = data.sensitivity
+    if data.use_chat is not None:
+        live.use_chat = cmd["use_chat"] = data.use_chat
+        if not data.use_chat:
+            live.chat_status = "off"
     if data.ai_review is not None:
         live.ai_review = data.ai_review   # takes effect on the next start (the controller reads it once)
     db.commit()

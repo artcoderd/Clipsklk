@@ -11,20 +11,27 @@ const ROWS: { kind: LibraryKind; field: "logo_id" | "frame_id" | "music_id" | "i
   icon: IconKind; accept: string }[] = [
   { kind: "logo", field: "logo_id", title: "Logo / marca de agua", hint: "PNG con fondo transparente", icon: "logo",
     accept: "image/png,image/jpeg,image/webp" },
-  { kind: "frame", field: "frame_id", title: "Marco", hint: "PNG transparente de 1080×1920 que va encima de todo el clip", icon: "frame",
+  { kind: "frame", field: "frame_id", title: "Marco", hint: "Elige uno de Clipeo o sube tu PNG transparente de 1080×1920", icon: "frame",
     accept: "image/png,image/webp" },
-  { kind: "music", field: "music_id", title: "Música de fondo", hint: "Baja sola cuando alguien habla", icon: "music",
+  { kind: "music", field: "music_id", title: "Música de fondo", hint: "Canciones de Clipeo sin derechos de autor, o sube la tuya. Baja sola cuando alguien habla", icon: "music",
     accept: "audio/mpeg,audio/mp4,audio/wav,audio/ogg,.mp3,.m4a,.wav,.ogg" },
-  { kind: "sound", field: "intro_sound_id", title: "Efecto de sonido al inicio", hint: "Un «whoosh» o un golpe al empezar cada clip", icon: "sound",
+  { kind: "sound", field: "intro_sound_id", title: "Efecto de sonido al inicio", hint: "Golpes épicos e impactantes para empezar cada clip", icon: "sound",
     accept: "audio/mpeg,audio/mp4,audio/wav,audio/ogg,.mp3,.m4a,.wav,.ogg" },
 ];
 
+export function itemUrl(item: LibraryItem, thumb = false) {
+  return item.builtin ? `/api/library/builtin/${item.id.replace("builtin:", "")}${thumb ? "?thumb=true" : ""}` : `/api/library/${item.id}/file`;
+}
+
 function Thumb({ item }: { item: LibraryItem }) {
   if (item.kind === "logo" || item.kind === "frame" || item.kind === "image") {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`/api/library/${item.id}/file`} alt="" className="h-full w-full object-contain" />;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={itemUrl(item, true)} alt="" loading="lazy"
+           className={`h-full w-full object-contain ${item.builtin && item.kind === "frame" ? "rounded-lg bg-[linear-gradient(160deg,#3b2a4d,#1b1424)]" : ""}`} />
+    );
   }
-  return <span className="text-lg">{item.kind === "music" ? "♫" : "🔊"}</span>;
+  return <span className="text-lg">{item.kind === "music" ? "♫" : item.builtin ? "💥" : "🔊"}</span>;
 }
 
 /** "Mi marca en este proyecto": pick (or upload right here) the logo, frame,
@@ -63,7 +70,7 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
   }
   function preview(item: LibraryItem) {
     playing.current?.pause();
-    const a = new Audio(`/api/library/${item.id}/file`);
+    const a = new Audio(itemUrl(item));
     a.volume = 0.6;
     playing.current = a;
     a.play().catch(() => {});
@@ -93,12 +100,16 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
                 <div key={it.id} className="relative shrink-0">
                   <button type="button" onClick={() => { set(row.field, it.id); if (row.kind === "music" || row.kind === "sound") preview(it); }}
                           aria-pressed={selected === it.id} title={it.name}
-                          className={`grid h-16 w-16 place-items-center overflow-hidden rounded-2xl bg-[conic-gradient(#2a2a35_25%,#1c1c24_0_50%,#2a2a35_0_75%,#1c1c24_0)] bg-[length:12px_12px] p-1.5 transition ${selected === it.id ? "ring-2 ring-fuchsia-400" : "hover:ring-1 hover:ring-white/30"}`}>
+                          className={`grid ${it.kind === "frame" ? "h-[6.5rem]" : "h-16"} w-16 place-items-center overflow-hidden rounded-2xl bg-[conic-gradient(#2a2a35_25%,#1c1c24_0_50%,#2a2a35_0_75%,#1c1c24_0)] bg-[length:12px_12px] p-1.5 transition ${selected === it.id ? "ring-2 ring-fuchsia-400" : "hover:ring-1 hover:ring-white/30"}`}>
                     <Thumb item={it} />
                   </button>
-                  <span className="mt-0.5 block w-16 truncate text-center text-[10px] text-white/50" data-no-translate>{it.name}</span>
-                  <button type="button" onClick={() => remove(row, it)} aria-label={`Borrar ${it.name}`}
-                          className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-black/80 text-[10px] text-white/70 hover:bg-red-500">✕</button>
+                  <span className="mt-0.5 block w-16 truncate text-center text-[10px] text-white/50" data-no-translate={!it.builtin || undefined}>{it.name}</span>
+                  {it.builtin ? (
+                    <span className="absolute -right-1 -top-1 rounded-full bg-fuchsia-500 px-1.5 text-[9px] font-bold leading-4 text-white">Clipeo</span>
+                  ) : (
+                    <button type="button" onClick={() => remove(row, it)} aria-label={`Borrar ${it.name}`}
+                            className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-black/80 text-[10px] text-white/70 hover:bg-red-500">✕</button>
+                  )}
                 </div>
               ))}
               <button type="button" onClick={() => inputs.current[row.kind]?.click()} disabled={busy === row.kind}

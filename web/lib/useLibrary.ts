@@ -5,13 +5,16 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type LibraryItem, type Style } from "./api";
 
 /** The user's subtitle styles (presets + saved) and library (logos, music). */
-export function useLibrary(enabled = true) {
+/** `builtin`: also list Clipeo's own frames, songs and sounds (render options only). */
+export function useLibrary(enabled = true, builtin = false) {
   const [styles, setStyles] = useState<Style[]>([]);
   const [items, setItems] = useState<LibraryItem[]>([]);
   const reload = useCallback(() => {
     api<Style[]>("/styles").then(setStyles).catch(() => {});
-    api<LibraryItem[]>("/library").then(setItems).catch(() => {});
-  }, []);
+    Promise.all([api<LibraryItem[]>("/library").catch(() => []),
+                 builtin ? api<LibraryItem[]>("/library/builtin").catch(() => []) : Promise.resolve([])])
+      .then(([own, ours]) => setItems([...ours, ...own]));
+  }, [builtin]);
   useEffect(() => {
     if (enabled) reload();
   }, [enabled, reload]);

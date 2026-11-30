@@ -366,3 +366,116 @@ def test_several_lives_at_once(client):
     assert client.post("/lives", json={"url": urls[3]}).status_code == 201
     assert client.post("/lives", json={"url": urls[4]}).status_code == 201
     assert len(client.get("/lives").json()) == 5
+
+
+def test_builtin_frames_music_and_sounds(client, clip, monkeypatch):  # noqa: F811
+    from app import builtin_assets
+    from app.worker.tasks import resolve_settings
+    items = client.get("/library/builtin").json()
+    kinds = {k: [i for i in items if i["kind"] == k] for k in ("frame", "music", "sound")}
+    assert len(kinds["frame"]) >= 10 and len(kinds["music"]) >= 7 and len(kinds["sound"]) >= 12
+    for it in items:                                   # every file exists
+        kind, key = builtin_assets.parse(it["id"])
+        assert builtin_assets.path(kind, key).is_file()
+    r = client.get("/library/builtin/frame/neon?thumb=true")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert client.get("/library/builtin/music/nope").status_code == 404
+    render = {"music_id": "builtin:music/epico", "frame_id": "builtin:frame/gamer",
+              "intro_sound_id": "builtin:sound/impacto"}
+    job = client.post("/jobs", json={"url": "https://youtu.be/b1", "clip_count": 1, "clip_duration": 20,
+                                     "render": render})
+    assert job.status_code == 201, job.text
+    bad = client.post("/jobs", json={"url": "https://youtu.be/b2", "render": {"music_id": "builtin:frame/gamer"}})
+    assert bad.json()["detail"] == "invalid_music"
+    db = SessionLocal()
+    s = resolve_settings(db, None, render, Path("/tmp"))
+    db.close()
+    assert s.music_path.name == "epico.mp3" and s.frame_path.name == "gamer.png" and s.intro_sound_path.name == "impacto.mp3"
+
+
+def test_auto_delete_finished_projects(client, clip):  # noqa: F811
+    from datetime import datetime, timedelta, timezone
+
+    from app.models import Job, LiveSession
+    from app.projects import delete_expired
+    c, _ = clip
+    live = client.post("/lives", json={"url": "https://www.twitch.tv/old"}).json()
+    db = SessionLocal()
+    old = datetime.now(timezone.utc) - timedelta(days=3)
+    row = db.get(LiveSession, __import__("uuid").UUID(live["id"]))
+    row.status, row.ended_at = "ended", old
+    db.get(Job, row.job_id).status = "done"
+    job = db.get(Job, __import__("uuid").UUID(c["job_id"]))
+    assert job.status.value == "done"
+    db.commit()
+    # Nothing is old enough yet with 7 days; "never" does nothing either
+    assert delete_expired(db, 7) == 0 and delete_expired(db, 0) == 0
+    # The video project finished "now"; only the old live goes at 2 days
+    assert delete_expired(db, 2) == 1
+    assert db.query(LiveSession).count() == 0
+    db.query(Job).filter(Job.id == job.id).update({"updated_at": old})
+    db.commit()
+    assert delete_expired(db, 2) == 1
+    assert client.get(f"/clips/{c['id']}").status_code == 404
+    db.close()
+    assert client.get("/site/info").json()["auto_delete_days"] == 2
+
+
+def test_store_products_and_prices(client, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "whatsapp_number", "+1 862-318-3144")
+    owner = make_user("shop@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    names = [p["name"] for p in client.get("/site/store").json()["products"]]
+    assert names == ["CapCut Pro", "ElevenLabs", "Muse IA", "Adobe Express"]
+    items = client.get("/admin/store").json()["products"]
+    items[0]["price"] = "US$15"
+    items[1]["active"] = False
+    items.append({"name": "Canva Pro", "detail": "1 año", "price": "US$20", "icon": "🖌️"})
+    items.append({"name": "   "})                               # empty rows are dropped
+    saved = client.put("/admin/store", json={"products": items}).json()["products"]
+    assert len(saved) == 5
+    shop = client.get("/site/store").json()
+    assert shop["whatsapp"] == "18623183144"
+    assert [p["name"] for p in shop["products"]] == ["CapCut Pro", "Muse IA", "Adobe Express", "Canva Pro"]
+    assert shop["products"][0]["price"] == "US$15"
+    client.cookies.clear()
+    make_user("buyer@x.com")
+    login(client, "buyer@x.com")
+    assert client.put("/admin/store", json={"products": []}).status_code == 403
+
+
+def test_fight_detection_clips_right_away():
+    import numpy as np
+
+    from app.live.chat import FIGHT_RE, ChatMeter
+    from app.live.detector import AutoClipper, fight_scores
+
+    assert FIGHT_RE.search("se armó la pelea 😡") and FIGHT_RE.search("FIGHT!!") and not FIGHT_RE.search("jajaja hola")
+    m = ChatMeter()
+    m.add(100.2, "pelea pelea", "ana")
+    m.add(100.7, "hola", "leo")
+    assert m.get(100) == (2, 0, 1)
+
+    n = 60
+    laugh, scream, volume = np.zeros(n), np.zeros(n), np.full(n, 0.1)
+    scream[30:40] = 0.8                       # 10 s of shouting
+    conn = np.ones(n, bool)
+    f = fight_scores(laugh, scream, volume, np.zeros(n), conn)
+    assert f[29] == 0 and f[36] >= 0.9
+    # one short yell is not a fight
+    one = np.zeros(n); one[10] = 1.0
+    assert fight_scores(laugh, one, volume, np.zeros(n), conn).max() == 0
+    # laughter is not a fight either
+    assert fight_scores(np.ones(n), scream, volume, np.zeros(n), conn).max() == 0
+    # chat alone: several "pelea" messages in a few seconds
+    msgs = np.zeros(n); msgs[[20, 21, 23, 24]] = 1
+    assert fight_scores(laugh, np.zeros(n), volume, msgs, conn)[24] >= 0.9
+
+    clipper = AutoClipper(clip_seconds=40)
+    parts = {"laugh": laugh, "scream": scream, "volume": volume, "chat": np.zeros(n), "fight": f,
+             "interest": np.zeros(n)}
+    peaks = [p for t in range(n) if (p := clipper.scan(t, parts["interest"], parts))]
+    assert len(peaks) == 1 and peaks[0].reasons[0] == "pelea" and 33 <= peaks[0].second <= 36
+    a, b = clipper.window(peaks[0])
+    assert b - a == 40 and peaks[0].second - a == 16    # mostly what comes after

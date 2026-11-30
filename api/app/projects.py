@@ -4,11 +4,13 @@ taking space. A source video shared with another project is kept."""
 import shutil
 from pathlib import Path
 
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import Clip, Job, LiveSession, MediaAsset
+from app.models import Clip, Job, JobStatus, LiveSession, MediaAsset, Publication
 from app.routers.clips import _remove as remove_clip
 from app.storage import get_storage
 
@@ -52,3 +54,42 @@ def delete_live(db: Session, live: LiveSession) -> None:
         if job is not None and other is None:
             delete_job(db, job)
     shutil.rmtree(Path(get_settings().live_dir) / str(live.id), ignore_errors=True)
+
+
+FINISHED = (JobStatus.done, JobStatus.failed, JobStatus.canceled)
+PENDING_PUBS = ("scheduled", "publishing", "queued")
+
+
+def _has_pending_posts(db: Session, job_ids: list) -> bool:
+    return db.scalar(select(Publication.id).join(Clip, Clip.id == Publication.clip_id)
+                     .where(Clip.job_id.in_(job_ids), Publication.status.in_(PENDING_PUBS)).limit(1)) is not None
+
+
+def delete_expired(db: Session, days: int, now: datetime | None = None) -> int:
+    """Deletes projects that finished more than `days` days ago (lives that
+    ended, video jobs that are done/failed). Projects with posts still waiting
+    to be published are kept. Returns how many projects were removed."""
+    if days <= 0:
+        return 0
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+    removed = 0
+    for live in db.scalars(select(LiveSession).where(LiveSession.status.in_(("ended", "failed")),
+                                                     LiveSession.ended_at.is_not(None),
+                                                     LiveSession.ended_at < cutoff)).all():
+        jobs = [j for j in (live.job_id, live.final_job_id) if j]
+        busy = any((job := db.get(Job, j)) is not None and job.status not in FINISHED for j in jobs)
+        if busy or (jobs and _has_pending_posts(db, jobs)):
+            continue
+        delete_live(db, live)
+        db.commit()
+        removed += 1
+    live_jobs = select(LiveSession.job_id).where(LiveSession.job_id.is_not(None)).union(
+        select(LiveSession.final_job_id).where(LiveSession.final_job_id.is_not(None)))
+    for job in db.scalars(select(Job).where(Job.status.in_(FINISHED), Job.updated_at < cutoff,
+                                            Job.id.not_in(live_jobs))).all():
+        if _has_pending_posts(db, [job.id]):
+            continue
+        delete_job(db, job)
+        db.commit()
+        removed += 1
+    return removed

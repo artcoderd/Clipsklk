@@ -1,0 +1,8 @@
+// node ops/assets/make_frames.js  -> api/app/assets/builtin/frames/<key>.png (+ preview thumbnails)
+const {chromium}=require('playwright');const path=require('path');const fs=require('fs');
+const KEYS=['neon','degradado','envivo','gamer','pelicula','fuego','dorado','comic','podcast','noticias','minimal'];
+(async()=>{const out=path.resolve(__dirname,'../../api/app/assets/builtin/frames');fs.mkdirSync(out,{recursive:true});
+const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:1920}});
+for(const k of KEYS){await p.goto('file://'+path.resolve(__dirname,'frames.html')+'#'+k);await p.reload();await p.evaluate(()=>document.fonts.ready);
+ await p.waitForTimeout(150);await p.screenshot({path:`${out}/${k}.png`,omitBackground:true});console.log(k)}
+await b.close()})();

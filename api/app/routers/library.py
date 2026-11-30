@@ -28,6 +28,25 @@ KINDS = {
 MAX_ITEMS = 50
 
 
+@router.get("/builtin")
+def builtin_items(_: User = Depends(get_current_user)):
+    """Clipeo's own frames, songs and start sounds (everyone can use them)."""
+    from app.builtin_assets import listing
+    return listing()
+
+
+@router.get("/builtin/{kind}/{key}")
+def builtin_file(kind: str, key: str, thumb: bool = False, _: User = Depends(get_current_user)):
+    from fastapi.responses import FileResponse
+
+    from app import builtin_assets
+    if builtin_assets.parse(f"builtin:{kind}/{key}") is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    p = builtin_assets.path(kind, key, thumb=thumb and kind == "frame")
+    return FileResponse(p, media_type=builtin_assets.content_type(kind),
+                        headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.get("", response_model=list[LibraryItemOut])
 def list_items(kind: str | None = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     q = select(LibraryItem).where(LibraryItem.user_id == user.id)

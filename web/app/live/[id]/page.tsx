@@ -97,7 +97,7 @@ export default function LivePage() {
     }
   }
 
-  async function update(patch: Partial<Pick<Live, "auto_clips" | "sensitivity" | "ai_review">>) {
+  async function update(patch: Partial<Pick<Live, "auto_clips" | "sensitivity" | "ai_review" | "use_chat">>) {
     try {
       setLive(await api<Live>(`/lives/${id}`, { method: "PATCH", json: patch }));
     } catch (e) {
@@ -135,8 +135,10 @@ export default function LivePage() {
             </p>
             {active && (
               <p className="mt-1 text-xs text-white/50">
-                Chat: {live.chat_status === "connected" ? "conectado ✓"
+                Chat: {live.use_chat === false || live.chat_status === "off" ? "apagado (detectamos solo por el audio)"
+                       : live.chat_status === "connected" ? "conectado ✓"
                        : live.chat_status === "reconnecting" ? "reconectando…"
+                       : live.chat_status === "unavailable" ? "no se pudo leer (detectamos por el audio; lo seguimos intentando)"
                        : ["twitch", "youtube", "kick"].includes(live.platform ?? "") ? "conectando…"
                        : "no disponible aquí (detectamos solo por el audio)"}
               </p>
@@ -168,9 +170,24 @@ export default function LivePage() {
               ))}
             </div>
             {activity && activity.interest.length > 1 && <ActivityChart interest={activity.interest} chat={activity.chat} />}
+            {live.use_chat !== false && (activity?.chat_recent?.length ?? 0) > 0 && (
+              <div className="rounded-2xl bg-black/30 p-3" aria-label="Chat en vivo">
+                <p className="mb-2 text-xs font-semibold text-white/60">💬 Chat en vivo</p>
+                <ul className="max-h-48 space-y-1 overflow-y-auto text-sm" data-no-translate>
+                  {activity!.chat_recent!.slice().reverse().map((c, i) => (
+                    <li key={i} className="break-words"><b className="text-fuchsia-300">{c.u || "—"}:</b> <span className="text-white/85">{c.m}</span></li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="space-y-3 rounded-2xl bg-black/20 p-4">
               <label className="flex items-center justify-between gap-3 text-sm">
-                <span>Clips automáticos <span className="block text-xs text-white/50">risas, gritos, volumen y chat</span></span>
+                <span>Usar el chat <span className="block text-xs text-white/50">muestra los mensajes y ayuda a encontrar momentos</span></span>
+                <input type="checkbox" checked={live.use_chat !== false} onChange={(e) => update({ use_chat: e.target.checked })}
+                       className="h-6 w-6 accent-fuchsia-500" />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>Clips automáticos <span className="block text-xs text-white/50">risas, gritos, peleas, volumen y chat</span></span>
                 <input type="checkbox" checked={live.auto_clips} onChange={(e) => update({ auto_clips: e.target.checked })}
                        className="h-6 w-6 accent-fuchsia-500" />
               </label>

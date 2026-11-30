@@ -6,7 +6,7 @@ import { api, errorMessage, fmtTime, REASON_LABELS, type Clip } from "@/lib/api"
 import { useLang } from "@/lib/i18n";
 
 const COLORS: Record<string, string> = {
-  risas: "#facc15", gritos: "#f87171", volumen: "#fb923c", "emoción": "#f97316", chat: "#22d3ee",
+  risas: "#facc15", gritos: "#f87171", pelea: "#dc2626", volumen: "#fb923c", "emoción": "#f97316", chat: "#22d3ee",
   "clip ahora": "#f472b6", "conversación": "#a78bfa", IA: "#c084fc", manual: "#34d399",
 };
 const colorOf = (c: Clip) => COLORS[c.reasons?.[0] ?? ""] ?? "#e879f9";

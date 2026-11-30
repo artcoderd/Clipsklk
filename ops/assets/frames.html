@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- Clipeo's built-in frames. make_frames.js opens this page once per frame
+     (frames.html#key) and saves a transparent 1080x1920 PNG. -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:MB;src:url(../../web/public/fonts/Montserrat-Black.ttf)}
+@font-face{font-family:Bangers;src:url(../../web/public/fonts/Bangers-Regular.ttf)}
+@font-face{font-family:Bebas;src:url(../../web/public/fonts/BebasNeue-Bold.otf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
+.f{position:absolute;inset:0;display:none}
+.a{position:absolute}
+</style></head><body>
+
+<!-- Neón -->
+<div class="f" id="neon">
+  <div class="a" style="inset:26px;border-radius:64px;border:12px solid #f0abfc;box-shadow:0 0 30px 8px #d946ef,0 0 80px 20px rgba(217,70,239,.6),inset 0 0 30px 8px #d946ef,inset 0 0 80px 10px rgba(217,70,239,.45)"></div>
+</div>
+
+<!-- Arcoíris (Clipeo gradient) -->
+<div class="f" id="degradado">
+  <svg class="a" width="1080" height="1920" viewBox="0 0 1080 1920"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#c084fc"/><stop offset=".5" stop-color="#ec4899"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
+    <path fill="url(#g)" fill-rule="evenodd" d="M0 0H1080V1920H0Z M80 30 H1000 A50 50 0 0 1 1050 80 V1840 A50 50 0 0 1 1000 1890 H80 A50 50 0 0 1 30 1840 V80 A50 50 0 0 1 80 30Z"/></svg>
+</div>
+
+<!-- En vivo -->
+<div class="f" id="envivo">
+  <div class="a" style="inset:18px;border-radius:40px;border:8px solid #ef4444;box-shadow:0 0 40px rgba(239,68,68,.6)"></div>
+  <div class="a" style="left:60px;top:70px;padding:14px 30px;border-radius:18px;background:#ef4444;color:#fff;font:64px Bebas;letter-spacing:4px;box-shadow:0 10px 30px rgba(0,0,0,.4)">● EN VIVO</div>
+  <div class="a" style="right:60px;top:78px;padding:10px 22px;border-radius:16px;background:rgba(0,0,0,.6);color:#fff;font:50px Bebas;letter-spacing:3px">👁 LIVE</div>
+</div>
+
+<!-- Gamer HUD -->
+<div class="f" id="gamer">
+  <svg class="a" width="1080" height="1920" viewBox="0 0 1080 1920" style="filter:drop-shadow(0 0 14px #22d3ee) drop-shadow(0 0 30px rgba(34,211,238,.6))">
+    <g fill="none" stroke="#67e8f9" stroke-width="12" stroke-linecap="square">
+      <path d="M40 260 V40 H260"/><path d="M820 40 H1040 V260"/><path d="M40 1660 V1880 H260"/><path d="M820 1880 H1040 V1660"/>
+    </g>
+    <g fill="#67e8f9"><rect x="300" y="34" width="120" height="10"/><rect x="660" y="34" width="120" height="10"/>
+      <rect x="300" y="1876" width="120" height="10"/><rect x="660" y="1876" width="120" height="10"/>
+      <rect x="34" y="900" width="10" height="120"/><rect x="1036" y="900" width="10" height="120"/></g>
+  </svg>
+  <div class="a" style="left:80px;top:80px;font:52px Bebas;letter-spacing:5px;color:#67e8f9;text-shadow:0 0 16px #22d3ee">▲ GG</div>
+</div>
+
+<!-- Película -->
+<div class="f" id="pelicula">
+  <div class="a" style="left:0;right:0;top:0;height:170px;background:#0b0b0b"></div>
+  <div class="a" style="left:0;right:0;bottom:0;height:170px;background:#0b0b0b"></div>
+  <div class="a" id="holes" style="inset:0"></div>
+</div>
+
+<!-- Fuego -->
+<div class="f" id="fuego">
+  <div class="a" style="inset:0;box-shadow:inset 0 0 120px 40px rgba(249,115,22,.85),inset 0 0 260px 60px rgba(239,68,68,.45)"></div>
+  <div class="a" style="left:0;right:0;bottom:0;height:260px;background:linear-gradient(to top,rgba(249,115,22,.75),rgba(239,68,68,.25) 60%,transparent)"></div>
+  <div class="a" style="left:0;right:0;top:0;height:120px;background:linear-gradient(to bottom,rgba(249,115,22,.55),transparent)"></div>
+</div>
+
+<!-- Dorado -->
+<div class="f" id="dorado">
+  <div class="a" style="inset:30px;border:10px solid #fcd34d;border-radius:12px;box-shadow:0 0 0 4px #92400e,0 0 30px rgba(252,211,77,.5)"></div>
+  <div class="a" style="inset:62px;border:3px solid rgba(252,211,77,.8);border-radius:6px"></div>
+  <svg class="a" width="1080" height="1920" viewBox="0 0 1080 1920"><g fill="#fcd34d">
+    <path d="M30 30h90l-90 90z"/><path d="M1050 30h-90l90 90z"/><path d="M30 1890h90l-90-90z"/><path d="M1050 1890h-90l90-90z"/></g></svg>
+</div>
+
+<!-- Cómic -->
+<div class="f" id="comic">
+  <div class="a" style="inset:0;border:28px solid #111"></div>
+  <div class="a" style="inset:28px;border:10px solid #facc15"></div>
+  <svg class="a" style="right:30px;top:40px" width="360" height="300" viewBox="0 0 360 300">
+    <path d="M180 10 L210 80 L290 40 L260 110 L350 120 L270 160 L320 230 L230 200 L200 290 L170 210 L90 260 L120 180 L20 160 L100 120 L50 50 L140 90 Z" fill="#facc15" stroke="#111" stroke-width="10" stroke-linejoin="round"/>
+    <text x="185" y="175" text-anchor="middle" font-family="Bangers" font-size="92" fill="#ef4444" stroke="#111" stroke-width="5" paint-order="stroke">¡WOW!</text>
+  </svg>
+</div>
+
+<!-- Podcast -->
+<div class="f" id="podcast">
+  <div class="a" style="inset:24px;border-radius:56px;border:6px solid rgba(255,255,255,.85);box-shadow:0 0 0 2px rgba(0,0,0,.3)"></div>
+  <div class="a" style="left:60px;top:70px;display:flex;align-items:center;gap:18px;padding:16px 30px 16px 20px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font:44px MB">
+    <span style="display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#c084fc,#ec4899)">🎙️</span>PODCAST</div>
+</div>
+
+<!-- Noticias -->
+<div class="f" id="noticias">
+  <div class="a" style="left:0;right:0;top:70px;height:110px;background:linear-gradient(90deg,#dc2626,#991b1b);display:flex;align-items:center;padding-left:40px;color:#fff;font:76px Bebas;letter-spacing:4px;box-shadow:0 12px 30px rgba(0,0,0,.4)">
+    <span style="background:#fff;color:#dc2626;padding:0 18px;margin-right:24px;border-radius:8px;font:58px MB;letter-spacing:0">ÚLTIMA HORA</span>⚡ MIRA ESTO</div>
+  <div class="a" style="left:0;right:0;bottom:0;height:16px;background:#dc2626"></div>
+</div>
+
+<!-- Esquinas minimalistas -->
+<div class="f" id="minimal">
+  <svg class="a" width="1080" height="1920" viewBox="0 0 1080 1920"><g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".92">
+    <path d="M60 200 V60 H200"/><path d="M880 60 H1020 V200"/><path d="M60 1720 V1860 H200"/><path d="M880 1860 H1020 V1720"/></g></svg>
+</div>
+
+<script>
+const key=location.hash.slice(1)||'neon';
+document.getElementById(key).style.display='block';
+if(key==='pelicula'){let h='';for(let x=24;x<1080;x+=76){h+=`<div class="a" style="left:${x}px;top:52px;width:44px;height:64px;border-radius:10px;background:#f5f5f5;opacity:.92"></div>`;h+=`<div class="a" style="left:${x}px;bottom:52px;width:44px;height:64px;border-radius:10px;background:#f5f5f5;opacity:.92"></div>`}document.getElementById('holes').innerHTML=h}
+</script>
+</body></html>

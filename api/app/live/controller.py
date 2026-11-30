@@ -11,6 +11,7 @@ Clip windows are cut from the segments immediately (stream copy, cheap) and
 stored as their own source, so the GPU worker can render them whenever it
 gets to them, even after the segments are gone.
 """
+from collections import deque
 import json
 import logging
 import shutil
@@ -75,6 +76,8 @@ class LiveController:
         self.timeline = Timeline.load(self.rec_dir)     # resuming after a restart keeps what was recorded
         self.meter = ChatMeter()
         self.chat_status = "none"
+        self.chat_recent: deque[dict] = deque(maxlen=40)   # shown next to the player
+        self.chat_stop: threading.Event | None = None
         self.status = "starting"
         self.pending_segments: list[Segment] = []
         self.pending_clips: list[tuple[float, float, list[str], float]] = []   # (start, end, reasons, score)
@@ -93,13 +96,41 @@ class LiveController:
         finally:
             db.close()
 
-    def _chat_at(self, t: int) -> tuple[int, int, bool]:
-        """Chat activity during recording second t."""
+    def _chat_at(self, t: int) -> tuple[int, int, bool, int]:
+        """Chat activity during recording second t: (messages, reactions, connected, fight messages)."""
         wall = self._t_to_wall(t + 0.5)
-        if wall is None:
-            return 0, 0, False
-        m, h = self.meter.get(int(wall))
-        return m, h, self.chat_status == "connected" or self.meter.total > 0
+        if wall is None or self.chat_stop is None:        # no time mapping, or chat turned off (audio only)
+            return 0, 0, False, 0
+        m, h, f = self.meter.get(int(wall))
+        return m, h, self.chat_status == "connected" or self.meter.total > 0, f
+
+    def _on_chat_message(self, wall: float, text: str, author: str = "") -> None:
+        self.meter.add(wall, text)
+        self.chat_recent.append({"u": (author or "")[:30], "m": (text or "")[:200]})
+
+    def _start_chat(self, platform, url) -> None:
+        """Starts reading the chat (if the platform has one we can read)."""
+        if self.chat_stop is not None:
+            return
+        stop = threading.Event()
+
+        def on_chat_status(st: str):
+            if self.chat_stop is stop:          # ignore a reader that was turned off
+                self.chat_status = st
+                self._db_update(chat_status=st)
+
+        chat = make_chat(platform, url, self._on_chat_message, on_chat_status, stop)
+        if chat is None:
+            return
+        self.chat_stop = stop
+        threading.Thread(target=chat.run, name="chat", daemon=True).start()
+
+    def _stop_chat(self) -> None:
+        if self.chat_stop is not None:
+            self.chat_stop.set()
+            self.chat_stop = None
+        self.chat_status = "off"
+        self._db_update(chat_status="off")
 
     def _t_to_wall(self, t: float) -> float | None:
         with self.timeline.lock:
@@ -118,6 +149,7 @@ class LiveController:
                               max_per_hour=s.live_max_auto_clips_per_hour)
         self.auto = live.auto_clips
         self._ai_review = live.ai_review
+        use_chat = live.use_chat
         db.close()
         self.rec_dir.mkdir(parents=True, exist_ok=True)
         detector = LiveDetector(self._chat_at, clipper)
@@ -125,10 +157,6 @@ class LiveController:
         def on_status(st: str):
             self.status = st
             self._db_update(status=st)
-
-        def on_chat_status(st: str):
-            self.chat_status = st
-            self._db_update(chat_status=st)
 
         # Resuming (the worker restarted): catch the detector up on what's recorded,
         # without re-making the clips of that part.
@@ -144,9 +172,10 @@ class LiveController:
         # (cutting clips, CPU taken by renders) and must not look "lost".
         threading.Thread(target=self._heartbeat, name="heartbeat", daemon=True).start()
 
-        chat = make_chat(platform, url, self.meter.add, on_chat_status, self.stop)
-        if chat:
-            threading.Thread(target=chat.run, name="chat", daemon=True).start()
+        if use_chat:
+            self._start_chat(platform, url)
+        else:
+            self._db_update(chat_status="off")
         recorder = Recorder(url, self.rec_dir, self.timeline, self.stop,
                             on_segment=lambda seg: self._queue_segment(seg), on_status=on_status,
                             offline_grace=s.live_offline_grace_minutes * 60, max_seconds=s.live_max_hours * 3600)
@@ -184,6 +213,10 @@ class LiveController:
                             self.auto = bool(cmd["auto_clips"])
                         if cmd.get("sensitivity"):
                             clipper.sensitivity = cmd["sensitivity"]
+                        if cmd.get("use_chat") is True:
+                            self._start_chat(platform, url)
+                        elif cmd.get("use_chat") is False:
+                            self._stop_chat()
                 # 2) analyse new audio
                 with self.seg_lock:
                     segs, self.pending_segments = self.pending_segments, []
@@ -233,6 +266,8 @@ class LiveController:
                     time.sleep(0.5)
         finally:
             self.stop.set()
+            if self.chat_stop is not None:
+                self.chat_stop.set()
             rec_thread.join(timeout=60)
         self._finish("no_minutes" if out_of_minutes else result.get("reason", "stopped"), user_id)
 
@@ -278,11 +313,12 @@ class LiveController:
     def _activity(self, detector: LiveDetector) -> dict:
         p = detector.last
         if not p:
-            return {"recorded": round(self.timeline.duration, 1), "interest": [], "chat": []}
+            return {"recorded": round(self.timeline.duration, 1), "interest": [], "chat": [],
+                    "chat_recent": list(self.chat_recent)[-15:]}
         return {"recorded": round(self.timeline.duration, 1),
                 "interest": [round(float(v), 2) for v in p["interest"][-120:]],
                 "chat": [int(v) for v in p["rate"][-120:]],
-                "chat_messages": self.meter.total}
+                "chat_messages": self.meter.total, "chat_recent": list(self.chat_recent)[-15:]}
 
     def _make_clip(self, user_id, job_id, start: float, end: float, reasons: list[str], score: float) -> None:
         """Cuts the window now and hands rendering to the video workers."""

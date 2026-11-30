@@ -38,6 +38,7 @@ export default function Home() {
   const [tab, setTab] = useState<"link" | "file">("link");
   const [lives, setLives] = useState<Live[]>([]);
   const [autoClips, setAutoClips] = useState(true);
+  const [useChat, setUseChat] = useState(true);
   const [sensitivity, setSensitivity] = useState<Live["sensitivity"]>("normal");
   const [finalClips, setFinalClips] = useState(5);
   const [url, setUrl] = useState("");
@@ -51,7 +52,11 @@ export default function Home() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [render, setRender] = useState<RenderOptions>(DEFAULT_RENDER);
   const [showOptions, setShowOptions] = useState(false);
-  const library = useLibrary(!!user);
+  const library = useLibrary(!!user, true);
+  const [deleteDays, setDeleteDays] = useState(0);
+  useEffect(() => {
+    api<{ auto_delete_days?: number }>("/site/info").then((s) => setDeleteDays(s.auto_delete_days ?? 0)).catch(() => {});
+  }, []);
   const [filter, setFilter] = useState<"all" | "live" | "video">("all");
   const [query, setQuery] = useState("");
   const [showStyles, setShowStyles] = useState(false);
@@ -104,7 +109,7 @@ export default function Home() {
       if (mode === "live") {
         const live = await api<Live>("/lives", {
           method: "POST",
-          json: { url, auto_clips: autoClips, sensitivity, clip_duration: clipDuration, final_clips: finalClips, render: r,
+          json: { url, auto_clips: autoClips, use_chat: useChat, sensitivity, clip_duration: clipDuration, final_clips: finalClips, render: r,
                   ai: aiOpts, ai_review: false },
         });
         router.push(`/live/${live.id}`);
@@ -165,7 +170,7 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Card className="h-fit">
           <h2 className="mb-4 flex items-center gap-3 text-xl font-bold">
             <Icon3D kind={mode === "live" ? "live" : "video"} size={38} />
@@ -212,7 +217,11 @@ export default function Home() {
             {mode === "live" && (
               <div className="space-y-4 rounded-2xl bg-black/20 p-4">
                 <label className="flex items-center justify-between gap-3 text-sm">
-                  <span>Clips automáticos<span className="block text-xs text-white/50">cuando hay risas, gritos o el chat explota</span></span>
+                  <span>Usar el chat<span className="block text-xs text-white/50">lee el chat de Twitch, Kick o YouTube para encontrar momentos</span></span>
+                  <input type="checkbox" checked={useChat} onChange={(e) => setUseChat(e.target.checked)} className="h-6 w-6 accent-fuchsia-500" />
+                </label>
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span>Clips automáticos<span className="block text-xs text-white/50">cuando hay risas, gritos, peleas o el chat explota</span></span>
                   <input type="checkbox" checked={autoClips} onChange={(e) => setAutoClips(e.target.checked)} className="h-6 w-6 accent-fuchsia-500" />
                 </label>
                 {autoClips && (
@@ -293,6 +302,11 @@ export default function Home() {
             ))}
             <input className="input-glass !min-h-10 !w-auto flex-1 !py-2 !text-sm" placeholder="Buscar…" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
+          {deleteDays > 0 && (
+            <p className="mb-3 rounded-xl bg-amber-400/10 p-3 text-xs text-amber-100">
+              🗑️ Los proyectos terminados se borran solos {deleteDays === 1 ? "al día siguiente" : `a los ${deleteDays} días`} para ahorrar espacio. Descarga o publica tus clips antes.
+            </p>
+          )}
           {listError && <p className="mb-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-200">{listError}</p>}
           {shownLives.length === 0 && shownJobs.length === 0 ? (
             <p className="py-6 text-center text-sm text-white/50">

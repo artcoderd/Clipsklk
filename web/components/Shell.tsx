@@ -12,9 +12,9 @@ import { Brand } from "./brand/LogoMark";
 const NAV: [string, string, IconKind][] = [
   ["/", "Proyectos", "projects"],
   ["/publicar", "Publicar", "publish"],
-  ["/ganar", "Ganar dinero", "money"],
+  ["/planes", "Planes", "plan"],
+  ["/tienda", "Tienda", "store"],
   ["/soporte", "Soporte", "support"],
-  ["/planes", "Plan", "plan"],
 ];
 
 export function Shell({ user, children, wide = false }: { user: User | null; children: ReactNode; wide?: boolean }) {
@@ -45,14 +45,14 @@ export function Shell({ user, children, wide = false }: { user: User | null; chi
         </nav>
       </header>
       {user && (
-        <nav className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 text-sm [scrollbar-width:none] sm:flex-wrap sm:overflow-visible" aria-label="Secciones">
+        <nav className="mb-6 grid grid-cols-5 gap-1 text-[11px] sm:flex sm:flex-wrap sm:gap-2 sm:text-sm" aria-label="Secciones">
           {NAV.map(([href, label, icon]) => {
             const active = href === "/" ? path === "/" : path.startsWith(href);
             return (
-              <Link key={href} href={href}
-                    className={`group flex shrink-0 items-center gap-2 rounded-2xl border px-3 py-2 transition ${active ? "border-white/20 bg-white/12 text-white" : "border-transparent text-white/60 hover:bg-white/8 hover:text-white"}`}>
+              <Link key={href} href={href} aria-current={active ? "page" : undefined}
+                    className={`group flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-1 py-2 text-center transition sm:flex-row sm:gap-2 sm:px-3 ${active ? "border-white/20 bg-white/12 text-white" : "border-transparent text-white/60 hover:bg-white/8 hover:text-white"}`}>
                 <Icon3D kind={icon} size={26} />
-                {label}
+                <span className="w-full truncate sm:w-auto">{label}</span>
               </Link>
             );
           })}
