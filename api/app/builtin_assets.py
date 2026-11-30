@@ -10,16 +10,22 @@ BUILTIN: dict[str, dict[str, str]] = {
     "frame": {
         "neon": "Neón", "degradado": "Clipeo", "envivo": "En vivo", "gamer": "Gamer", "pelicula": "Película",
         "fuego": "Fuego", "dorado": "Dorado", "comic": "Cómic", "podcast": "Podcast", "noticias": "Noticias",
-        "minimal": "Esquinas",
+        "minimal": "Esquinas", "glitch": "Glitch", "polaroid": "Polaroid", "azul": "Neón azul",
+        "corazones": "Corazones", "retrotv": "TV retro", "historia": "Historia", "sigueme": "Sígueme",
     },
     "music": {
         "energia": "Energía", "lofi": "Lo-fi relajado", "epico": "Épico", "trap": "Trap", "suspenso": "Suspenso",
-        "divertido": "Divertido", "gaming": "Gaming",
+        "divertido": "Divertido", "gaming": "Gaming", "hiphop": "Hip hop", "reggaeton": "Reggaetón",
+        "edm": "EDM fiesta", "deephouse": "Deep house", "cinematico": "Cinemático", "acustico": "Acústico feliz",
+        "funk": "Funk", "synthwave": "Retro 80s", "drill": "Drill", "piano": "Piano emotivo",
     },
     "sound": {
         "impacto": "Impacto épico", "boom": "Boom cinematográfico", "explosion": "Explosión", "trueno": "Trueno",
         "golpe-bajo": "Golpe de bajo", "riser": "Subida + golpe", "whoosh": "Whoosh", "glitch": "Glitch",
         "suspenso": "Tensión", "victoria": "Victoria", "ding": "Ding", "scratch": "Disco rayado",
+        "pop": "Pop", "aplausos": "Aplausos", "redoble": "Redoble", "bocina": "Bocina", "cash": "Caja registradora",
+        "buzzer": "Error", "notificacion": "Notificación", "laser": "Láser", "camara": "Cámara",
+        "reverse": "Reversa + golpe", "tictac": "Tic tac", "boing": "Boing",
     },
 }
 _DIR = {"frame": ("frames", ".png", "image/png"), "music": ("music", ".mp3", "audio/mpeg"),

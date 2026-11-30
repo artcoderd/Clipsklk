@@ -26,7 +26,8 @@ export type Job = {
   focus_person: number | null;
   ai: { use_ai?: boolean | null; rules?: string };
   ai_status: string | null;
-  auto_edit?: { parts: { name: string }[]; options: AutoEditOptions; starts?: number[] } | null;
+  auto_edit?: { parts: { name: string }[]; options: AutoEditOptions; starts?: number[];
+                choices?: { template: string; name: string; reasons: string[] } } | null;
   status: JobStatus;
   progress: number;
   stage: string;
@@ -427,6 +428,7 @@ export function uploadVideo(
 }
 
 export type AutoEditOptions = {
+  auto: boolean;
   pace: "calm" | "normal" | "fast"; target_seconds: number | null; remove_silences: boolean;
   hook: "auto" | "custom" | "none"; hook_text: string; whoosh: boolean; zoom: boolean;
 };

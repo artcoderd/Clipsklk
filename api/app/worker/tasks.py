@@ -467,14 +467,22 @@ def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
 
 def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> None:
     """Automatic editor, step 2: plan the edit and render it as the project's one clip."""
-    from app.media.autoedit import plan
+    from app.media.autoedit import decide, plan
     if db.scalar(select(Clip.id).where(Clip.job_id == job.id).limit(1)):
         return
     prog.stage("auto_editing")
     transcript = _load_json(asset.transcript_key, work)
     analysis = _load_json(asset.analysis_key, work)
     vision = _load_json(asset.vision_key, work)
-    opts = job.auto_edit.get("options") or {}
+    opts = dict(job.auto_edit.get("options") or {})
+    if opts.get("auto"):
+        # Automatic mode: Clipeo looks at the video and picks style, music, pace and length.
+        d = decide(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0])
+        opts.update(d["options"])
+        job.render = {**(job.render or {}), **d["render"]}
+        job.auto_edit = {**job.auto_edit, "choices": {k: d[k] for k in ("template", "name", "reasons", "stats")},
+                         "options": {**opts}}
+        db.commit()
     doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
     hook = doc.pop("_hook", None)
     keeps_text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", []))[:5000]

@@ -374,6 +374,232 @@ def song_gaming():
     return T.master(drive=1.3)
 
 
+# ---------------------------------------------------------------- more songs
+def _drums(T, t0, b, pattern, kick_args=(110, 45, 0.18), snare_fn=None, hats=8, hat_gain=0.35, swing=0.0):
+    """pattern: 16 steps, K=kick S=snare C=clap ."""
+    for k, ch in enumerate(pattern):
+        t = t0 + k * b / 4 + (swing if k % 2 else 0)
+        if ch == "K":
+            T.add(kick(*kick_args), t, 0.85)
+        elif ch == "S":
+            T.add(snare_fn() if snare_fn else snare(), t, 0.55)
+        elif ch == "C":
+            T.add(clap(), t, 0.6)
+    if hats:
+        step = 16 // hats
+        for k in range(0, 16, step):
+            T.add(hat(), t0 + k * b / 4 + (swing if (k // step) % 2 else 0), hat_gain, 0.3)
+
+
+def song_hiphop():
+    bpm = 90; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    prog = [[50, 53, 57, 60], [48, 52, 55, 58], [46, 50, 53, 57], [45, 48, 52, 55]]
+    bl = [38, 36, 34, 33]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        T.add(lp_fast(keys(ch, 4 * b), 2600), t0, 0.32)
+        T.add(bass(bl[bar % 4], 1.4 * b, kind="sine", cutoff=350), t0, 0.5)
+        T.add(bass(bl[bar % 4], 0.9 * b, kind="sine", cutoff=350), t0 + 2.5 * b, 0.4)
+        if bar >= 2:
+            _drums(T, t0, b, "K...S..K.KK.S...", snare_fn=lambda: snare(200, 0.14), hats=8, swing=0.03)
+    return T.master(drive=1.3)
+
+
+def song_reggaeton():
+    bpm = 95; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]
+    bl = [45, 41, 36, 43]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for beat in range(4):
+            tb = t0 + beat * b
+            if bar >= 2:
+                T.add(kick(100, 48, 0.16), tb, 0.85)
+                T.add(snare(230, 0.08), tb + 0.75 * b, 0.5)          # dembow: 3-3-2
+                if beat % 2:
+                    T.add(snare(230, 0.08), tb + 0.0, 0.45)
+                T.add(hat(), tb + b / 2, 0.3, 0.3)
+            T.add(bass(bl[bar % 4], b * 0.7, kind="sine", cutoff=300), tb, 0.45)
+        for k in (0, 3, 6):
+            T.add(pluck(ch[k % 3] + 12, 0.3, kind="saw", cutoff=4000, d=0.15), t0 + k * b / 2, 0.15, 0.3)
+        T.add(pad(ch, 4 * b, cutoff=1500), t0, 0.12)
+    return T.master(drive=1.35)
+
+
+def song_edm():
+    bpm = 128; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        drop = (bar // 8) % 2 == 1
+        if drop:
+            for beat in range(4):
+                tb = t0 + beat * b
+                T.add(kick(130, 46, 0.2), tb, 0.95)
+                T.add(hat(open_=True), tb + b / 2, 0.35, 0.3)
+                if beat % 2:
+                    T.add(clap(), tb, 0.6)
+                n = n_(b / 2)
+                T.add(lp_fast(osc("saw", hz(ch[0] - 12), n), 900) * env(n, 0.003, 0.2), tb + b / 2, 0.4)
+            for k in range(8):
+                T.add(pad([m + 12 for m in ch], b / 2 * 0.9, kind="saw", cutoff=5000, att=0.005), t0 + k * b / 2, 0.16)
+        else:
+            T.add(pad(ch, 4 * b, cutoff=900 + 300 * (bar % 8), att=0.4), t0, 0.3)
+            for k in range(16 if bar % 8 >= 6 else 4):           # snare build-up before the drop
+                T.add(snare(240, 0.06), t0 + k * b / (4 if bar % 8 >= 6 else 1), 0.25 + 0.03 * (bar % 8))
+        if bar % 8 == 7:
+            n = n_(4 * b)
+            T.add(lowpass(rng.normal(size=n), np.linspace(300, 9000, n)) * np.linspace(0, 1, n) ** 2, t0, 0.3)
+    return T.master(drive=1.4)
+
+
+def song_deephouse():
+    bpm = 120; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[50, 53, 57, 60], [48, 52, 55, 59], [46, 50, 53, 57], [45, 48, 52, 55]]
+    bl = [38, 36, 34, 33]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k in (1, 3, 6):
+            T.add(lp_fast(keys(ch, 0.5 * b), 1800), t0 + k * b / 2, 0.25, 0.2)
+        for beat in range(4):
+            tb = t0 + beat * b
+            if bar >= 2:
+                T.add(kick(80, 48, 0.2), tb, 0.8)
+                T.add(hat(open_=True, bright=6000), tb + b / 2, 0.25, 0.3)
+                if beat % 2:
+                    T.add(clap(), tb, 0.35)
+            T.add(bass(bl[bar % 4] + (7 if beat == 3 else 0), b * 0.45, kind="sine", cutoff=400), tb + b / 2, 0.45)
+    return T.master(drive=1.2)
+
+
+def song_cinematico():
+    bpm = 70; b = 60 / bpm; bars = 16
+    T = Track(bars * 4 * b)
+    prog = [[45, 52, 57, 60, 64], [41, 48, 53, 57, 60], [48, 55, 60, 64, 67], [43, 50, 55, 59, 62]]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        T.add(pad(ch, 4 * b, cutoff=1200 + 120 * bar, att=1.2), t0, 0.35)
+        for k in range(8):   # piano arpeggio
+            m = ch[(k % 4) + 1] + 12
+            n = n_(1.2)
+            T.add(np.sin(2 * np.pi * hz(m) * ts(n)) * env(n, 0.003, 0.6), t0 + k * b / 2, 0.14, -0.3 if k % 2 else 0.3)
+        if bar >= 8:
+            T.add(tom(33, 0.8), t0, 0.7)
+            T.add(tom(33, 0.8), t0 + 2.5 * b, 0.4)
+    return T.master(drive=1.1, fade_in=1.5)
+
+
+def song_acustico():
+    bpm = 100; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    prog = [[48, 55, 60, 64, 67], [43, 50, 55, 59, 62], [45, 52, 57, 60, 64], [41, 48, 53, 57, 60]]
+    pattern = [0, 2, 1, 3, 2, 4, 3, 2]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k, i in enumerate(pattern):  # finger-picked "guitar" (karplus-strong-ish)
+            m = ch[i]; n = n_(1.0)
+            x = osc("saw", hz(m), n)
+            x = lowpass(x, 3500 * np.exp(-ts(n) * 6) + 400) * env(n, 0.002, 0.35)
+            T.add(x, t0 + k * b / 2, 0.2, -0.3 + 0.1 * i)
+        if bar >= 4:
+            T.add(lp_fast(kick(60, 55, 0.12), 1500), t0, 0.5)
+            T.add(lp_fast(kick(60, 55, 0.12), 1500), t0 + 2 * b, 0.5)
+            T.add(lp_fast(snare(200, 0.08), 5000), t0 + b, 0.3)
+            T.add(lp_fast(snare(200, 0.08), 5000), t0 + 3 * b, 0.3)
+            for k in range(8):
+                T.add(lp_fast(hat(), 8000), t0 + k * b / 2, 0.18, 0.4)
+    return T.master(drive=1.1)
+
+
+def song_funk():
+    bpm = 110; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    riff = [40, 40, 52, 40, 43, 40, 50, 52, 40, 40, 52, 43, 45, 43, 40, 38]
+    for bar in range(bars):
+        t0 = bar * 4 * b
+        for k, m in enumerate(riff):
+            if k in (1, 5, 9, 14):
+                continue
+            n = n_(b / 4 * 0.9)
+            x = lowpass(osc("saw", hz(m), n), 2500 * np.exp(-ts(n) * 18) + 300) * env(n, 0.002, 0.12)
+            T.add(x, t0 + k * b / 4, 0.45)
+        for k in (2, 6, 10, 14):   # muted guitar chops
+            T.add(hp_fast(pad([64, 67, 71], b / 8, kind="square", cutoff=4000, att=0.002), 800), t0 + k * b / 4, 0.18, 0.4)
+        if bar >= 2:
+            _drums(T, t0, b, "K.....K.S..K..S.", snare_fn=lambda: snare(210, 0.1), hats=16, hat_gain=0.22)
+    return T.master(drive=1.3)
+
+
+def song_synthwave():
+    bpm = 100; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]]
+    bl = [45, 41, 43, 40]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        T.add(pad(ch, 4 * b, kind="saw", cutoff=2200, att=0.3), t0, 0.22)
+        for k in range(16):
+            n = n_(b / 4 * 0.9)
+            T.add(lp_fast(osc("saw", hz(bl[bar % 4] + (12 if k % 2 else 0)), n), 900) * env(n, 0.002, 0.1), t0 + k * b / 4, 0.3)
+        if bar >= 4:
+            for beat in range(4):
+                tb = t0 + beat * b
+                T.add(kick(100, 45, 0.18), tb, 0.8)
+                if beat % 2:
+                    T.add(snare(180, 0.3), tb, 0.55)   # big gated-style snare
+        if bar >= 8 and bar % 2 == 0:
+            for k, m in enumerate([76, 74, 72, 69]):
+                T.add(lead(m, b * 0.9, kind="square", vib=0.008), t0 + k * b, 0.07, -0.3)
+    return T.master(drive=1.3)
+
+
+def song_drill():
+    bpm = 142; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[60, 63, 67], [58, 62, 65], [56, 60, 63], [55, 59, 62]]
+    bl = [36, 34, 32, 31]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[(bar // 2) % 4]
+        if bar % 2 == 0:
+            for k, m in enumerate([ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12]):
+                T.add(pluck(m, 0.6, kind="tri", cutoff=3000, d=0.4), t0 + k * 2 * b, 0.18)
+        if bar >= 4:
+            T.add(kick(80, 50, 0.2), t0, 0.7)
+            T.add(snare(190, 0.12), t0 + 1.5 * b, 0.6)    # drill: snares off the beat
+            T.add(snare(190, 0.12), t0 + 3.5 * b, 0.6)
+            T.add(boom808(bl[(bar // 2) % 4], 1.2 * b, glide_from=bl[(bar // 2) % 4] - 5), t0, 0.6)
+            T.add(boom808(bl[(bar // 2) % 4] + 3, 0.8 * b, glide_from=bl[(bar // 2) % 4]), t0 + 2.75 * b, 0.5)
+            for k in range(12):   # triplet hats
+                T.add(hat(), t0 + k * b / 3, 0.25 if k % 3 else 0.35, 0.3)
+    return T.master(drive=1.4)
+
+
+def song_piano():
+    bpm = 72; b = 60 / bpm; bars = 16
+    T = Track(bars * 4 * b)
+    prog = [[45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62]]
+    mel = [76, 74, 72, 74, 72, 71, 69, 71]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k, m in enumerate(ch):
+            n = n_(3.0)
+            x = sum(np.sin(2 * np.pi * hz(m) * r * ts(n)) * np.exp(-ts(n) * (1.5 + i)) / (i + 1) for i, r in enumerate([1, 2, 3]))
+            T.add(x * env(n, 0.004, 2.5), t0 + k * 0.08, 0.15, -0.2)
+        if bar >= 4:
+            for k in range(2):
+                m = mel[(bar * 2 + k) % len(mel)]
+                n = n_(2.0)
+                x = np.sin(2 * np.pi * hz(m) * ts(n)) * np.exp(-ts(n) * 1.2)
+                T.add(x * env(n, 0.004, 1.5), t0 + k * 2 * b, 0.2, 0.2)
+        if bar >= 8:
+            T.add(pad([m + 12 for m in ch[1:]], 4 * b, kind="saw", cutoff=900, att=1.0), t0, 0.1)
+    return T.master(drive=1.05, fade_in=1.0)
+
+
 SONGS = {
     "energia": ("Energía", song_energia),
     "lofi": ("Lo-fi relajado", song_lofi),
@@ -382,6 +608,16 @@ SONGS = {
     "suspenso": ("Suspenso", song_suspenso),
     "divertido": ("Divertido", song_divertido),
     "gaming": ("Gaming", song_gaming),
+    "hiphop": ("Hip hop", song_hiphop),
+    "reggaeton": ("Reggaetón", song_reggaeton),
+    "edm": ("EDM fiesta", song_edm),
+    "deephouse": ("Deep house", song_deephouse),
+    "cinematico": ("Cinemático", song_cinematico),
+    "acustico": ("Acústico feliz", song_acustico),
+    "funk": ("Funk", song_funk),
+    "synthwave": ("Retro 80s", song_synthwave),
+    "drill": ("Drill", song_drill),
+    "piano": ("Piano emotivo", song_piano),
 }
 
 
@@ -505,6 +741,112 @@ def fx_record_scratch():
     return T.master(drive=1.5, fade_in=0, fade_out=0.05)
 
 
+def fx_pop():
+    T = sfx(0.4)
+    n = n_(0.25); t = ts(n)
+    f = 400 + 1400 * np.exp(-t * 30)
+    T.add(np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.001, 0.05), 0, 1)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.05)
+
+
+def fx_aplausos():
+    T = sfx(3.0)
+    for _ in range(140):
+        t = rng.uniform(0, 2.4) * (1 if rng.random() > 0.3 else 0.5)
+        T.add(clap(), t, rng.uniform(0.2, 0.5), rng.uniform(-0.8, 0.8))
+    T.buf *= np.minimum(1, (3.0 - ts(T.n)) / 0.8)[:, None]
+    return T.master(drive=1.2, fade_in=0.15, fade_out=0.3)
+
+
+def fx_redoble():
+    T = sfx(2.6)
+    k, t = 0, 0.0
+    while t < 2.0:
+        T.add(snare(190, 0.06), t, 0.25 + 0.3 * t / 2.0, 0.2 if k % 2 else -0.2)
+        t += 0.045; k += 1
+    T.add(snare(170, 0.4), 2.05, 0.9)
+    T.add(kick(120, 45, 0.4), 2.05, 0.8)
+    return T.master(drive=1.3, fade_in=0, fade_out=0.3)
+
+
+def fx_bocina():
+    T = sfx(1.6)
+    for start, dur in ((0, 0.35), (0.42, 0.35), (0.84, 0.7)):
+        n = n_(dur)
+        x = sum(osc("saw", f, n) for f in (233, 277, 349, 466)) / 4
+        T.add(lp_fast(x, 3000) * env(n, 0.01, dur, s=0.9, hold=dur * 0.9), start, 0.8)
+    return T.master(drive=1.8, fade_in=0, fade_out=0.1)
+
+
+def fx_cash():
+    T = sfx(1.6)
+    T.add(hp_fast(rng.normal(size=n_(0.08)), 3000) * env(n_(0.08), 0.001, 0.02), 0, 0.6)
+    for i, f in enumerate((2093, 2637, 3136)):
+        n = n_(1.2)
+        T.add(np.sin(2 * np.pi * f * ts(n)) * np.exp(-ts(n) * 4), 0.12 + i * 0.05, 0.35)
+    for i in range(8):   # coins
+        n = n_(0.15)
+        T.add(np.sin(2 * np.pi * rng.uniform(3000, 5000) * ts(n)) * env(n, 0.001, 0.04), 0.3 + i * 0.07, 0.2, rng.uniform(-0.6, 0.6))
+    return T.master(drive=1.1, fade_in=0, fade_out=0.3)
+
+
+def fx_buzzer():
+    T = sfx(1.0)
+    n = n_(0.8)
+    T.add(lp_fast(osc("square", 110, n) + osc("square", 116, n), 2500) * env(n, 0.005, 0.8, s=0.9, hold=0.7), 0, 0.7)
+    return T.master(drive=1.6, fade_in=0, fade_out=0.05)
+
+
+def fx_notificacion():
+    T = sfx(1.0)
+    for i, m in enumerate((84, 91)):
+        n = n_(0.6)
+        T.add(np.sin(2 * np.pi * hz(m) * ts(n)) * np.exp(-ts(n) * 6), i * 0.12, 0.6)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.1)
+
+
+def fx_laser():
+    T = sfx(0.6)
+    n = n_(0.4); t = ts(n)
+    f = 2400 * np.exp(-t * 9) + 150
+    T.add(np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.5 * env(n, 0.001, 0.25), 0, 0.8)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.05)
+
+
+def fx_camara():
+    T = sfx(0.6)
+    for t in (0, 0.09):
+        n = n_(0.06)
+        T.add(hp_fast(rng.normal(size=n), 2000) * env(n, 0.001, 0.015), t, 0.8)
+    T.add(np.sin(2 * np.pi * 1800 * ts(n_(0.03))) * env(n_(0.03), 0.001, 0.008), 0.005, 0.3)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.05)
+
+
+def fx_reverse():
+    T = sfx(2.0)
+    n = n_(1.8)
+    x = hp_fast(rng.normal(size=n), 4000) * np.exp(-ts(n) * 2.2)
+    T.add(x[::-1] * 0.8, 0, 1)
+    T.add(kick(140, 45, 0.3), 1.8, 0.6)
+    return T.master(drive=1.3, fade_in=0, fade_out=0.15)
+
+
+def fx_tictac():
+    T = sfx(2.2)
+    for i in range(4):
+        n = n_(0.03)
+        T.add(hp_fast(rng.normal(size=n), 2500 if i % 2 else 3500) * env(n, 0.0005, 0.006), i * 0.5, 0.9, 0.4 if i % 2 else -0.4)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.1)
+
+
+def fx_boing():
+    T = sfx(1.0)
+    n = n_(0.8); t = ts(n)
+    f = 180 + 120 * np.sin(2 * np.pi * 9 * t) * np.exp(-t * 3) + 300 * np.exp(-t * 6)
+    T.add(np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.002, 0.4), 0, 1)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.1)
+
+
 SOUNDS = {
     "impacto": ("Impacto épico", fx_impacto),
     "boom": ("Boom cinematográfico", fx_boom),
@@ -518,6 +860,18 @@ SOUNDS = {
     "victoria": ("Victoria", fx_victoria),
     "ding": ("Ding", fx_ding),
     "scratch": ("Disco rayado", fx_record_scratch),
+    "pop": ("Pop", fx_pop),
+    "aplausos": ("Aplausos", fx_aplausos),
+    "redoble": ("Redoble", fx_redoble),
+    "bocina": ("Bocina", fx_bocina),
+    "cash": ("Caja registradora", fx_cash),
+    "buzzer": ("Error", fx_buzzer),
+    "notificacion": ("Notificación", fx_notificacion),
+    "laser": ("Láser", fx_laser),
+    "camara": ("Cámara", fx_camara),
+    "reverse": ("Reversa + golpe", fx_reverse),
+    "tictac": ("Tic tac", fx_tictac),
+    "boing": ("Boing", fx_boing),
 }
 
 

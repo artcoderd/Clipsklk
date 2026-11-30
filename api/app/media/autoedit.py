@@ -234,6 +234,132 @@ def plan(transcript: dict | None, analysis: dict | None, duration: float, starts
             first = next((k[0] for k in keeps if k[0] >= bounds[i] - 0.01), None)
             if first is not None and first < bounds[i + 1]:
                 sounds.append({"id": f"join{i}", "library_id": "builtin:sound/whoosh", "t": first, "volume": 0.7})
+    if opts.get("moment_sfx"):
+        sounds += moment_sounds(analysis, keeps, starts[1:], opts["moment_sfx"])
     return {"trim": [0.0, round(duration, 3)], "cuts": cuts, "texts": texts, "images": [], "sounds": sounds,
             "markers": [{"id": f"part{i}", "t": s, "label": f"Clip {i + 1}"} for i, s in enumerate(starts)],
             "music": None, "_hook": hook}
+
+
+# ---------------------------------------------------------------- automatic mode
+# Templates (same keys as the web's Templates.tsx): subtitle style, frame, music,
+# start sound, and the effect put on big moments.
+TEMPLATES = {
+    "gamer": ("Gamer", "preset:gamer", "gamer", "gaming", "glitch", {"scream": "boom", "laugh": "pop"}),
+    "podcast": ("Podcast", "preset:podcast", "podcast", "lofi", "whoosh", {"laugh": "pop"}),
+    "noticias": ("Noticias", "preset:titular", "noticias", "suspenso", "impacto", {"scream": "impacto"}),
+    "epico": ("Épico", "preset:impacto", "fuego", "epico", "boom", {"scream": "boom", "laugh": "pop"}),
+    "divertido": ("Divertido", "preset:comic", "comic", "divertido", "ding", {"laugh": "boing", "scream": "bocina"}),
+    "fiesta": ("Fiesta", "preset:neon", "glitch", "reggaeton", "bocina", {"scream": "bocina", "laugh": "pop"}),
+    "motivacion": ("Motivación", "preset:impacto", "dorado", "cinematico", "riser", {"scream": "impacto"}),
+    "romantico": ("Romántico", "preset:minimal", "corazones", "piano", "notificacion", {}),
+    "retro": ("Retro", "preset:retro", "retrotv", "synthwave", "scratch", {"laugh": "boing"}),
+    "hiphop": ("Hip hop", "preset:pro", "glitch", "hiphop", "scratch", {"scream": "boom"}),
+    "historia": ("Historia", "preset:clasico", "historia", "deephouse", "pop", {"laugh": "pop"}),
+}
+KEYWORDS = {
+    "gamer": r"\b(juego|jugar|jugando|partida|gg|kill|nivel|boss|minecraft|fortnite|valorant|free ?fire|gta|"
+             r"stream|gané|perdí|ranked|clutch|headshot|lag|skin|server|game)\b",
+    "noticias": r"\b(noticia|noticias|gobierno|presidente|última hora|según|informó|país|ciudad|policía|"
+                r"elecciones|economía|precio|ley|reportan|news)\b",
+    "motivacion": r"\b(sueño|sueños|éxito|lograr|logré|disciplina|meta|metas|nunca te rindas|trabajo duro|"
+                  r"mentalidad|millonario|negocio|emprender|dinero|ganar|vida|motivación)\b",
+    "romantico": r"\b(amor|te quiero|te amo|corazón|novia|novio|pareja|beso|enamorad\w*|cita|boda)\b",
+    "divertido": r"\b(ja(ja)+|jeje|chiste|broma|risa|xd|lol|qué risa|me muero)\b",
+    "fiesta": r"\b(fiesta|baile|bailar|bailando|perreo|discoteca|party|dj|tragos|reggaet[oó]n)\b",
+    "podcast": r"\b(podcast|entrevista|episodio|invitado|pregunta|opinión|historia|cuéntame|tema)\b",
+}
+
+
+def _mean(xs) -> float:
+    xs = list(xs)
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def decide(transcript: dict | None, analysis: dict | None, duration: float, starts: list[float]) -> dict:
+    """Looks at the video (speech, laughs, screams, energy, topic) and picks the
+    template, music, pace, length and effects. Returns render + option overrides
+    and the reasons, in words, to show the user."""
+    words = _words(transcript)
+    spoken = sum(b - a for a, b, _ in words)
+    speech = spoken / max(1.0, duration)
+    wps = len(words) / max(1.0, spoken)
+    a = analysis or {}
+    laugh = _mean(v > 0.5 for v in a.get("laugh", []))
+    scream = _mean(v > 0.5 for v in a.get("scream", []))
+    energy = _mean(a.get("volume", []))
+    loud = [v for v in a.get("loudness_db", []) if v > -70]
+    level = _mean(loud) if loud else -40.0
+    text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", [])).lower()
+
+    score = {k: 0.0 for k in TEMPLATES}
+    why: dict[str, list[str]] = {k: [] for k in TEMPLATES}
+    for key, rx in KEYWORDS.items():
+        hits = len(re.findall(rx, text))
+        if hits:
+            score[key] += min(3.0, hits * 0.6)
+            why[key].append(f"se habla de temas de {TEMPLATES[key][0].lower()}")
+    if laugh > 0.04:
+        score["divertido"] += 2 + laugh * 20
+        why["divertido"].append("hay muchas risas")
+    if scream > 0.03 or energy > 0.35:
+        for k in ("gamer", "epico"):
+            score[k] += 1.5 + scream * 15
+            why[k].append("hay gritos y mucha energía")
+    if speech > 0.6 and energy < 0.2 and scream < 0.02:
+        score["podcast"] += 2
+        why["podcast"].append("es sobre todo conversación tranquila")
+    if speech < 0.15:
+        score["fiesta" if energy > 0.25 else "historia"] += 2
+        why["fiesta" if energy > 0.25 else "historia"].append("casi no se habla: lo montamos con ritmo")
+    score["epico"] += 0.5            # a good default for anything
+    key = max(score, key=score.get)
+    name, style, frame, music, sound, moment = TEMPLATES[key]
+    reasons = why[key] or ["es el estilo que mejor encaja con tu video"]
+
+    # Music: none when the video already has music and no talk (we'd clash with it)
+    has_music = speech < 0.15 and level > -24 and _mean(a.get("silence", [])) < 0.05
+    music_id = None if has_music else f"builtin:music/{music}"
+    if has_music:
+        reasons.append("tu video ya tiene música: la dejamos")
+    pace = "fast" if (wps > 3.2 or key in ("gamer", "fiesta", "divertido", "hiphop")) else \
+        "calm" if key in ("romantico",) else "normal"
+    # Length: short platforms like 30-60 s; keep it all when it's already short
+    keep_est = spoken * 1.15 if speech >= 0.15 else duration
+    target = None if keep_est <= 70 else (45 if pace == "fast" else 60)
+    return {
+        "template": key, "name": name, "reasons": reasons,
+        "render": {"style_id": style, "frame_id": f"builtin:frame/{frame}", "music_id": music_id,
+                   "intro_sound_id": f"builtin:sound/{sound}", "subtitles": speech >= 0.05,
+                   "framing": FRAMING[pace], "music_volume": 0.12 if speech > 0.3 else 0.3},
+        "options": {"pace": pace, "target_seconds": target, "remove_silences": not has_music, "hook": "auto",
+                    "whoosh": len(starts) > 1, "zoom": True, "moment_sfx": moment},
+        "stats": {"speech": round(speech, 2), "laughs": round(laugh, 3), "screams": round(scream, 3),
+                  "energy": round(energy, 2), "words_per_second": round(wps, 2)},
+    }
+
+
+def moment_sounds(analysis: dict | None, keeps: list[list[float]], joins: list[float], effects: dict,
+                  limit: int = 5) -> list[dict]:
+    """Sound effects on the strongest laughs/screams that stay in the edit."""
+    if not analysis or not effects:
+        return []
+    found = []
+    for kind in ("laugh", "scream"):
+        if kind not in effects:
+            continue
+        sig = analysis.get(kind) or []
+        for s, v in enumerate(sig):
+            if v < 0.6 or (s > 0 and sig[s - 1] >= 0.6):      # first second of each event
+                continue
+            t = float(s)
+            if not any(a <= t < b - 0.3 for a, b in keeps) or any(abs(t - j) < 2 for j in joins):
+                continue
+            found.append((v, t, effects[kind]))
+    out, used = [], []
+    for v, t, fx in sorted(found, reverse=True):
+        if len(out) >= limit or any(abs(t - u) < 8 for u in used):
+            continue
+        used.append(t)
+        out.append({"id": f"fx{len(out)}", "library_id": f"builtin:sound/{fx}", "t": t, "volume": 0.8})
+    return sorted(out, key=lambda x: x["t"])

@@ -96,3 +96,58 @@ def test_auto_editor_rejects_bad_input(client):
     assert r.json()["detail"] == "unsupported_file_type"
     many = [("files", (f"v{i}.mp4", b"x", "video/mp4")) for i in range(11)]
     assert client.post("/jobs/auto", files=many).json()["detail"] == "auto_parts"
+
+
+def _tr(text_words, seconds=40.0):
+    segs, t = [], 0.0
+    while t < seconds - 4:
+        words = [{"start": t + i * 0.4, "end": t + i * 0.4 + 0.3, "word": w} for i, w in enumerate(text_words)]
+        segs.append({"start": t, "end": words[-1]["end"], "text": " ".join(text_words), "words": words})
+        t += 4.0
+    return {"language": "es", "segments": segs}
+
+
+def test_automatic_mode_reads_the_video():
+    n = 40
+    quiet = {"volume": [0.1] * n, "laugh": [0.0] * n, "scream": [0.0] * n, "loudness_db": [-25.0] * n, "silence": [False] * n}
+    gamer = autoedit.decide(_tr("gg esa partida la gané con un headshot".split()), quiet, 40.0, [0.0])
+    assert gamer["template"] == "gamer" and gamer["render"]["music_id"] == "builtin:music/gaming"
+    assert gamer["options"]["pace"] == "fast" and gamer["reasons"]
+    laughs = dict(quiet, laugh=[0.9 if 10 <= s < 16 or 25 <= s < 30 else 0.0 for s in range(n)])
+    funny = autoedit.decide(_tr("y entonces le dije que no".split()), laughs, 40.0, [0.0, 20.0])
+    assert funny["template"] == "divertido" and "risas" in " ".join(funny["reasons"])
+    assert funny["options"]["whoosh"] is True and funny["options"]["moment_sfx"]["laugh"] == "boing"
+    # effects land on the laughs that stay in the edit, not too close together
+    sfx = autoedit.moment_sounds(laughs, [[0.0, 40.0]], [20.0], {"laugh": "boing"})
+    assert [s["t"] for s in sfx] == [10.0, 25.0] and sfx[0]["library_id"] == "builtin:sound/boing"
+    love = autoedit.decide(_tr("te amo mi amor eres mi corazón".split()), quiet, 40.0, [0.0])
+    assert love["template"] == "romantico" and love["render"]["frame_id"] == "builtin:frame/corazones"
+    # a music video without talk keeps its own music
+    song = dict(quiet, loudness_db=[-12.0] * n, volume=[0.4] * n)
+    mv = autoedit.decide({"segments": []}, song, 40.0, [0.0])
+    assert mv["render"]["music_id"] is None and mv["options"]["remove_silences"] is False
+    for t in autoedit.TEMPLATES.values():                     # every template points at real files
+        from app import builtin_assets
+        for kind, key in (("frame", t[2]), ("music", t[3]), ("sound", t[4]), *(("sound", v) for v in t[5].values())):
+            assert builtin_assets.parse(f"builtin:{kind}/{key}"), (kind, key)
+
+
+def test_auto_editor_automatic_mode_end_to_end(client, parts, monkeypatch):
+    import json
+    monkeypatch.setattr(tasks, "transcribe", lambda a, d, on_progress=None, language=None:
+                        _tr("gg esa partida la gané con un headshot".split(), d))
+    monkeypatch.setattr(tasks, "analyze_video", lambda *a, **k: {"fps": 4, "size": [1920, 1080], "samples": [],
+                                                                  "track_person": {}, "people": []})
+    make_user("auto3@x.com")
+    login(client, "auto3@x.com")
+    a, b = parts
+    files = [("files", ("a.mp4", a.read_bytes(), "video/mp4")), ("files", ("b.mp4", b.read_bytes(), "video/mp4"))]
+    job = client.post("/jobs/auto", files=files, data={"options": json.dumps({"auto": True})}).json()
+    tasks.process_job.run(job["id"])
+    job = client.get(f"/jobs/{job['id']}").json()
+    assert job["status"] == "done", job
+    ch = job["auto_edit"]["choices"]
+    assert ch["template"] == "gamer" and ch["reasons"] and "speech" in ch["stats"]
+    assert job["render"]["frame_id"] == "builtin:frame/gamer" and job["render"]["framing"] == "zoom"
+    clip = client.get(f"/jobs/{job['id']}/clips").json()[0]
+    assert clip["render_status"] == "ready" and clip["render"]["music_id"] == "builtin:music/gaming"

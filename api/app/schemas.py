@@ -416,6 +416,7 @@ class PublishIn(BaseModel):
 
 
 class AutoEditOptions(BaseModel):
+    auto: bool = False       # Clipeo watches the video and chooses everything itself
     pace: Literal["calm", "normal", "fast"] = "normal"
     target_seconds: int | None = Field(default=60, ge=10, le=600)    # None = keep everything
     remove_silences: bool = True

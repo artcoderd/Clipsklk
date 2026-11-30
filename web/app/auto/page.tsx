@@ -41,7 +41,7 @@ export default function AutoEditorPage() {
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [render, setRender] = useState<RenderOptions>(() => applyTemplate(DEFAULT_RENDER, "epico"));
-  const [opts, setOpts] = useState<AutoEditOptions>({ pace: "normal", target_seconds: 60, remove_silences: true, hook: "auto",
+  const [opts, setOpts] = useState<AutoEditOptions>({ auto: true, pace: "normal", target_seconds: 60, remove_silences: true, hook: "auto",
                                                        hook_text: "", whoosh: true, zoom: true });
   const [brand, setBrand] = useState(false);
   const [pct, setPct] = useState<number | null>(null);
@@ -140,9 +140,38 @@ export default function AutoEditorPage() {
             )}
           </Card>
 
-          <Card className="space-y-4">
+          <Card className="space-y-3">
             <h2 className="flex items-center gap-2 font-bold">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-sm">2</span>
+              ¿Quién elige el estilo?
+            </h2>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup">
+              <button type="button" role="radio" aria-checked={opts.auto} onClick={() => set({ auto: true })}
+                      className={`rounded-2xl p-3 text-left ${opts.auto ? "bg-gradient-to-br from-violet-500 to-pink-500 text-white shadow-lg shadow-pink-500/20" : "bg-white/8 text-white/75"}`}>
+                <b className="block text-base">✨ Automático</b>
+                <span className="text-xs opacity-85">Clipeo mira tu video y elige todo</span>
+              </button>
+              <button type="button" role="radio" aria-checked={!opts.auto} onClick={() => set({ auto: false })}
+                      className={`rounded-2xl p-3 text-left ${!opts.auto ? "bg-white text-black" : "bg-white/8 text-white/75"}`}>
+                <b className="block text-base">🎛️ Yo elijo</b>
+                <span className="text-xs opacity-70">plantilla, música, ritmo y duración</span>
+              </button>
+            </div>
+            {opts.auto && (
+              <ul className="space-y-1.5 rounded-2xl bg-black/20 p-4 text-sm text-white/75">
+                <li>👂 Escucha si hay conversación, risas, gritos o música</li>
+                <li>🧠 Entiende de qué trata (juegos, noticias, humor, amor, fiesta, motivación…)</li>
+                <li>🎨 Elige la plantilla: letra, marco, música y sonido de entrada</li>
+                <li>✂️ Decide el ritmo y la duración, y quita los silencios</li>
+                <li>💥 Pone efectos de sonido en los mejores momentos y un título de gancho</li>
+              </ul>
+            )}
+          </Card>
+
+          {!opts.auto && (
+          <Card className="space-y-4">
+            <h2 className="flex items-center gap-2 font-bold">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-white/15 text-sm">🎨</span>
               Elige el estilo
             </h2>
             <TemplatePicker value={render} onChange={setRender} />
@@ -154,13 +183,17 @@ export default function AutoEditorPage() {
             </button>
             {brand && <BrandKit value={render} onChange={setRender} lib={library} />}
           </Card>
+          )}
         </div>
 
         <Card className="h-fit space-y-5">
           <h2 className="flex items-center gap-2 font-bold">
             <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-sm">3</span>
-            ¿Cómo lo quieres?
+            {opts.auto ? "¡Listo para editar!" : "¿Cómo lo quieres?"}
           </h2>
+          {opts.auto ? (
+            <p className="text-sm text-white/65">Sube tus clips y toca el botón. Clipeo hace todo solo y al final te dice qué eligió y por qué. Después puedes retocarlo.</p>
+          ) : (<>
           <div>
             <p className="mb-2 text-sm text-white/70">Duración del video final</p>
             <div className="flex flex-wrap gap-2">
@@ -203,6 +236,7 @@ export default function AutoEditorPage() {
             {opts.hook === "auto" && <p className="mt-1 text-xs text-white/40">Usamos la frase más fuerte de tu video como gancho.</p>}
           </div>
 
+          </>)}
           {pct !== null && (
             <div className="space-y-1">
               <ProgressBar value={pct} />

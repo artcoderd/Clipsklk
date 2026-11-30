@@ -193,6 +193,15 @@ export default function JobPage() {
                 {JOB_ERRORS[job.error] ?? JOB_ERRORS.processing_failed}
               </p>
             )}
+            {job.auto_edit?.choices && (
+              <div className="rounded-2xl bg-gradient-to-br from-violet-500/20 to-pink-500/15 p-4 text-sm">
+                <p className="mb-1 font-semibold">{`✨ Clipeo eligió el estilo «${job.auto_edit.choices.name}»`}</p>
+                <ul className="list-disc space-y-0.5 pl-5 text-white/75">
+                  {job.auto_edit.choices.reasons.map((r) => <li key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</li>)}
+                  <li>{`Ritmo ${({ calm: "tranquilo", normal: "normal", fast: "rápido" } as const)[job.auto_edit.options.pace]}, ${job.auto_edit.options.target_seconds ? `unos ${job.auto_edit.options.target_seconds} segundos` : "todo lo bueno del video"}`}</li>
+                </ul>
+              </div>
+            )}
             {job.status === "done" && job.auto_edit && (
               <p className="text-sm text-white/60">
                 Tu video está listo abajo. Toca «✂️ Editar» para ajustar cortes, textos o música, o <Link href="/auto" className="underline">haz otro</Link>.
