@@ -24,3 +24,7 @@ and section titles. The demo video was really processed by Clipeo (38 s, shown a
 Source: `source/recorrido/` — `story.py` + `podcast.html`/`pframes.js` make the sample podcast video,
 `rec.js` records the walkthrough against a local demo copy (CDP screencast), `make.js` draws the
 graphics, `build.py` cuts, speeds up, adds narration (`lines.json`) and music.
+
+## clipeo-recorrido-30s.mp4
+30 s cut of the real walkthrough (create → processing x12 → clips → live → publish), shorter
+narration by Tony (`source/recorrido/lines30.json`, `build30.py`).
