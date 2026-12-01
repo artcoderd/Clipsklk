@@ -65,9 +65,10 @@ def create_invitation(data: InvitationCreateIn, request: Request,
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "cannot_invite_owner")
     if data.role == Role.admin and admin.role != Role.owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "owner_only")
-    email = data.email.lower()
-    if db.scalar(select(User.id).where(User.email == email)):
+    email = data.email.lower() if data.email else None
+    if email and db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "email_taken")
+    max_uses = 1 if email or data.role == Role.admin else data.max_uses   # admin access: never a shared link
     plan_id = data.plan_id if data.plan_id and data.plan_id != "free" and data.months > 0 else None
     if (plan_id or data.minutes) and admin.role != Role.owner:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "owner_only")   # gifts cost money: owner only
@@ -75,19 +76,20 @@ def create_invitation(data: InvitationCreateIn, request: Request,
         raise HTTPException(status.HTTP_404_NOT_FOUND, "plan_not_found")
 
     s = get_settings()
+    days = data.expires_days or s.invitation_ttl_days
     raw, token_hash = new_invitation_token()
     inv = Invitation(email=email, role=data.role, token_hash=token_hash, invited_by_id=admin.id,
-                     expires_at=datetime.now(timezone.utc) + timedelta(days=s.invitation_ttl_days),
+                     expires_at=datetime.now(timezone.utc) + timedelta(days=days), max_uses=max_uses,
                      gift_plan_id=plan_id, gift_months=data.months if plan_id else 0, gift_minutes=data.minutes)
     db.add(inv)
     db.flush()
-    activity.log(db, "invitation_created", admin.id, request, email=email, role=data.role.value,
+    activity.log(db, "invitation_created", admin.id, request, email=email or "link", role=data.role.value, max_uses=max_uses,
                  plan=plan_id, months=inv.gift_months, minutes=inv.gift_minutes)
     db.commit()
     base = s.web_url_es if data.region == "es" and s.web_url_es else s.web_url
     link = f"{base.rstrip('/')}/register?token={raw}"
     gift = _gift_text(db, inv)
-    sent = mailer.invitation(email, link, s.invitation_ttl_days, gift) if data.send_email else False
+    sent = mailer.invitation(email, link, days, gift) if email and data.send_email else False
     return InvitationCreatedOut(**InvitationOut.model_validate(inv).model_dump(), link=link, emailed=sent)
 
 
@@ -110,7 +112,7 @@ def revoke_invitation(inv_id: uuid.UUID, request: Request, admin: User = Depends
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     if inv.used_at is None and inv.revoked_at is None:
         inv.revoked_at = datetime.now(timezone.utc)
-        activity.log(db, "invitation_revoked", admin.id, request, email=inv.email)
+        activity.log(db, "invitation_revoked", admin.id, request, email=inv.email or "link")
         db.commit()
 
 

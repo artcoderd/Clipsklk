@@ -127,3 +127,24 @@ def test_only_owner_gives_gifts(client):
     r = client.post("/admin/invitations", json={"email": "g@x.com", "minutes": 100})
     assert r.status_code == 403
     assert client.post("/admin/invitations", json={"email": "g@x.com"}).status_code == 201
+
+
+def test_open_invitation_link_for_several_people(client):
+    owner_client(client)
+    r = client.post("/admin/invitations", json={"max_uses": 2, "expires_days": 30, "minutes": 50})
+    assert r.status_code == 201
+    body = r.json()
+    assert body["email"] is None and body["max_uses"] == 2 and body["emailed"] is False
+    token = body["link"].split("token=")[1]
+    client.post("/auth/logout")
+    client.cookies.clear()
+
+    assert client.get(f"/auth/invitations/{token}").json()["email"] is None
+    for i, mail in enumerate(["a1@x.com", "a2@x.com"]):
+        r = client.post("/auth/register", json={"email": mail, "password": PASSWORD, "invitation_token": token})
+        assert r.status_code == 201, r.text
+        assert client.get("/billing/me").json()["left"] >= 50     # each person gets the gift
+        client.post("/auth/logout")
+        client.cookies.clear()
+    full = client.post("/auth/register", json={"email": "a3@x.com", "password": PASSWORD, "invitation_token": token})
+    assert full.json()["detail"] == "invitation_invalid"

@@ -13,8 +13,10 @@ import { useMe } from "@/lib/useMe";
 
 type Invitation = {
   id: string;
-  email: string;
+  email: string | null;
   role: Role;
+  max_uses?: number;
+  uses?: number;
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
@@ -109,6 +111,10 @@ export default function AdminPage() {
   const [esUrl, setEsUrl] = useState<string | null>(null);
   const [plans, setPlans] = useState<{ id: string; name: string }[]>([]);
   const [giftPlan, setGiftPlan] = useState("");
+  const [byLink, setByLink] = useState(false);
+  const [maxUses, setMaxUses] = useState(1);
+  const [days, setDays] = useState(7);
+  const [linkInfo, setLinkInfo] = useState("");
   const [giftMonths, setGiftMonths] = useState(1);
   const [giftMinutes, setGiftMinutes] = useState(0);
   const [newLink, setNewLink] = useState("");
@@ -149,8 +155,9 @@ export default function AdminPage() {
     setError("");
     try {
       const inv = await api<Invitation>("/admin/invitations", { method: "POST", json: {
-        email, role, region, plan_id: giftPlan || null, months: giftPlan ? giftMonths : 0, minutes: giftMinutes } });
+        email: byLink ? null : email, max_uses: byLink ? maxUses : 1, expires_days: days, role, region, plan_id: giftPlan || null, months: giftPlan ? giftMonths : 0, minutes: giftMinutes } });
       setNewLink(inv.link ?? "");
+      setLinkInfo(`${byLink ? (maxUses === 1 ? "Enlace para 1 persona" : `Enlace para ${maxUses} personas`) : "Enlace de un solo uso"} · caduca en ${days} días`);
       setEmailed(!!inv.emailed);
       setEmail("");
       setGiftPlan("");
@@ -227,9 +234,33 @@ export default function AdminPage() {
 
       <Card className="mb-6 space-y-4">
         <h2 className="text-lg font-semibold">Invitar a alguien</h2>
-        <form onSubmit={invite} className="space-y-3 sm:flex sm:items-end sm:gap-3 sm:space-y-0">
-          <div className="flex-1">
-            <Field label="Correo" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <form onSubmit={invite} className="space-y-3">
+          <div className="space-y-3 sm:flex sm:items-end sm:gap-3 sm:space-y-0">
+          <div className="flex-1 space-y-2">
+            <div className="flex gap-2 text-sm">
+              {([[false, "✉️ Con su correo"], [true, "🔗 Solo enlace"]] as const).map(([v, l]) => (
+                <button key={l} type="button" onClick={() => setByLink(v)} aria-pressed={byLink === v}
+                  className={`min-h-10 flex-1 rounded-xl px-3 ${byLink === v ? "accent-gradient text-white" : "bg-white/8 text-white/70"}`}>{l}</button>
+              ))}
+            </div>
+            {byLink ? (
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1.5">
+                  <span className="text-sm text-white/70">¿Cuántas personas?</span>
+                  <select className="input-glass" value={maxUses} onChange={(e) => setMaxUses(Number(e.target.value))}>
+                    {[1, 2, 3, 5, 10, 20, 50, 100].map((n) => <option key={n} value={n}>{n === 1 ? "1 persona" : `${n} personas`}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm text-white/70">Caduca en</span>
+                  <select className="input-glass" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                    {[1, 3, 7, 15, 30, 60, 90].map((n) => <option key={n} value={n}>{n === 1 ? "1 día" : `${n} días`}</option>)}
+                  </select>
+                </label>
+              </div>
+            ) : (
+              <Field label="Correo" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            )}
           </div>
           {isOwner && (
             <label className="block space-y-1.5">
@@ -249,48 +280,49 @@ export default function AdminPage() {
               </select>
             </label>
           )}
-          <Button type="submit" className="w-full sm:w-auto">Invitar</Button>
-        </form>
-        {isOwner && (
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-            <p className="text-sm font-semibold">🎁 Regalo con la invitación (opcional)</p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block space-y-1.5">
-                <span className="text-sm text-white/70">Plan</span>
-                <select className="input-glass" value={giftPlan} onChange={(e) => setGiftPlan(e.target.value)}>
-                  <option value="">Sin plan (gratis)</option>
-                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </label>
-              <label className="block space-y-1.5">
-                <span className="text-sm text-white/70">Meses</span>
-                <select className="input-glass" value={giftMonths} disabled={!giftPlan}
-                  onChange={(e) => setGiftMonths(Number(e.target.value))}>
-                  {[1, 2, 3, 4, 5, 6, 9, 12, 18, 24].map((m) => <option key={m} value={m}>{m === 1 ? "1 mes" : `${m} meses`}</option>)}
-                </select>
-              </label>
-              <label className="block space-y-1.5">
-                <span className="text-sm text-white/70">Minutos extra (créditos)</span>
-                <input className="input-glass" type="number" min={0} max={100000} step={10} inputMode="numeric"
-                  value={giftMinutes || ""} placeholder="0"
-                  onChange={(e) => setGiftMinutes(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))} />
-              </label>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {[60, 120, 300, 600, 1000].map((n) => (
-                <button key={n} type="button" onClick={() => setGiftMinutes(n)}
-                  className={`rounded-full px-3 py-1 text-xs ${giftMinutes === n ? "bg-fuchsia-500 text-white" : "bg-white/10 text-white/70"}`}>
-                  {`+${n} min`}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-white/50">Se activa solo cuando la persona crea su cuenta con el enlace. El plan dura los meses que elijas y luego vuelve a gratis.</p>
           </div>
-        )}
+          {isOwner && (
+            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-sm font-semibold">🎁 Regalo con la invitación (opcional)</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block space-y-1.5">
+                  <span className="text-sm text-white/70">Plan</span>
+                  <select className="input-glass" value={giftPlan} onChange={(e) => setGiftPlan(e.target.value)}>
+                    <option value="">Sin plan (gratis)</option>
+                    {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm text-white/70">Meses</span>
+                  <select className="input-glass" value={giftMonths} disabled={!giftPlan}
+                    onChange={(e) => setGiftMonths(Number(e.target.value))}>
+                    {[1, 2, 3, 4, 5, 6, 9, 12, 18, 24].map((m) => <option key={m} value={m}>{m === 1 ? "1 mes" : `${m} meses`}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm text-white/70">Minutos extra (créditos)</span>
+                  <input className="input-glass" type="number" min={0} max={100000} step={10} inputMode="numeric"
+                    value={giftMinutes || ""} placeholder="0"
+                    onChange={(e) => setGiftMinutes(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))} />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[60, 120, 300, 600, 1000].map((n) => (
+                  <button key={n} type="button" onClick={() => setGiftMinutes(n)}
+                    className={`rounded-full px-3 py-1 text-xs ${giftMinutes === n ? "bg-fuchsia-500 text-white" : "bg-white/10 text-white/70"}`}>
+                    {`+${n} min`}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-white/50">Se activa solo cuando la persona crea su cuenta con el enlace. El plan dura los meses que elijas y luego vuelve a gratis.</p>
+            </div>
+          )}
+          <Button type="submit" className="w-full">{byLink ? "Crear enlace" : "Invitar"}</Button>
+        </form>
         {newLink && (
           <div className="space-y-2 rounded-2xl bg-emerald-500/10 p-3">
             <p className="text-sm text-emerald-200">
-              {emailed ? "Le enviamos la invitación por correo. También puedes copiar el enlace" : "Enlace de un solo uso (caduca en 7 días). Cópialo y envíalo"}:
+              {emailed ? "Le enviamos la invitación por correo. También puedes copiar el enlace" : `${linkInfo}. Cópialo y envíalo por WhatsApp o redes`}:
             </p>
             <div className="flex gap-2">
               <input readOnly value={newLink} className="input-glass font-mono !text-xs" onFocus={(e) => e.target.select()} />
@@ -306,7 +338,7 @@ export default function AdminPage() {
             {invites.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-2 py-2">
                 <span className="min-w-0 truncate">
-                  {i.email} <span className="text-white/40">· {ROLE_LABEL[i.role]}</span>
+                  {i.email ?? `🔗 Enlace abierto · ${i.uses ?? 0}/${i.max_uses ?? 1} ${(i.max_uses ?? 1) === 1 ? "uso" : "usos"}`} <span className="text-white/40">· {ROLE_LABEL[i.role]}</span>
                   {(i.gift_plan_id || !!i.gift_minutes) && (
                     <span className="block text-xs text-emerald-300/80">
                       {`🎁 ${[i.gift_plan_id ? `${plans.find((p) => p.id === i.gift_plan_id)?.name ?? i.gift_plan_id} · ${i.gift_months} ${i.gift_months === 1 ? "mes" : "meses"}` : "",

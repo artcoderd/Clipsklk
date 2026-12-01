@@ -318,6 +318,7 @@ export const EN: Record<string, string> = {
   // --- Admin --------------------------------------------------------------------------------------------------------
   "Panel de administración": "Admin panel", "Usuarios": "Users", "Trabajos activos": "Active jobs", "Trabajos totales": "Total jobs",
   "🎁 Regalo con la invitación (opcional)": "🎁 Gift with the invitation (optional)", "Sin plan (gratis)": "No plan (free)", "Minutos extra (créditos)": "Extra minutes (credits)", "1 mes": "1 month", "Se activa solo cuando la persona crea su cuenta con el enlace. El plan dura los meses que elijas y luego vuelve a gratis.": "It turns on only when the person creates their account with the link. The plan lasts the months you choose and then goes back to free.",
+  "✉️ Con su correo": "✉️ With their email", "🔗 Solo enlace": "🔗 Link only", "¿Cuántas personas?": "How many people?", "Caduca en": "Expires in", "1 persona": "1 person", "1 día": "1 day", "Crear enlace": "Create link",
   "Invitar a alguien": "Invite someone", "Invitar": "Invite", "Rol": "Role", "Usuario": "User", "Administrador": "Admin", "Dueño": "Owner",
   "Actividad reciente": "Recent activity", "Quitar acceso": "Remove access", "Reactivar": "Reactivate", "Revocar": "Revoke",
   "Pendiente": "Pending", "Usada": "Used", "Revocada": "Revoked", "Caducada": "Expired",
@@ -878,4 +879,8 @@ export const EN_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) meses$/, (m) => `${m[1]} months`],
   [/^\+(\d+) min$/, (m) => `+${m[1]} min`],
   [/^🎁 Tu invitación incluye de regalo (.+)\. Se activa al crear tu cuenta\.$/, (m) => `🎁 Your invitation includes a gift: ${m[1].replace(/^el plan /, "the ").replace(/ por (\d+) mes(es)?/, (_x, n) => ` plan for ${n} month${n === "1" ? "" : "s"}`).replace(/ y (\d+) minutos extra/, " and $1 extra minutes").replace(/^(\d+) minutos extra/, "$1 extra minutes")}. It turns on when you create your account.`],
+  [/^(\d+) personas$/, (m) => `${m[1]} people`],
+  [/^(\d+) días$/, (m) => `${m[1]} days`],
+  [/^🔗 Enlace abierto · (\d+)\/(\d+) usos?$/, (m) => `🔗 Open link · ${m[1]}/${m[2]} uses`],
+  [/^(Enlace para 1 persona|Enlace para (\d+) personas|Enlace de un solo uso) · caduca en (\d+) días\. Cópialo y envíalo por WhatsApp o redes$/, (m) => `${m[2] ? `Link for ${m[2]} people` : m[1] === "Enlace para 1 persona" ? "Link for 1 person" : "Single-use link"} · expires in ${m[3]} days. Copy it and send it on WhatsApp or social media`],
 ];

@@ -18,12 +18,14 @@ function RegisterForm() {
   const [busy, setBusy] = useState(false);
   const [inviteOk, setInviteOk] = useState<boolean | null>(token ? null : true);
   const [gift, setGift] = useState("");
+  const [lockedEmail, setLockedEmail] = useState(false);
 
   useEffect(() => {
     if (!token) return;
-    api<{ email: string; gift?: string }>(`/auth/invitations/${encodeURIComponent(token)}`)
+    api<{ email: string | null; gift?: string }>(`/auth/invitations/${encodeURIComponent(token)}`)
       .then((inv) => {
-        setEmail(inv.email);
+        if (inv.email) setEmail(inv.email);
+        setLockedEmail(!!inv.email);
         setGift(inv.gift ?? "");
         setInviteOk(true);
       })
@@ -55,7 +57,7 @@ function RegisterForm() {
           {`🎁 Tu invitación incluye de regalo ${gift}. Se activa al crear tu cuenta.`}
         </p>
       )}
-      <Field label="Correo" type="email" required readOnly={!!token} value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Field label="Correo" type="email" required readOnly={lockedEmail} value={email} onChange={(e) => setEmail(e.target.value)} />
       <Field label="Nombre" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
       <Field label="Contraseña (mínimo 10 caracteres)" type="password" autoComplete="new-password" minLength={10} required value={password} onChange={(e) => setPassword(e.target.value)} />
       <ErrorText>{error}</ErrorText>

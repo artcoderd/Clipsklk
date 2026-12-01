@@ -42,7 +42,8 @@ def _set_session(response: Response, user: User) -> None:
 
 def _valid_invitation(db: Session, token: str) -> Invitation | None:
     inv = db.scalar(select(Invitation).where(Invitation.token_hash == hash_token(token)))
-    if inv is None or inv.used_at or inv.revoked_at or _aware(inv.expires_at) < _now():
+    if inv is None or inv.used_at or inv.revoked_at or _aware(inv.expires_at) < _now() \
+            or (inv.uses or 0) >= (inv.max_uses or 1):
         return None
     return inv
 
@@ -72,7 +73,7 @@ def _apply_gift(db: Session, inv: Invitation, user: User) -> None:
         sub.plan_id, sub.source, sub.status = inv.gift_plan_id, "manual", "active"
         sub.period_start, sub.period_end = now, period_after(now, inv.gift_months)
     if inv.gift_minutes > 0:
-        grant(db, user.id, inv.gift_minutes, "manual", f"invite:{inv.id}", "Regalo de bienvenida")
+        grant(db, user.id, inv.gift_minutes, "manual", f"invite:{inv.id}:{user.id}", "Regalo de bienvenida")
 
 
 @router.post("/register", response_model=UserOut, status_code=201)
@@ -84,7 +85,7 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
         inv = _valid_invitation(db, data.invitation_token)
         if inv is None:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "invitation_invalid")
-        if inv.email.lower() != email:
+        if inv.email and inv.email.lower() != email:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "invitation_email_mismatch")
         role = inv.role if inv.role != Role.owner else Role.user
     elif not signup_open(db):
@@ -96,7 +97,9 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
     user = User(email=email, name=data.name.strip(), password_hash=hash_password(data.password), role=role)
     db.add(user)
     if inv is not None:
-        inv.used_at = _now()
+        inv.uses = (inv.uses or 0) + 1
+        if inv.uses >= (inv.max_uses or 1):
+            inv.used_at = _now()      # all its places are taken
     db.flush()
     if inv is not None:
         _apply_gift(db, inv, user)

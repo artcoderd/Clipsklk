@@ -44,13 +44,15 @@ class TotpCodeIn(BaseModel):
 
 
 class InvitationLookupOut(BaseModel):
-    email: str
+    email: str | None
     expires_at: datetime
     gift: str = ""   # "el plan Pro por 3 meses y 500 minutos extra"
 
 
 class InvitationCreateIn(BaseModel):
-    email: EmailStr
+    email: EmailStr | None = None            # None: an open link, the person writes their own email
+    max_uses: int = Field(default=1, ge=1, le=500)
+    expires_days: int | None = Field(default=None, ge=1, le=90)
     role: Role = Role.user
     send_email: bool = True
     region: Literal["main", "es"] = "main"   # "es": the link uses the Spain entry (es.clipeo.us)
@@ -62,8 +64,10 @@ class InvitationCreateIn(BaseModel):
 class InvitationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
-    email: str
+    email: str | None
     role: Role
+    max_uses: int = 1
+    uses: int = 0
     expires_at: datetime
     used_at: datetime | None
     revoked_at: datetime | None

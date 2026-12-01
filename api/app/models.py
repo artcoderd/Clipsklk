@@ -60,8 +60,11 @@ class Invitation(Base):
     __tablename__ = "invitations"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    email: Mapped[str] = mapped_column(String(320), index=True)
+    # None: an open link anyone can use (up to max_uses people).
+    email: Mapped[str | None] = mapped_column(String(320), index=True, nullable=True)
     role: Mapped[Role] = mapped_column(Enum(Role, name="role"), default=Role.user)
+    max_uses: Mapped[int] = mapped_column(Integer, default=1)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
     # Only the SHA-256 of the token is stored; the raw token lives only in the link.
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     invited_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
