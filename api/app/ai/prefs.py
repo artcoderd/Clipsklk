@@ -3,7 +3,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.ai.providers import configured
+from app.ai.providers import PROVIDERS, configured, server_keys, use_keys
 from app.config import get_settings
 from app.models import AIPrefs, AIUsage
 
@@ -19,12 +19,15 @@ def resolve(db: Session, user_id: uuid.UUID, job_ai: dict | None = None) -> tupl
     job_ai = job_ai or {}
     use = job_ai.get("use_ai")
     use = prefs.use_ai if use is None else bool(use)
-    available = configured()
-    from app.billing import plan_of
     from app.models import User
     user = db.get(User, user_id)
-    if user is not None and not user.is_admin and not plan_of(db, user_id).ai:
-        available = []    # the plan doesn't include AI
+    # Each person uses their own account at the AI provider (their key, their bill).
+    # The server's keys, if any, are only for the owner and admins.
+    keys = user_keys(prefs)
+    if user is not None and user.is_admin:
+        keys = {p: keys.get(p) or server_keys().get(p) for p in PROVIDERS}
+    use_keys(keys)
+    available = configured()
     provider = None
     if use and available:
         for p in (prefs.provider, get_settings().ai_provider, *available):
@@ -41,3 +44,8 @@ def record(db: Session, user_id: uuid.UUID, result, purpose: str) -> None:
     db.add(AIUsage(user_id=user_id, provider=result.provider, model=result.model[:64], purpose=purpose,
                    input_tokens=result.input_tokens, output_tokens=result.output_tokens,
                    cached_tokens=result.cached_tokens))
+
+
+def user_keys(prefs: AIPrefs) -> dict:
+    from app.social.crypto import decrypt
+    return {p: decrypt(v) for p, v in (prefs.keys_enc or {}).items() if p in PROVIDERS and decrypt(v)}

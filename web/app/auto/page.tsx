@@ -224,6 +224,7 @@ export default function AutoEditorPage() {
             <Toggle on={render.subtitles} onChange={(v) => setRender({ ...render, subtitles: v })} label="Subtítulos animados" hint="palabra por palabra, con la letra de la plantilla" />
             <Toggle on={opts.zoom} onChange={(v) => set({ zoom: v })} label="Zoom y movimiento de cámara" hint="sigue a quien habla y acerca en los momentos fuertes" />
             <Toggle on={opts.whoosh} onChange={(v) => set({ whoosh: v })} label="Whoosh entre clips" hint="un efecto de sonido en cada cambio de clip" />
+            <Toggle on={opts.broll !== false} onChange={(v) => set({ broll: v })} label="Tomas de apoyo" hint="clips de stock cuando se mencionan sus palabras" />
           </div>
           <VideoLook value={render} onChange={setRender} />
           <div>

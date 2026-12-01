@@ -39,6 +39,10 @@ export function Shell({ user, children, wide = false }: { user: User | null; chi
             </Link>
           )}
           {user && (
+            <Link href="/cuenta" aria-label="Mi cuenta" title="Mi cuenta"
+                  className={`grid h-10 w-10 place-items-center rounded-xl ${path.startsWith("/cuenta") ? "bg-white/15" : "bg-white/8 hover:bg-white/12"}`}>👤</Link>
+          )}
+          {user && (
             <button onClick={logout} className="rounded-xl px-2 py-2 text-white/60 hover:text-white">
               Salir
             </button>

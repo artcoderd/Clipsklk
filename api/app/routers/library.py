@@ -24,6 +24,8 @@ KINDS = {
     "sound": ({".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg"}, 10),
     # Frame: a transparent PNG drawn over the whole clip (best at 1080x1920).
     "frame": ({".png": "image/png", ".webp": "image/webp"}, 10),
+    # B-roll: stock clips the owner shares; the auto editor shows them when their words are said.
+    "broll": ({".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".m4v": "video/mp4"}, 80),
 }
 MAX_ITEMS = 50
 
@@ -33,7 +35,7 @@ def builtin_items(_: User = Depends(get_current_user), db: Session = Depends(get
     """Clipeo's own frames, songs and sounds, plus the songs the owner shared (everyone can use them)."""
     from app.builtin_assets import listing
     shared = [{"id": str(i.id), "kind": i.kind, "name": i.name, "builtin": True, "shared": True,
-               "moods": [i.mood] if i.mood else [], "group": i.mood}
+               "moods": [i.mood] if i.mood else [], "group": i.mood, "tags": i.tags or []}
               for i in db.scalars(select(LibraryItem).where(LibraryItem.shared.is_(True))
                                   .order_by(LibraryItem.created_at.desc()))]
     return shared + listing()
@@ -81,7 +83,7 @@ def list_items(kind: str | None = None, user: User = Depends(get_current_user), 
 
 @router.post("", response_model=LibraryItemOut, status_code=201)
 def upload_item(request: Request, kind: str = Form(...), file: UploadFile = File(...), name: str = Form(""),
-                shared: bool = Form(False), mood: str = Form(""),
+                shared: bool = Form(False), mood: str = Form(""), tags: str = Form(""),
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if kind not in KINDS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_kind")
@@ -91,8 +93,13 @@ def upload_item(request: Request, kind: str = Form(...), file: UploadFile = File
         from app.models import Role
         if user.role != Role.owner:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "owner_only")
-        if kind not in ("music", "sound") or mood not in (MOODS if kind == "music" else SOUND_GROUPS):
+        if kind == "broll":
+            if not [t for t in tags.split(",") if t.strip()]:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "broll_needs_words")
+        elif kind not in ("music", "sound") or mood not in (MOODS if kind == "music" else SOUND_GROUPS):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_mood")
+    elif kind == "broll":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "owner_only")
     types, max_mb = KINDS[kind]
     filename = PurePath(file.filename or kind).name
     ext = PurePath(filename).suffix.lower()
@@ -108,7 +115,8 @@ def upload_item(request: Request, kind: str = Form(...), file: UploadFile = File
     except StorageError as e:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(e))
     item = LibraryItem(id=item_id, user_id=user.id, kind=kind, name=(name or PurePath(filename).stem)[:120],
-                       storage_key=key, content_type=types[ext], size=size, shared=shared, mood=mood or None)
+                       storage_key=key, content_type=types[ext], size=size, shared=shared, mood=mood or None,
+                       tags=[t.strip().lower()[:30] for t in tags.split(",") if t.strip()][:12] or None)
     db.add(item)
     activity.log(db, "library_upload", user.id, request, kind=kind, name=item.name)
     db.commit()

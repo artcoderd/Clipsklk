@@ -147,6 +147,8 @@ def save_edit(clip_id: uuid.UUID, doc: EditDoc, user: User = Depends(get_current
         _check_library(db, user, sd.library_id, ("sound", "music"))
     if doc.music:
         _check_library(db, user, doc.music.library_id, ("music",))
+    for br in doc.brolls:
+        _check_library(db, user, br.library_id, ("broll",))
 
     def span(x, y):
         """Inside the trim, keeping the item's length (an item placed outside is moved in, not dropped)."""

@@ -119,3 +119,30 @@ def test_transcript_format_and_cues():
 def test_heuristic_caption():
     title, caption, tags = heuristic_caption("¡No lo puedo creer! El podcast de hoy habla de dinero, dinero y dinero.")
     assert title == "¡No lo puedo creer!" and caption.startswith("¡No") and tags[0] == "dinero"
+
+
+def test_each_person_uses_their_own_ai_key(client, monkeypatch):
+    from app.config import get_settings
+    from app.models import Role
+    from tests.conftest import login, make_user
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-ant-server-key-0000000000")
+    make_user("own@x.com")
+    login(client, "own@x.com")
+    assert client.get("/ai/status").json()["available"] == []          # the owner's key isn't theirs
+    assert client.get("/ai/keys").json()["anthropic"]["saved"] is False
+    assert client.put("/ai/keys", json={"provider": "anthropic", "key": "not-a-real-key-123456789"}).status_code == 400
+    r = client.put("/ai/keys", json={"provider": "anthropic", "key": "sk-ant-api03-mykey-abcd1234"}).json()
+    assert r["anthropic"] == {**r["anthropic"], "saved": True, "hint": "…1234"} and "mykey" not in str(r)
+    assert [p["id"] for p in client.get("/ai/status").json()["available"]] == ["anthropic"]
+    from app.db import SessionLocal
+    from app.models import AIPrefs, User
+    db = SessionLocal()
+    uid = db.query(User).filter_by(email="own@x.com").one().id
+    stored = db.get(AIPrefs, uid).keys_enc["anthropic"]
+    db.close()
+    assert "mykey" not in stored                                         # encrypted at rest
+    assert client.delete("/ai/keys/anthropic").json()["anthropic"]["saved"] is False
+    client.cookies.clear()
+    boss = make_user("boss2@x.com", Role.owner, totp=True)
+    login(client, boss.email, boss.totp_secret)
+    assert [p["id"] for p in client.get("/ai/status").json()["available"]] == ["anthropic"]   # owner: server key

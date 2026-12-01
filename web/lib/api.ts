@@ -142,9 +142,9 @@ export const PUB_ERRORS: Record<string, string> = {
 };
 
 export type Style = { id: string; name: string; preset: boolean; config: StyleConfig };
-export type LibraryKind = "logo" | "music" | "image" | "sound" | "frame";
+export type LibraryKind = "logo" | "music" | "image" | "sound" | "frame" | "broll";
 export type LibraryItem = { id: string; kind: LibraryKind; name: string; size?: number; created_at?: string; builtin?: boolean;
-  shared?: boolean; moods?: string[]; group?: string | null; energy?: number;
+  shared?: boolean; moods?: string[]; group?: string | null; energy?: number; tags?: string[];
   fields?: { id: string; label: string; default: string; max: number }[]; color?: string | null };
 export type Person = { id: number; seconds: number };
 
@@ -282,6 +282,9 @@ const MESSAGES: Record<string, string> = {
   unsupported_url: "Ese link no es de YouTube, Twitch, Kick, TikTok o Facebook.",
   unsupported_file_type: "Formato no soportado. Usa MP4, MOV, MKV, WEBM, MP3 o WAV.",
   auto_parts: "Sube de 1 a 10 clips.",
+  broll_needs_words: "Escribe al menos una palabra que active esta toma de apoyo.",
+  bad_ai_key: "Esa clave no tiene el formato correcto. Cópiala completa desde la página del proveedor.",
+  too_many_orders: "Ya tienes varios pedidos pendientes. Te escribimos por WhatsApp.",
   auto_needs_video: "Uno de los archivos no tiene imagen. El editor automático necesita videos.",
   file_too_large: "El archivo es demasiado grande.",
   too_many_active_jobs: "Ya tienes varios trabajos en proceso. Espera a que terminen.",
@@ -439,7 +442,7 @@ export function uploadVideo(
 export type AutoEditOptions = {
   auto: boolean;
   pace: "calm" | "normal" | "fast"; target_seconds: number | null; remove_silences: boolean;
-  hook: "auto" | "custom" | "none"; hook_text: string; whoosh: boolean; zoom: boolean;
+  hook: "auto" | "custom" | "none"; hook_text: string; whoosh: boolean; zoom: boolean; broll?: boolean;
 };
 
 /** Automatic editor: uploads the clips (in order) with the options. */

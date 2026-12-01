@@ -24,7 +24,7 @@ def stats(_: User = Depends(require_admin), db: Session = Depends(get_db)):
     from sqlalchemy import func
 
     from app.config import get_settings
-    from app.models import LiveSession, Publication
+    from app.models import LiveSession, Publication, StoreOrder
     try:
         du = shutil.disk_usage(get_settings().storage_dir)
         disk = {"free_gb": round(du.free / 1e9, 1), "total_gb": round(du.total / 1e9, 1),
@@ -35,6 +35,7 @@ def stats(_: User = Depends(require_admin), db: Session = Depends(get_db)):
         "live_now": db.scalar(select(func.count()).select_from(LiveSession).where(
             LiveSession.status.in_(("starting", "waiting", "recording", "reconnecting")))),
         "scheduled_posts": db.scalar(select(func.count()).select_from(Publication).where(Publication.status == "scheduled")),
+        "pending_orders": db.scalar(select(func.count()).select_from(StoreOrder).where(StoreOrder.status == "pending")),
         "disk": disk,
         "users": db.scalar(select(func.count()).select_from(User)),
         "active_jobs": db.scalar(select(func.count()).select_from(Job)

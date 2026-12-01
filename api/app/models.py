@@ -210,7 +210,23 @@ class LibraryItem(Base):
     # Clipeo's music library: songs the owner uploads for everyone (with a mood).
     shared: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     mood: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    tags: Mapped[list | None] = mapped_column(JSON, nullable=True)       # b-roll: the words it illustrates
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StoreOrder(Base):
+    """Someone tapped «Comprar por WhatsApp»: the owner follows it up in the panel."""
+    __tablename__ = "store_orders"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    product_id: Mapped[str] = mapped_column(String(40))
+    product_name: Mapped[str] = mapped_column(String(80))
+    price: Mapped[str] = mapped_column(String(40), default="")
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)   # pending | paid | delivered | canceled
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class UserTemplate(Base):
@@ -285,6 +301,8 @@ class AIPrefs(Base):
     provider: Mapped[str | None] = mapped_column(String(16), nullable=True)
     rules: Mapped[str] = mapped_column(Text, default="")
     hashtags: Mapped[int] = mapped_column(Integer, default=5)
+    # The user's own API keys, encrypted: {"anthropic": "<fernet>", ...}. Never sent back.
+    keys_enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 

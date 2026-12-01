@@ -55,6 +55,7 @@ def test_ai_selected_clips_with_captions_and_covers(client, env, monkeypatch):
     use(monkeypatch, mock)
     make_user("u@x.com")
     login(client, "u@x.com")
+    client.put("/ai/keys", json={"provider": "anthropic", "key": "sk-ant-api03-test-key-123456"})   # their own key
     client.put("/ai/prefs", json={"use_ai": True, "rules": "Siempre en tono positivo", "hashtags": 3})
     assert client.get("/ai/status").json()["available"][0]["id"] == "anthropic"
     job_id = client.post("/jobs", json={"url": "https://youtu.be/ai1", "clip_count": 2, "clip_duration": 30,
@@ -101,6 +102,7 @@ def test_ai_failure_falls_back_and_says_why(client, env, monkeypatch):
     monkeypatch.setattr("anthropic._constants.MAX_RETRY_DELAY", 0.0, raising=False)
     make_user("u@x.com")
     login(client, "u@x.com")
+    client.put("/ai/keys", json={"provider": "anthropic", "key": "sk-ant-api03-test-key-123456"})   # their own key
     job_id = client.post("/jobs", json={"url": "https://youtu.be/ai2", "clip_count": 2}).json()["id"]
     tasks.process_job.run(job_id)
     job = client.get(f"/jobs/{job_id}").json()
@@ -114,6 +116,7 @@ def test_ai_off_for_a_project(client, env, monkeypatch):
     use(monkeypatch, mock)
     make_user("u@x.com")
     login(client, "u@x.com")
+    client.put("/ai/keys", json={"provider": "anthropic", "key": "sk-ant-api03-test-key-123456"})   # their own key
     job_id = client.post("/jobs", json={"url": "https://youtu.be/ai3", "clip_count": 1,
                                         "ai": {"use_ai": False}}).json()["id"]
     tasks.process_job.run(job_id)
@@ -143,6 +146,8 @@ def _window_asset(video, user_email="u@x.com"):
 
 def test_live_ai_review(client, env, monkeypatch, video):
     make_user("u@x.com")
+    login(client, "u@x.com")
+    client.put("/ai/keys", json={"provider": "anthropic", "key": "sk-ant-api03-test-key-123456"})   # their own key
     use(monkeypatch, MockAI(ideas((60, 89.8), title="Momentazo")))
     sid, aid, job_id = _window_asset(video)
     tasks.live_ai_review.run(sid, aid, 600.0)       # this stretch starts at minute 10 of the stream

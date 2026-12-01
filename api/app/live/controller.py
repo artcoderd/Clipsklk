@@ -197,9 +197,14 @@ class LiveController:
         rec_thread = threading.Thread(target=lambda: result.setdefault("reason", recorder.run()), name="recorder")
         rec_thread.start()
 
-        from app.ai.providers import configured as ai_configured
+        from app.ai.prefs import resolve as ai_resolve
         review_every = s.live_ai_review_minutes * 60
-        ai_review = bool(self._ai_review and ai_configured() and review_every > 0)
+        _db = SessionLocal()
+        try:
+            has_ai = ai_resolve(_db, user_id, None)[0] is not None     # the user's own AI key (or the owner's)
+        finally:
+            _db.close()
+        ai_review = bool(self._ai_review and has_ai and review_every > 0)
         last_review = 0.0
         charged_min, out_of_minutes = 0, False
         clip_now: list[tuple[float, int]] = []   # (wall time of the tap, seconds)

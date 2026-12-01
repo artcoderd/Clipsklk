@@ -313,3 +313,37 @@ def admin_store_save(data: StoreIn, request: Request, owner: User = Depends(requ
     activity.log(db, "store_updated", owner.id, request, count=len(items))
     db.commit()
     return {"products": items}
+
+
+@router.get("/orders")
+def admin_orders(status_filter: str | None = None, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+    from app.models import StoreOrder
+    q = select(StoreOrder, User.email).join(User, User.id == StoreOrder.user_id)
+    if status_filter:
+        q = q.where(StoreOrder.status == status_filter)
+    rows = db.execute(q.order_by(StoreOrder.created_at.desc()).limit(200)).all()
+    return [{"id": str(o.id), "email": email, "product_name": o.product_name, "price": o.price, "status": o.status,
+             "note": o.note, "created_at": o.created_at.isoformat()} for o, email in rows]
+
+
+class OrderPatch(BaseModel):
+    status: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.patch("/orders/{order_id}")
+def admin_order_update(order_id: uuid.UUID, data: OrderPatch, request: Request, admin: User = Depends(require_admin),
+                       db: Session = Depends(get_db)):
+    from app.models import StoreOrder
+    o = db.get(StoreOrder, order_id)
+    if o is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    if data.status is not None:
+        if data.status not in ("pending", "paid", "delivered", "canceled"):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_status")
+        o.status = data.status
+    if data.note is not None:
+        o.note = data.note.strip()
+    activity.log(db, "order_updated", admin.id, request, order=str(o.id), status=o.status)
+    db.commit()
+    return {"id": str(o.id), "status": o.status, "note": o.note}

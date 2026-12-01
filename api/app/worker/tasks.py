@@ -351,7 +351,8 @@ def _edit_plan(db, clip: Clip, work: Path):
 
     files: dict[str, Path] = {}
     doc = clip.edit
-    ids = {i["library_id"] for i in doc.get("images", [])} | {s["library_id"] for s in doc.get("sounds", [])}
+    ids = {i["library_id"] for i in doc.get("images", [])} | {s["library_id"] for s in doc.get("sounds", [])} | \
+        {b["library_id"] for b in doc.get("brolls", [])}
     if doc.get("music"):
         ids.add(doc["music"]["library_id"])
     from app import builtin_assets
@@ -477,6 +478,12 @@ def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
             log.warning("could not delete %s", p["key"])
 
 
+def _broll_library(db) -> list[dict]:
+    from app.models import LibraryItem
+    return [{"id": str(i.id), "tags": i.tags or []}
+            for i in db.scalars(select(LibraryItem).where(LibraryItem.shared.is_(True), LibraryItem.kind == "broll"))]
+
+
 def _shared_songs(db):
     from app.media.autoedit import Song, builtin_songs
     from app.models import LibraryItem
@@ -558,6 +565,7 @@ def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> N
     opts = dict(job.auto_edit.get("options") or {})
     if opts.get("auto"):
         opts = _auto_choose(db, job, asset, transcript, analysis)
+    opts["brolls"] = _broll_library(db) if opts.get("broll", True) else []
     doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
     hook = doc.pop("_hook", None)
     keeps_text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", []))[:5000]
@@ -599,6 +607,7 @@ def auto_redo(self, job_id: str, override: dict) -> None:
         for k in ("frame_texts", "frame_color"):
             if k in override:
                 job.render = {**(job.render or {}), k: override[k]}
+        opts["brolls"] = _broll_library(db) if opts.get("broll", True) else []
         doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
         doc.pop("_hook", None)
         clip.edit, clip.render = doc, dict(job.render or {})

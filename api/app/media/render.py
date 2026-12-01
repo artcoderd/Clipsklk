@@ -368,9 +368,11 @@ class Composer:
         a = self.logo[:, :, 3:4].astype(np.float32) / 255 * 0.9
         roi[:] = (roi * (1 - a) + self.logo[:, :, :3] * a).astype(np.uint8)
 
-    def frame(self, i: int, img: np.ndarray | None) -> np.ndarray:
+    def frame(self, i: int, img: np.ndarray | None, override: np.ndarray | None = None) -> np.ndarray:
         ow, oh = self.ow, self.oh
-        if self.layout == "audio" or img is None:
+        if override is not None:      # a b-roll clip fills the screen; frame/logo/filter still apply
+            out = override.copy()
+        elif self.layout == "audio" or img is None:
             out = self._audio_bg()
         elif self.layout == "follow":
             p = self.path
@@ -560,6 +562,42 @@ class _Images:
             roi[:] = (roi * (1 - alpha) + sub[:, :, :3] * alpha).astype(np.uint8)
 
 
+class _Brolls:
+    """B-roll clips decoded on demand, filling the output frame (cover)."""
+
+    def __init__(self, items, out_size, fps: float):
+        self.items, self.size, self.fps = sorted(items, key=lambda b: b.start), out_size, fps
+        self._active, self._frames, self._last = None, None, None
+
+    def _open(self, item):
+        ow, oh = self.size
+        cmd = ["ffmpeg", "-hide_banner", "-v", "error", "-nostdin", "-stream_loop", "-1", "-i", str(item.path), "-an",
+               "-vf", f"fps={self.fps},scale={ow}:{oh}:force_original_aspect_ratio=increase,crop={ow}:{oh}",
+               "-t", f"{item.end - item.start + 1:.2f}", "-f", "rawvideo", "-pix_fmt", "bgr24", "pipe:1"]
+        self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self._active, self._last = item, None
+
+    def close(self) -> None:
+        if self._active is not None:
+            self._proc.kill()
+            self._proc.wait()
+            self._active = None
+
+    def frame_at(self, t: float) -> np.ndarray | None:
+        item = next((b for b in self.items if b.start <= t < b.end), None)
+        if item is None:
+            self.close()
+            return None
+        if item is not self._active:
+            self.close()
+            self._open(item)
+        ow, oh = self.size
+        buf = self._proc.stdout.read(ow * oh * 3)
+        if len(buf) == ow * oh * 3:
+            self._last = np.frombuffer(buf, np.uint8).reshape(oh, ow, 3)
+        return self._last
+
+
 def render_clip(src: Path, start: float, end: float, out_path: Path, settings: RenderSettings,
                 meta: dict, vision: dict | None, transcript: dict | None,
                 on_progress: Callable[[float], None] | None = None, edit=None) -> str:
@@ -607,6 +645,7 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
             filters.append(f"ass=filename={tp}:fontsdir={FONTS_DIR}")
             temp_files.append(tp)
         images = _Images(edit.images, (ow, oh)) if edit.images else None
+    brolls = _Brolls(edit.brolls, (ow, oh), fps) if (edit is not None and edit.brolls) else None
 
     nv = video_encoder() == "h264_nvenc"
     music = edit.music_path if (edit is not None and edit.music_path) else settings.music_path
@@ -653,7 +692,8 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
                 t = start + i / fps
                 if edit is not None and not edit.kept(t):
                     continue  # cut in the editor
-                frame = comp.frame(i, img)
+                over = brolls.frame_at(t) if brolls is not None else None
+                frame = comp.frame(i, img, over)
                 if images is not None:
                     images.draw(frame, t)
                 enc.stdin.write(frame.tobytes())
@@ -663,6 +703,8 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
         except BrokenPipeError:
             pass
         finally:
+            if brolls is not None:
+                brolls.close()
             try:
                 enc.stdin.close()
             except BrokenPipeError:

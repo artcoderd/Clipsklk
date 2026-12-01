@@ -56,6 +56,8 @@ export default function StorePage() {
               {data.whatsapp ? (
                 <a href={waLink(data.whatsapp, `${t("Hola, quiero comprar en la tienda de Clipeo:")} ${p.name} — ${p.detail}${p.price ? ` (${p.price})` : ""}`)}
                    target="_blank" rel="noopener noreferrer"
+                   onClick={() => { fetch("/api/site/store/orders", { method: "POST", keepalive: true, credentials: "same-origin",
+                                                                       headers: { "content-type": "application/json" }, body: JSON.stringify({ product_id: p.id }) }).catch(() => {}); }}
                    className="mt-auto flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-green-400 to-green-600 font-bold text-white shadow-lg shadow-green-500/25 transition active:scale-[0.97]">
                   <WhatsAppIcon /> Comprar por WhatsApp
                 </a>

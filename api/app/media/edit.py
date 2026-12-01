@@ -56,6 +56,14 @@ class SoundItem:
 
 
 @dataclass
+class BrollItem:
+    """A stock clip shown full screen over [start, end) (source seconds); the voice keeps playing."""
+    path: Path
+    start: float
+    end: float
+
+
+@dataclass
 class EditPlan:
     start: float
     end: float
@@ -65,6 +73,7 @@ class EditPlan:
     sounds: list[SoundItem] = field(default_factory=list)
     music_path: Path | None = None
     music_volume: float = 0.15
+    brolls: list[BrollItem] = field(default_factory=list)
 
     def __post_init__(self):
         self.cuts = normalize_ranges([list(c) for c in self.cuts], self.start, self.end)
@@ -121,4 +130,6 @@ def plan_from_doc(doc: dict, files: dict[str, Path]) -> EditPlan:
                 for s in doc.get("sounds", []) if s["library_id"] in files],
         music_path=files.get(music["library_id"]) if music else None,
         music_volume=music.get("volume", 0.15) if music else 0.15,
+        brolls=[BrollItem(files[b["library_id"]], b["t"], b["t"] + b["dur"])
+                for b in doc.get("brolls", []) if b["library_id"] in files],
     )

@@ -286,7 +286,9 @@ def plan(transcript: dict | None, analysis: dict | None, duration: float, starts
                 sounds.append({"id": f"join{i}", "library_id": "builtin:sound/whoosh", "t": first, "volume": 0.7})
     if opts.get("moment_sfx"):
         sounds += moment_sounds(analysis, keeps, starts[1:], opts["moment_sfx"])
+    brolls = pick_brolls(transcript, keeps, opts.get("brolls") or [], hook_end=texts[0]["end"] if texts else None)
     return {"trim": [0.0, round(duration, 3)], "cuts": cuts, "texts": texts, "images": [], "sounds": sounds,
+            "brolls": brolls,
             "markers": [{"id": f"part{i}", "t": s, "label": f"Clip {i + 1}"} for i, s in enumerate(starts)],
             "music": None, "_hook": hook}
 
@@ -480,3 +482,35 @@ def moment_sounds(analysis: dict | None, keeps: list[list[float]], joins: list[f
         used.append(t)
         out.append({"id": f"fx{len(out)}", "library_id": f"builtin:sound/{fx}", "t": t, "volume": 0.7})
     return sorted(out, key=lambda x: x["t"])
+
+
+def pick_brolls(transcript: dict | None, keeps: list[list[float]], library: list[dict], hook_end: float | None = None,
+                limit: int = 4, dur: float = 2.2) -> list[dict]:
+    """Stock clips shown when their words are said: [{"id", "library_id", "t", "dur"}].
+    `library`: [{"id", "tags": [...]}]. Never over the hook, at most one every 8 s,
+    each clip used once, and only inside what stays in the edit."""
+    if not library:
+        return []
+    from app.live.keywords import norm
+    tags = [(b["id"], norm(t).strip()) for b in library for t in (b.get("tags") or []) if norm(t).strip()]
+    out, used, last = [], set(), -1e9
+    for a, b, w in _words(transcript):
+        word = norm(w).strip()
+        if not word:
+            continue
+        for bid, tag in tags:
+            if bid in used or not (word == tag or (len(tag) >= 4 and word.startswith(tag))):
+                continue
+            piece = next((k for k in keeps if k[0] <= a < k[1]), None)
+            if piece is None or (hook_end is not None and a < hook_end) or a - last < 8:
+                continue
+            d = round(min(dur, piece[1] - a), 2)
+            if d < 0.8:
+                continue
+            out.append({"id": f"broll{len(out)}", "library_id": bid, "t": round(a, 3), "dur": d})
+            used.add(bid)
+            last = a
+            break
+        if len(out) >= limit:
+            break
+    return out

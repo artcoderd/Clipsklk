@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { BillingAdmin } from "@/components/admin/BillingAdmin";
 import { StoreAdmin } from "@/components/admin/StoreAdmin";
+import { OrdersAdmin } from "@/components/admin/OrdersAdmin";
 import { SharedMusicAdmin } from "@/components/admin/SharedMusicAdmin";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
@@ -24,7 +25,7 @@ type Invitation = {
 type Activity = { id: number; user_id: string | null; action: string; detail: Record<string, unknown>; ip: string | null; created_at: string };
 type AIUse = { provider: string; model: string; calls: number; input_tokens: number; output_tokens: number; cached_tokens: number };
 type Stats = { users: number; active_jobs: number; jobs_total: number; ai_usage_30d: AIUse[]; live_now?: number;
-  scheduled_posts?: number; disk?: { free_gb: number; total_gb: number; used_pct: number } | null };
+  scheduled_posts?: number; pending_orders?: number; disk?: { free_gb: number; total_gb: number; used_pct: number } | null };
 
 /** A folded section of the panel: only the summary shows until you open it. */
 function Fold({ title, children, open = false }: { title: string; children: React.ReactNode; open?: boolean }) {
@@ -270,6 +271,7 @@ export default function AdminPage() {
       </Card>
 
       <Fold title="💳 Planes, ventas y ajustes"><BillingAdmin isOwner={isOwner} /></Fold>
+      <Fold title={`🛒 Pedidos de la tienda${stats?.pending_orders ? ` (${stats.pending_orders} pendientes)` : ""}`} open={!!stats?.pending_orders}><OrdersAdmin /></Fold>
       <Fold title="🛍️ Tienda"><StoreAdmin isOwner={isOwner} /></Fold>
       <Fold title="🎵 Música y sonidos de Clipeo"><SharedMusicAdmin isOwner={isOwner} /></Fold>
       <Fold title="👥 Usuarios">

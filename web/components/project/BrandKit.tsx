@@ -92,7 +92,7 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
   const [error, setError] = useState("");
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const playing = useRef<HTMLAudioElement | null>(null);
-  const items: Record<LibraryKind, LibraryItem[]> = { logo: lib.logos, frame: lib.frames, music: lib.music, sound: lib.sounds, image: [] };
+  const items: Record<LibraryKind, LibraryItem[]> = { logo: lib.logos, frame: lib.frames, music: lib.music, sound: lib.sounds, image: [], broll: [] };
   const set = (field: (typeof ROWS)[number]["field"], id: string | null) =>
     onChange({ ...value, [field]: id, ...(field === "frame_id" && id !== value.frame_id ? { frame_texts: {}, frame_color: null } : {}) });
   const [mood, setMood] = useState("");

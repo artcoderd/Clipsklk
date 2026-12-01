@@ -7,6 +7,7 @@ Gemini use their own SDKs' structured-output helpers.
 """
 import json
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -40,10 +41,30 @@ class AIResult:
     cached_tokens: int = 0
 
 
-def configured() -> list[str]:
+# The keys of the user whose request is being served (their own account at each
+# provider); set by prefs.resolve(). Server keys are only used for the owner/admins.
+_USER_KEYS: ContextVar[dict | None] = ContextVar("clipeo_user_ai_keys", default=None)
+
+
+def use_keys(keys: dict | None) -> None:
+    """None: the server's keys (scripts, tests). A dict (even empty): only these."""
+    _USER_KEYS.set(None if keys is None else {k: v for k, v in keys.items() if v})
+
+
+def server_keys() -> dict:
     s = get_settings()
-    keys = {"anthropic": s.anthropic_api_key, "openai": s.openai_api_key, "gemini": s.gemini_api_key}
-    return [p for p in PROVIDERS if keys[p]]
+    return {"anthropic": s.anthropic_api_key, "openai": s.openai_api_key, "gemini": s.gemini_api_key}
+
+
+def _key(provider: str) -> str | None:
+    keys = _USER_KEYS.get()
+    if keys is not None:
+        return keys.get(provider)
+    return server_keys().get(provider)
+
+
+def configured() -> list[str]:
+    return [p for p in PROVIDERS if _key(p)]
 
 
 def model_for(provider: str) -> str:
@@ -71,7 +92,7 @@ def _anthropic(system: str, cached: str, request: str, out: type[T]) -> AIResult
 
     s = get_settings()
     model = s.ai_model_anthropic
-    client = anthropic.Anthropic(api_key=s.anthropic_api_key, max_retries=3, timeout=600.0,
+    client = anthropic.Anthropic(api_key=_key("anthropic"), max_retries=3, timeout=600.0,
                                  http_client=HTTP_CLIENTS.get("anthropic"))
     kwargs = {}
     if model in _FALLBACK_MODELS:
@@ -113,7 +134,7 @@ def _openai(system: str, cached: str, request: str, out: type[T]) -> AIResult:
     import openai
 
     s = get_settings()
-    client = openai.OpenAI(api_key=s.openai_api_key, max_retries=3, timeout=600.0,
+    client = openai.OpenAI(api_key=_key("openai"), max_retries=3, timeout=600.0,
                            http_client=HTTP_CLIENTS.get("openai"))
     try:
         resp = client.responses.parse(
@@ -149,7 +170,7 @@ def _gemini(system: str, cached: str, request: str, out: type[T]) -> AIResult:
     s = get_settings()
     mock = HTTP_CLIENTS.get("gemini")
     opts = types.HttpOptions(httpx_client=mock) if mock is not None else None
-    client = genai.Client(api_key=s.gemini_api_key, http_options=opts)
+    client = genai.Client(api_key=_key("gemini"), http_options=opts)
     try:
         resp = client.models.generate_content(
             model=s.ai_model_gemini,
@@ -170,3 +191,29 @@ def _gemini(system: str, cached: str, request: str, out: type[T]) -> AIResult:
 
 def dumps(data: BaseModel) -> str:
     return json.dumps(data.model_dump(), ensure_ascii=False)
+
+
+def check_key(provider: str, key: str) -> tuple[bool, str | None]:
+    """Lists the account's models with this key: (works?, error code)."""
+    try:
+        if provider == "anthropic":
+            import anthropic
+            anthropic.Anthropic(api_key=key, max_retries=0, timeout=20.0,
+                                http_client=HTTP_CLIENTS.get("anthropic")).models.list(limit=1)
+        elif provider == "openai":
+            import openai
+            openai.OpenAI(api_key=key, max_retries=0, timeout=20.0, http_client=HTTP_CLIENTS.get("openai")).models.list()
+        elif provider == "gemini":
+            from google import genai
+            next(iter(genai.Client(api_key=key).models.list()), None)
+        else:
+            return False, "unknown_provider"
+        return True, None
+    except Exception as e:
+        status_code = getattr(e, "status_code", None) or getattr(e, "code", None)
+        if status_code in (401, 403):
+            return False, "ai_key_rejected"
+        if status_code == 429:
+            return False, "ai_key_no_credit"
+        log.info("AI key check failed: %s", type(e).__name__)
+        return False, "ai_key_unreachable"

@@ -635,3 +635,22 @@ def test_filters_mirror_and_flow_styles(tmp_path):
         text = build_ass(words, PRESETS[key], (1080, 1920), "9:16", tmp_path / f"{key}.ass").read_text()
         assert text.count("Dialogue:") >= 2 and "pos(540," in text
     assert not HIDDEN_PRESETS & set(VARIANTS)
+
+
+def test_store_orders_followed_up_in_the_panel(client):
+    make_user("buyer2@x.com")
+    login(client, "buyer2@x.com")
+    o = client.post("/site/store/orders", json={"product_id": "capcut-1m"})
+    assert o.status_code == 201 and o.json()["status"] == "pending" and o.json()["product_name"] == "CapCut Pro"
+    assert client.post("/site/store/orders", json={"product_id": "nope"}).status_code == 404
+    assert len(client.get("/site/store/orders").json()) == 1
+    assert client.get("/admin/orders").status_code == 403
+    client.cookies.clear()
+    owner = make_user("seller@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    rows = client.get("/admin/orders").json()
+    assert rows[0]["email"] == "buyer2@x.com" and client.get("/admin/stats").json()["pending_orders"] == 1
+    r = client.patch(f"/admin/orders/{rows[0]['id']}", json={"status": "delivered", "note": "Entregado por WhatsApp"})
+    assert r.json() == {**r.json(), "status": "delivered"}
+    assert client.get("/admin/orders?status_filter=pending").json() == []
+    assert client.patch(f"/admin/orders/{rows[0]['id']}", json={"status": "x"}).status_code == 400

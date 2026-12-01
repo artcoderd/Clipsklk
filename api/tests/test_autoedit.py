@@ -201,3 +201,38 @@ def test_montage_fills_vertical(parts, tmp_path):
     assert "crop=1080:1920:" in autoedit.fit_vertical(land, 0.3)          # follows the person
     assert "boxblur" in autoedit.fit_vertical(land, None)                  # no faces: whole, over a blurred copy
     assert "increase" in autoedit.fit_vertical(autoedit.Part(b, 15, 360, 640, False), None)
+
+
+def test_broll_inserted_when_its_word_is_said(client, parts, monkeypatch):
+    import json
+
+    from app.models import Role
+    a, b = parts
+    owner = make_user("stock@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    r = client.post("/library", data={"kind": "broll", "name": "Pesas", "shared": "true", "tags": "partida, gimnasio"},
+                    files={"file": ("pesas.mp4", b.read_bytes(), "video/mp4")})
+    assert r.status_code == 201, r.text
+    bid = r.json()["id"]
+    assert client.post("/library", data={"kind": "broll", "shared": "true", "tags": " "},
+                       files={"file": ("x.mp4", b.read_bytes(), "video/mp4")}).json()["detail"] == "broll_needs_words"
+    # the picker: never over the hook, only on kept speech, once per clip
+    tr = _tr("gg esa partida la gané con un headshot".split(), 40)
+    picks = autoedit.pick_brolls(tr, [[0.0, 40.0]], [{"id": bid, "tags": ["partida"]}], hook_end=3.0)
+    assert len(picks) == 1 and picks[0]["t"] >= 3.0 and picks[0]["library_id"] == bid
+    client.cookies.clear()
+    make_user("user5@x.com")
+    login(client, "user5@x.com")
+    assert client.post("/library", data={"kind": "broll", "tags": "x"},
+                       files={"file": ("x.mp4", b.read_bytes(), "video/mp4")}).status_code == 403
+    monkeypatch.setattr(tasks, "transcribe", lambda a_, d, on_progress=None, language=None:
+                        _tr("gg esa partida la gané con un headshot".split(), d))
+    monkeypatch.setattr(tasks, "analyze_video", lambda *a_, **k: {"fps": 4, "size": [1080, 1920], "samples": [],
+                                                                   "track_person": {}, "people": []})
+    job = client.post("/jobs/auto", files=[("files", ("a.mp4", a.read_bytes(), "video/mp4"))],
+                      data={"options": json.dumps({"auto": True})}).json()
+    tasks.process_job.run(job["id"])
+    assert client.get(f"/jobs/{job['id']}").json()["status"] == "done"
+    clip = client.get(f"/jobs/{job['id']}/clips").json()[0]
+    edit = client.get(f"/clips/{clip['id']}/editor").json()["edit"]
+    assert edit["brolls"] and edit["brolls"][0]["library_id"] == bid and clip["render_status"] == "ready"

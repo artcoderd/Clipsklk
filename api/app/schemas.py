@@ -395,6 +395,15 @@ class EditMusicIn(BaseModel):
     _check = field_validator("library_id")(classmethod(lambda cls, v: _lib_id(v)))
 
 
+class EditBrollIn(BaseModel):
+    id: str = _ID
+    library_id: str
+    t: float
+    dur: float = Field(default=2.0, ge=0.4, le=8)
+
+    _check = field_validator("library_id")(classmethod(lambda cls, v: _lib_id(v)))
+
+
 class EditMarkerIn(BaseModel):
     id: str = _ID
     t: float
@@ -410,6 +419,7 @@ class EditDoc(BaseModel):
     sounds: list[EditSoundIn] = Field(default_factory=list, max_length=60)
     markers: list[EditMarkerIn] = Field(default_factory=list, max_length=100)
     music: EditMusicIn | None = None
+    brolls: list[EditBrollIn] = Field(default_factory=list, max_length=20)
 
 
 class SocialAccountOut(BaseModel):
@@ -463,6 +473,7 @@ class AutoEditOptions(BaseModel):
     hook_text: str = Field(default="", max_length=110)
     whoosh: bool = True
     zoom: bool = True
+    broll: bool = True       # stock clips from Clipeo's library when their words are said
 
 
 class BatchPublishIn(BaseModel):
