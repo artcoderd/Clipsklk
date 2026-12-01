@@ -10,3 +10,10 @@ Flow subtitles, 8 rapid feature cards, CLIPEO logo). 128 BPM original track synt
 Source: `source/impacto/` (fonts from `ops/assets` / Google Fonts, put them in `fonts/`):
 `python music2.py music.wav && N=705 node frames.js $PWD`, then
 `ffmpeg -framerate 30 -i frames/f%04d.jpg -i music.wav -c:v libx264 -crf 19 -pix_fmt yuv420p -c:a aac -shortest out.mp4`.
+
+## clipeo-anuncio-tony-30s.mp4
+Narrated ad (ElevenLabs voice "Tony - Expressive, Fast and Spontaneous"), app shown inside a phone,
+Flow captions synced word by word to the voice, music ducked under the narration.
+Source: `source/anuncio-tony/` — `vo.py` makes the voice + word timings (needs an ElevenLabs key),
+`music3.py` the music bed and sound effects (uses `music2.py` helpers), `ad.html` the animation
+(`N=918 node frames.js $PWD`).

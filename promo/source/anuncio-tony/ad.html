@@ -1,0 +1,192 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(fonts/Anton-Regular.ttf)}
+@font-face{font-family:MB;src:url(fonts/Montserrat-Black.ttf)}
+@font-face{font-family:MX;src:url(fonts/Montserrat-ExtraBold.ttf)}
+@font-face{font-family:MBold;src:url(fonts/Montserrat-Bold.ttf)}
+@font-face{font-family:Luckiest;src:url(fonts/LuckiestGuy-Regular.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07060d;color:#fff;font-family:MX,sans-serif}
+#stage,#cap,#fx{position:absolute;inset:0;overflow:hidden}
+.a{position:absolute}.c{left:0;right:0;text-align:center}
+.anton{font-family:Anton;letter-spacing:1px;line-height:.95;text-transform:uppercase}
+.pill{display:inline-block;border-radius:999px;padding:16px 40px}
+.st{-webkit-text-stroke:12px #000;paint-order:stroke fill}
+.ph{position:absolute;left:190px;top:300px;width:700px;height:1400px;border-radius:84px;background:#0d0a17;box-shadow:0 0 0 14px #1c1730,0 0 0 18px #3a3256,0 60px 160px rgba(0,0,0,.7),0 0 140px rgba(168,85,247,.35);overflow:hidden}
+.notch{position:absolute;left:270px;top:24px;width:160px;height:40px;border-radius:24px;background:#000;z-index:5}
+.badge{position:absolute;border-radius:28px;padding:20px 30px;font-family:MB;font-size:44px;display:flex;align-items:center;gap:16px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+</style></head><body><div id="stage"></div><div id="cap"></div><div id="fx"></div>
+<script src="words.js"></script>
+<script>
+const OFF=0.2; // voice starts here
+const W=WORDS.map(([w,s,e])=>[w,s+OFF,e+OFF]);
+const at=i=>W[i][1];
+const clamp=(x,a=0,c=1)=>Math.max(a,Math.min(c,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back=x=>{x=clamp(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)};
+const idx=w=>W.findIndex(x=>x[0].toLowerCase().replace(/[^a-záéíóúñ]/g,'')===w);
+const T={para:0.0+OFF,mira:at(7),pegas:at(9),youtube:at(13),tiktok:at(14),directo:at(17),y:at(18),clipeo:at(19),mejores:at(22),solito:at(24),los:at(25),vertical:at(28),subt:at(31),voz:at(36),musica:at(37),efectos:at(39),estas:at(40),graba:at(44),saca:at(46),clips:at(47),publicas:at(53),tk2:at(55),ig:at(56),fb:at(58),toque:at(61),tu:at(62),creas:at(63),corta:at(65),entra:at(66)};
+const END=30.6;
+const stage=document.getElementById('stage'),cap=document.getElementById('cap'),fx=document.getElementById('fx');
+
+// ---------- captions (Flow): 1-3 words per chunk, current word pops
+const KEY=new Set(['para','mano','link','youtube','tiktok','directo','clipeo','momentos','solito','vertical','subtítulos','voz','música','efectos','vivo','clips','transmites','instagram','facebook','toque','creas','corta']);
+const chunks=[];{let cur=[];W.forEach((w,i)=>{cur.push(i);const p=/[.,!?…]$/.test(w[0]);if(p||cur.length===3){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);}
+function caption(t){
+  if(t>=T.tu-0.05||t<T.para+0.7)return '';
+  let ci=-1;for(let k=0;k<chunks.length;k++){if(W[chunks[k][0]][1]-0.05<=t)ci=k;}
+  if(ci<0)return '';
+  const ch=chunks[ci],last=W[ch[ch.length-1]];
+  const next=chunks[ci+1];if(t>last[2]+0.5&&(!next||W[next[0]][1]>t+0.1))return '';
+  let h='';
+  ch.forEach((i,j)=>{const [w,s]=W[i];if(t<s-0.03)return;const p=back((t-s)/.16);const clean=w.toLowerCase().replace(/[¡!¿?.,…]/g,'');
+    const cur=(j===ch.length-1||t<W[ch[j+1]][1]);const key=KEY.has(clean);
+    const col=key?'#ffe14d':'#fff';const fs=key?132:104;
+    h+=`<span class="anton st" style="display:inline-block;margin:0 12px;font-size:${fs}px;color:${col};transform:translateY(${(1-p)*40}px) scale(${(cur?1.08:1)*(0.6+0.4*p)}) rotate(${cur&&key?(i%2?-4:4):0}deg);opacity:${clamp(p*2.5)};text-shadow:0 10px 30px rgba(0,0,0,.6)">${w.replace(/[¡¿…]|\.\.\./g,'').replace(/[.,]$/,'')}</span>`;});
+  return `<div class="a c" style="top:1500px;padding:0 50px;line-height:1.2">${h}</div>`;
+}
+
+// ---------- scenes
+function sA(t){ // ¡Para! chaotic manual editing
+  const s=back(t/.18);
+  let tracks='';const cols=['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7','#ec4899'];
+  for(let r=0;r<7;r++){let x=-((t*120*(r%2?1:-1))%200)-200;for(let k=0;k<9;k++){const w=60+rnd(r*9+k)*170;tracks+=`<div class="a" style="left:${x}px;top:${980+r*74}px;width:${w}px;height:58px;border-radius:10px;background:${cols[(r+k)%6]};opacity:.85"></div>`;x+=w+10;}}
+  const ph=(t*700)%1080;
+  const stamp=t>0.75?eo((t-0.75)/.2):0;
+  return `<div class="a" style="inset:0;background:#15121f"></div>
+  <div class="a" style="left:0;right:0;top:860px;height:620px;background:#0b0912;border-top:4px solid #2c2540"></div>${tracks}
+  <div class="a" style="left:${ph}px;top:880px;width:6px;height:600px;background:#fff;box-shadow:0 0 20px #fff"></div>
+  <div class="a" style="left:70px;top:820px;font-family:MBold;font-size:30px;color:#8c84a8">⏱ 03:47:12 editando…</div>
+  <div class="a" style="left:90px;right:90px;top:1530px;height:26px;border-radius:13px;background:#2c2540"><div style="width:${3+t*.8}%;height:100%;border-radius:13px;background:#f43f5e"></div></div>
+  <div class="a c" style="top:1570px;font-family:MBold;font-size:34px;color:#8c84a8">Renderizando ${Math.floor(3+t*.8)}%…</div>
+  ${t<0.75?`<div class="a c" style="top:250px;font-size:420px;transform:scale(${s}) rotate(${(1-s)*-30}deg)">✋</div>`:
+  `<div class="a c" style="top:260px;font-size:300px;opacity:${stamp};transform:scale(${1.4-.4*stamp});filter:drop-shadow(0 20px 40px rgba(0,0,0,.6))">😩</div>`}`;
+}
+function phone(inner,o={}){const ry=o.ry||0,rx=o.rx||0,y=o.y||0,s=o.s||1;
+  return `<div class="ph" style="transform:perspective(2200px) translateY(${y}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})"><div class="notch"></div>${inner}</div>`;}
+function bg(c1='#3b1678',c2='#07060d'){return `<div class="a" style="inset:0;background:radial-gradient(circle at 50% 40%,${c1},${c2} 72%)"></div>`;}
+function header(){return `<div class="a" style="left:40px;top:90px;display:flex;align-items:center;gap:16px"><img src="logo.svg" style="width:64px;height:64px;border-radius:16px"><span style="font-family:MB;font-size:40px">Clipeo</span></div>`;}
+function sC(t){ // mira esto + pegas link
+  const rise=eo((t-T.mira)/.55);
+  const urls=[[T.pegas,'youtube.com/watch?v=Xk92'],[T.tiktok,'tiktok.com/@tucanal/live'],[T.directo,'twitch.tv/tucanal']];
+  let url='',st=0;for(const [s,u] of urls)if(t>=s){url=u;st=s;}
+  const n=Math.floor(clamp((t-st)/.5)*url.length);
+  const glow=t>T.pegas;
+  const inner=`${header()}
+   <div class="a c" style="top:230px;font-family:MB;font-size:50px;line-height:1.15;padding:0 40px">Pega un link<br><span style="color:#c084fc">y saca clips</span></div>
+   <div class="a" style="left:40px;right:40px;top:420px;height:120px;border-radius:30px;background:#1b1630;border:4px solid ${glow?'#e879f9':'#2f2747'};box-shadow:${glow?'0 0 40px rgba(232,121,249,.45)':'none'};display:flex;align-items:center;padding:0 28px;font-family:MBold;font-size:34px;white-space:nowrap;overflow:hidden">🔗&nbsp;${url.slice(0,n)}<span style="opacity:${Math.floor(t*3)%2}">|</span></div>
+   <div class="a" style="left:40px;right:40px;top:580px;height:130px;border-radius:34px;background:linear-gradient(90deg,#d946ef,#f97316);display:flex;align-items:center;justify-content:center;font-family:MB;font-size:46px;transform:scale(${t>T.y-0.15&&t<T.y+.05?.93:1})">⚡ Sacar clips</div>
+   <div class="a" style="left:40px;right:40px;top:760px;bottom:40px;border-radius:30px;background:#141024;border:3px dashed #2f2747"></div>`;
+  const b=(s,html,x,y,rot,bgc)=>{const p=back((t-s)/.3);return t<s?'':`<div class="badge" style="left:${x}px;top:${y}px;background:${bgc};transform:scale(${p}) rotate(${rot}deg);opacity:${clamp(p*3)}">${html}</div>`};
+  return bg()+phone(inner,{y:(1-rise)*1500,rx:(1-rise)*35,ry:Math.sin(t*.8)*4})+
+   b(T.youtube,'<span style="width:0;height:0;border-left:30px solid #fff;border-top:18px solid transparent;border-bottom:18px solid transparent;display:inline-block"></span>YouTube',30,700,-8,'#ff0033')+
+   b(T.tiktok,'<span style="font-size:50px;text-shadow:-3px -2px 0 #25f4ee,3px 2px 0 #fe2c55">♪</span>TikTok',660,900,7,'#000')+
+   b(T.directo,'<span style="width:30px;height:30px;border-radius:50%;background:#fff;display:inline-block"></span>EN VIVO',60,1120,-5,'#ef4444');
+}
+function sD(t){ // finds best moments
+  const p=clamp((t-T.y)/(T.solito-T.y));
+  const beam=40+p*620;
+  let bars='';for(let k=0;k<60;k++){const h=30+Math.abs(Math.sin(k*1.7)+Math.sin(k*.37)*1.3)*90;const hot=[11,27,44,52].includes(k);
+    bars+=`<div class="a" style="left:${40+k*10.3}px;top:${720-h}px;width:7px;height:${h}px;border-radius:4px;background:${hot&&40+k*10.3<beam?'#ff3d81':'#4b3f73'}"></div>`;}
+  let fires='';[11,27,44,52].forEach((k,i)=>{const x=40+k*10.3;if(x>beam)return;const q=back((t-(T.y+(x-40)/620*(T.solito-T.y)))/.3);
+    fires+=`<div class="a" style="left:${x-40}px;top:${470}px;font-size:70px;transform:scale(${q})">🔥</div>`;});
+  let list='';[['00:12:41','“¡No lo puedo creer!”'],['00:38:05','La jugada del día'],['01:02:19','Todos se rieron'],['01:15:50','El momento viral']].forEach(([tm,tt],i)=>{const s=T.mejores+i*.18;const q=eo((t-s)/.3);if(t<s)return;
+    list+=`<div class="a" style="left:40px;right:40px;top:${800+i*150}px;height:130px;border-radius:26px;background:#1b1630;display:flex;align-items:center;gap:22px;padding:0 24px;opacity:${q};transform:translateX(${(1-q)*300}px)"><div style="width:84px;height:84px;border-radius:20px;background:linear-gradient(135deg,#ff3d81,#a855f7);display:flex;align-items:center;justify-content:center;font-size:40px">🔥</div><div><div style="font-family:MB;font-size:34px">${tt}</div><div style="font-family:MBold;font-size:26px;color:#a59cc4">${tm} · Momento ${i+1}</div></div></div>`;});
+  const solo=t>T.solito?back((t-T.solito)/.3):0;
+  const inner=`${header()}<div class="a" style="left:40px;top:200px;font-family:MB;font-size:40px">Analizando tu video…</div>
+   <div class="a" style="left:40px;top:260px;font-family:MBold;font-size:28px;color:#a59cc4">1:24:36 · voz, risas, reacciones</div>
+   ${bars}<div class="a" style="left:${beam}px;top:420px;width:8px;height:340px;background:#5eead4;box-shadow:0 0 30px #5eead4"></div>${fires}${list}`;
+  return bg('#1e3a8a')+phone(inner,{ry:Math.sin(t*.8)*4})+(solo?`<div class="badge" style="left:600px;top:330px;background:#22c55e;transform:scale(${solo}) rotate(6deg)">✨ Automático</div>`:'');
+}
+function scene(t,cut){ // creator "video": landscape or vertical, with dancing subs
+  return `<div class="a" style="inset:0;background:radial-gradient(circle at 30% 30%,#fb923c,#db2777 50%,#4c1d95 100%)"></div>
+   ${[0,1,2,3,4,5].map(k=>`<div class="a" style="left:${(rnd(k)*700+t*20*(k%2?1:-1))%700}px;top:${rnd(k+9)*900}px;width:${80+rnd(k+3)*120}px;height:${80+rnd(k+3)*120}px;border-radius:50%;background:rgba(255,255,255,${.08+rnd(k+5)*.1});filter:blur(8px)"></div>`).join('')}
+   <div class="a c" style="top:${cut?330:300}px;font-size:${cut?470:300}px;transform:translateY(${Math.sin(t*5)*8}px) rotate(${Math.sin(t*3)*3}deg)">🧑‍🎤</div>
+   <div class="a" style="left:${cut?110:240}px;top:${cut?760:560}px;font-size:${cut?200:130}px;transform:rotate(-15deg)">🎙️</div>`;
+}
+function sE(t){ // vertical crop, subs, music, fx
+  const v=eio((t-T.vertical)/.5);
+  const w=700, h=394+(1400-394)*v, top=(1400-h)/2;
+  const subs=t>T.subt;
+  const SW=['ASÍ','SE','VE','TU','CLIP','🔥'];let sub='';
+  if(subs){const k=Math.floor((t-T.subt)/.28);SW.forEach((x,i)=>{if(i>k)return;const p=back((t-T.subt-i*.28)/.18);const cur=i===k%6;
+    sub+=`<span class="anton st" style="display:inline-block;margin:0 8px;font-size:${i==4?120:84}px;color:${i==4?'#ffe14d':cur?'#5eead4':'#fff'};transform:scale(${p}) rotate(${cur?(i%2?6:-6):0}deg)">${x}</span>`;});}
+  const mus=t>T.musica?back((t-T.musica)/.3):0, efx=t>T.efectos?(t-T.efectos):-1;
+  let eq='';if(mus)for(let k=0;k<5;k++)eq+=`<div style="width:14px;margin:0 3px;border-radius:7px;background:#fff;height:${20+Math.abs(Math.sin(t*9+k*1.3))*50}px"></div>`;
+  let spark='';if(efx>=0&&efx<.9)for(let k=0;k<14;k++){const a=k/14*6.28,d=eo(efx/.6)*360;spark+=`<div class="a" style="left:${350+Math.cos(a)*d}px;top:${700+Math.sin(a)*d}px;font-size:60px;opacity:${1-efx/.9}">${k%2?'✨':'💥'}</div>`;}
+  const inner=`<div class="a" style="left:0;top:${top}px;width:${w}px;height:${h}px;overflow:hidden;border-radius:${v*60}px">${scene(t,v>.5)}</div>
+   ${v<.98?`<div class="a" style="left:${175*(1-v)}px;top:${top}px;width:${350+350*v}px;height:${h}px;border:6px solid #ffe14d;border-radius:20px;box-shadow:0 0 0 2000px rgba(0,0,0,${.5*(1-v)})"></div>`:''}
+   ${v<.5&&t>T.los?`<div class="a c" style="top:${top-90}px;font-family:MB;font-size:38px;color:#ffe14d">16:9 → 9:16</div>`:''}
+   ${subs?`<div class="a c" style="top:760px;padding:0 30px">${sub}</div>`:''}
+   ${mus?`<div class="a" style="left:40px;top:120px;transform:scale(${mus});display:flex;align-items:flex-end;gap:12px;background:rgba(0,0,0,.45);border-radius:24px;padding:18px 24px"><span style="font-size:48px">🎵</span>${eq}</div>`:''}${spark}`;
+  return bg('#831843')+phone(inner,{ry:Math.sin(t*.8)*4});
+}
+function sF(t){ // live recording + clips flying
+  const viewers=1200+Math.floor((t-T.estas)*420);
+  const chat=['🔥🔥🔥','JAJAJA','clip eso!!','que buena','GG','no manches 😂','otra vez!','💜💜','top 1'];
+  let msgs='';const n=Math.floor((t-T.estas)*3.2);for(let k=Math.max(0,n-6);k<=n;k++){const y=1240-(n-k)*72;msgs+=`<div class="a" style="left:30px;top:${y}px;font-family:MBold;font-size:30px;background:rgba(0,0,0,.45);border-radius:18px;padding:8px 18px"><span style="color:${['#5eead4','#f0abfc','#fde047'][k%3]}">user${(k*37)%90}</span> ${chat[k%chat.length]}</div>`;}
+  const inner=`<div class="a" style="inset:0">${scene(t,true)}</div>
+   <div class="a" style="left:30px;top:90px;display:flex;gap:14px"><span class="pill" style="padding:10px 22px;background:#ef4444;font-family:MB;font-size:30px;opacity:${.6+.4*Math.abs(Math.sin(t*4))}">● EN VIVO</span><span class="pill" style="padding:10px 22px;background:rgba(0,0,0,.5);font-family:MB;font-size:30px">👁 ${viewers.toLocaleString('es')}</span></div>
+   <div class="a" style="right:30px;top:90px"><span class="pill" style="padding:10px 22px;background:rgba(0,0,0,.5);font-family:MB;font-size:30px">⏺ REC 01:42:${String(10+Math.floor(t-T.estas)).padStart(2,'0')}</span></div>${msgs}`;
+  let cards='';const starts=[T.saca,T.saca+.55,T.saca+1.1,T.saca+1.65,T.saca+2.2];
+  starts.forEach((s,i)=>{if(t<s)return;const p=eo((t-s)/.6);const side=i%2?1:-1;const tx=side*(260+i*20)*p,ty=-200+i*230;
+    cards+=`<div class="a" style="left:${390+tx}px;top:${800+ty*p}px;width:300px;height:220px;border-radius:26px;background:linear-gradient(135deg,${['#ff3d81,#a855f7','#22d3ee,#6366f1','#fbbf24,#f97316','#34d399,#06b6d4','#f472b6,#fb7185'][i]});transform:rotate(${side*8*p}deg) scale(${.4+.6*p});box-shadow:0 20px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;justify-content:center;align-items:center;font-family:MB"><div style="font-size:70px">✂️</div><div style="font-size:36px">Clip #${i+1}</div></div>`;});
+  return bg('#7f1d1d')+phone(inner,{ry:Math.sin(t*.8)*4})+cards;
+}
+function icon(kind,size){
+  if(kind==='tt')return `<div style="width:${size}px;height:${size}px;border-radius:${size*.24}px;background:#000;display:flex;align-items:center;justify-content:center;font-size:${size*.6}px;color:#fff;text-shadow:-5px -3px 0 #25f4ee,5px 3px 0 #fe2c55">♪</div>`;
+  if(kind==='ig')return `<div style="width:${size}px;height:${size}px;border-radius:${size*.24}px;background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fd5949 45%,#d6249f 60%,#285AEB 90%);display:flex;align-items:center;justify-content:center"><div style="width:${size*.56}px;height:${size*.56}px;border:${size*.07}px solid #fff;border-radius:${size*.17}px;display:flex;align-items:center;justify-content:center"><div style="width:${size*.22}px;height:${size*.22}px;border:${size*.06}px solid #fff;border-radius:50%"></div></div></div>`;
+  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:#1877f2;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;font-family:Arial Black,MB;font-weight:900;font-size:${size*.8}px;color:#fff;line-height:.9">f</div>`;
+}
+function sG(t){ // publish
+  const tap=t>T.toque;
+  const items=[['tt','TikTok',T.tk2],['ig','Instagram',T.ig],['fb','Facebook',T.fb]];
+  let row='';items.forEach(([k,n,s],i)=>{const p=t<s?0:back((t-s)/.3);const ok=tap&&t>T.toque+.15+i*.12;
+    row+=`<div class="a" style="left:${70+i*200}px;top:880px;width:170px;text-align:center;transform:scale(${p});opacity:${clamp(p*3)}"><div style="display:inline-block;position:relative">${icon(k,150)}${ok?`<div style="position:absolute;right:-14px;top:-14px;width:60px;height:60px;border-radius:50%;background:#22c55e;font-size:38px;display:flex;align-items:center;justify-content:center;transform:scale(${back((t-T.toque-.15-i*.12)/.25)})">✓</div>`:''}</div><div style="font-family:MBold;font-size:28px;margin-top:12px">${n}</div></div>`;});
+  const press=tap&&t<T.toque+.15;
+  const inner=`${header()}<div class="a" style="left:40px;right:40px;top:200px;height:620px;border-radius:30px;overflow:hidden">${scene(t,true)}<div class="a c" style="bottom:30px"><span class="anton st" style="font-size:80px;color:#ffe14d">¡VIRAL!</span></div></div>
+   ${row}
+   <div class="a" style="left:40px;right:40px;top:1170px;height:130px;border-radius:34px;background:linear-gradient(90deg,#d946ef,#f97316);display:flex;align-items:center;justify-content:center;font-family:MB;font-size:46px;transform:scale(${press?.93:1})">${tap&&t>T.toque+.5?'✓ ¡Publicado!':'📲 Publicar'}</div>`;
+  const hand=tap?eo((t-T.toque+.35)/.35):eo((t-T.toque+.6)/.4);
+  return bg('#0c4a6e')+phone(inner,{ry:Math.sin(t*.8)*4})+(t>T.toque-.6?`<div class="a" style="left:${560}px;top:${1600-hand*130}px;font-size:200px;transform:rotate(-10deg) scale(${press?.9:1})">👆</div>`:'');
+}
+function sH(t){ // tú creas. clipeo corta.
+  const a=back((t-T.tu)/.3),b=back((t-T.corta+.25)/.3),cut=t>T.corta?eo((t-T.corta)/.35):0;
+  return `<div class="a" style="inset:0;background:#07060d"></div>
+  <div class="a" style="inset:0;clip-path:polygon(0 0,100% 0,100% 40%,0 60%);transform:translate(${-cut*40}px,${-cut*60}px)">
+    <div class="a" style="inset:0;background:linear-gradient(135deg,#7c3aed,#db2777)"></div>
+    <div class="a c" style="top:330px;font-size:200px;transform:scale(${a})">🎥</div>
+    <div class="a c anton" style="top:600px;font-size:180px;transform:scale(${a})">TÚ CREAS</div></div>
+  <div class="a" style="inset:0;clip-path:polygon(0 60%,100% 40%,100% 100%,0 100%);transform:translate(${cut*40}px,${cut*60}px)">
+    <div class="a" style="inset:0;background:linear-gradient(135deg,#f97316,#facc15)"></div>
+    <div class="a c anton" style="top:1080px;font-size:180px;color:#07060d;transform:scale(${b})">CLIPEO CORTA</div>
+    <div class="a c" style="top:1300px;font-size:190px;transform:scale(${b})">✂️</div></div>
+  ${t>T.corta-.05&&t<T.corta+.35?`<div class="a" style="left:-100px;top:${955}px;width:${clamp((t-T.corta+.05)/.18)*1300}px;height:14px;background:#fff;transform:rotate(-10.5deg);transform-origin:left;box-shadow:0 0 40px #fff"></div>`:''}`;
+}
+function sI(t){
+  const d=t-T.entra,l=back(d/.4),u=eo((d-.5)/.35),c=back((d-1.1)/.35),pulse=1+.04*Math.sin(t*7)*(d>1.5);
+  return `<div class="a" style="inset:0;background:#0b0716"></div>
+  <div class="a" style="left:-460px;top:-40px;width:2000px;height:2000px;background:repeating-conic-gradient(from ${t*25}deg,rgba(217,70,239,.12) 0 9deg,transparent 9deg 18deg)"></div>
+  <div class="a" style="inset:0;background:radial-gradient(circle at 50% 42%,rgba(168,85,247,.55),transparent 55%)"></div>
+  <div class="a c" style="top:420px;transform:scale(${l}) rotate(${(1-l)*-20}deg)"><img src="logo.svg" style="width:300px;height:300px;border-radius:70px;box-shadow:0 30px 80px rgba(217,70,239,.6)"></div>
+  <div class="a c" style="top:780px;font-family:MB;font-size:150px;transform:scale(${l});background:linear-gradient(90deg,#f0abfc,#fff,#fdba74);-webkit-background-clip:text;color:transparent">Clipeo</div>
+  <div class="a c" style="top:990px;font-family:MB;font-size:84px;opacity:${u};transform:translateY(${(1-u)*40}px)">clipeo.us</div>
+  <div class="a c" style="top:1160px;opacity:${clamp(c*2)};transform:scale(${c*pulse})"><span class="pill" style="background:linear-gradient(90deg,#d946ef,#f97316);font-family:MB;font-size:64px;box-shadow:0 0 60px rgba(217,70,239,.6)">Empieza hoy ✨</span></div>
+  <div class="a c" style="top:1340px;font-family:MBold;font-size:40px;color:rgba(255,255,255,.7);opacity:${eo((d-1.6)/.4)}">YouTube · TikTok · Twitch · Kick · en vivo</div>`;
+}
+
+const CUTS=[T.mira,T.y,T.los,T.estas,T.publicas,T.tu,T.entra];
+window.render=function(t){
+  let h;
+  if(t<T.mira)h=sA(t);else if(t<T.y)h=sC(t);else if(t<T.los)h=sD(t);else if(t<T.estas)h=sE(t);else if(t<T.publicas)h=sF(t);else if(t<T.tu)h=sG(t);else if(t<T.entra)h=sH(t);else h=sI(t);
+  stage.innerHTML=h;cap.innerHTML=caption(t);
+  // shake on the "¡Para!" and the final cut
+  let sx=0,sy=0;for(const [t0,a] of [[0.05,34],[T.corta,24],[T.entra,18]]){const d=t-t0;if(d>=0&&d<.3){const k=a*(1-d/.3);sx+=(rnd(t*30+1)-.5)*2*k;sy+=(rnd(t*30+7)-.5)*2*k;}}
+  stage.style.transform=`translate(${sx}px,${sy}px)`;
+  let fo=0;for(const c of [0.05,...CUTS]){const d=t-c;if(d>=0&&d<.14)fo=Math.max(fo,(c===0.05||c===T.entra?.85:.35)*(1-d/.14));}
+  fx.innerHTML=`<div class="a" style="inset:0;background:#fff;opacity:${fo}"></div>`+(t<0.75?`<div class="a c anton st" style="top:780px;font-size:300px;color:#ff2b4f;transform:scale(${back(t/.15)}) rotate(-6deg)">¡PARA!</div>`:'');
+};
+window.TIMES=T;render(0);
+</script></body></html>
