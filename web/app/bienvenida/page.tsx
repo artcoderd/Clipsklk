@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Icon3D, type IconKind } from "@/components/brand/Icon3D";
 import { Brand } from "@/components/brand/LogoMark";
+import { FlowShowcase } from "@/components/landing/FlowShowcase";
 import { LiveHero } from "@/components/landing/LiveHero";
 import { LangToggle } from "@/lib/i18n";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -42,16 +43,16 @@ async function getInfo(): Promise<Info> {
   return info;
 }
 
-const FEATURE_ICONS: IconKind[] = ["video", "live", "projects", "style", "bot", "frame", "publish", "plan"];
+const FEATURE_ICONS: IconKind[] = ["magic", "live", "style", "frame", "music", "video", "publish", "projects"];
 const FEATURES = [
-  ["Pega un link y listo", "YouTube, Twitch, Kick, TikTok y Facebook. O sube el archivo desde tu móvil o compu."],
-  ["Los mejores momentos", "Detectamos risas, gritos, picos de chat y frases potentes. La IA elige los que tienen gancho."],
-  ["Encuadre vertical inteligente", "La cámara sigue a quien habla, pantalla dividida para dos personas y modo gameplay."],
-  ["Subtítulos karaoke", "Palabra por palabra, con tus fuentes, colores y estilos guardados."],
-  ["Clips de directos en vivo", "Mientras transmites: botón «¡Clip ahora!», clips automáticos en los picos y aviso al móvil."],
-  ["Editor en el navegador", "Recorta, corta silencios borrando texto, añade títulos, imágenes, sonidos y música."],
-  ["Publica desde aquí", "Descarga, comparte o publica en Reels de Facebook e Instagram, TikTok y Telegram, o prográmalo."],
-  ["Formatos para todo", "9:16, 4:5, 1:1 y 16:9, con portada y texto con hashtags sugeridos."],
+  ["Editor automático", "Sube tus clips y recibe un video terminado: sin silencios, con música, subtítulos, título gancho y efectos."],
+  ["Directos en vivo", "Varios a la vez, clips automáticos en risas, gritos y peleas, palabras clave y el chat en pantalla."],
+  ["Subtítulos Flow", "El «revuelo de letras» de los creadores grandes: tamaños mezclados y palabras clave en color."],
+  ["Plantillas y marcos editables", "Cambia los textos y colores de cada marco y guarda tus plantillas para siempre."],
+  ["Música que juega con la voz", "25 canciones (dembow, bachata, trap, épica…) que bajan al hablar y suben en las pausas."],
+  ["Vertical perfecto", "La cámara sigue a quien habla, filtros de color, modo espejo, pantalla dividida y gameplay."],
+  ["Publica y programa", "TikTok, Reels, Facebook y Telegram: publica ahora o reparte tus clips en la semana."],
+  ["Pega un link y listo", "YouTube, Twitch, Kick, TikTok y Facebook, o sube el archivo desde tu móvil o compu."],
 ];
 
 const FAQ = [
@@ -144,6 +145,27 @@ export default async function Landing() {
           <div className="order-first lg:order-none"><LiveHero video={hero_video || undefined} /></div>
         </section>
 
+        <section aria-labelledby="auto-h" className="grid items-center gap-8 py-10 lg:grid-cols-[1fr_auto]">
+          <div>
+            <p className="mb-2 inline-block rounded-full bg-fuchsia-500/20 px-3 py-1 text-xs font-bold text-fuchsia-200">✨ Nuevo</p>
+            <h2 id="auto-h" className="mb-3 text-3xl font-black sm:text-4xl">Editor automático 🪄</h2>
+            <p className="mb-4 max-w-xl text-white/70">
+              Sube tus clips y Clipeo los mira: escucha si hay risas, gritos o conversación, entiende de qué trata y lo edita
+              solo, con el estilo, la música y el ritmo que mejor le quedan. Si no te convence, cámbialo en un toque.
+            </p>
+            <ul className="mb-6 grid max-w-xl gap-2 text-sm text-white/80 sm:grid-cols-2">
+              {["Quita silencios y elige lo mejor", "Subtítulos Flow animados", "Música que sube en las pausas",
+                "Efectos y tomas de apoyo", "Siempre en vertical 9:16", "Título gancho al inicio"].map((x) => (
+                <li key={x} className="flex items-center gap-2"><span className="text-fuchsia-300">✓</span>{x}</li>
+              ))}
+            </ul>
+            <h3 className="mb-3 text-sm font-semibold text-white/70">10 estilos de subtítulos Flow</h3>
+            <FlowShowcase />
+          </div>
+          <video src="/promo.mp4" autoPlay muted loop playsInline preload="metadata"
+                 className="mx-auto w-full max-w-[300px] rounded-[2rem] border border-white/10 shadow-2xl shadow-fuchsia-500/20" />
+        </section>
+
         <section id="como-funciona" aria-labelledby="como-h" className="py-10">
           <h2 id="como-h" className="mb-6 text-center text-2xl font-bold sm:text-3xl">Todo lo que necesitas para clipear</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -160,8 +182,8 @@ export default async function Landing() {
         <section aria-labelledby="pasos-h" className="py-10">
           <h2 id="pasos-h" className="mb-6 text-center text-2xl font-bold sm:text-3xl">En tres pasos</h2>
           <ol className="grid gap-3 sm:grid-cols-3">
-            {["Pega el link de tu video o directo, o sube el archivo.", "Elige cuántos clips, su duración, el formato y el estilo de subtítulos.",
-              "Revisa, edita si quieres y descarga o publica en tus redes."].map((s, i) => (
+            {["Pega el link de tu video o directo, o sube tus clips al Editor automático.", "Elige una plantilla (o deja que Clipeo elija todo por ti).",
+              "Revisa, ajusta en un toque y descarga o publica en tus redes."].map((s, i) => (
               <li key={i} className="glass rounded-3xl p-5">
                 <span className="mb-2 block text-3xl font-black text-fuchsia-300">{i + 1}</span>
                 <span className="text-white/80">{s}</span>
