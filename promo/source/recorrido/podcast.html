@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:MB;src:url(fonts/Montserrat-Black.ttf)}@font-face{font-family:MBold;src:url(fonts/Montserrat-Bold.ttf)}
+*{margin:0;padding:0}html,body{width:1280px;height:720px;overflow:hidden;background:#140d24;font-family:MB;color:#fff}
+.a{position:absolute}
+</style></head><body><div id="s"></div><script src="amp.js"></script><script>
+
+window.render=function(t){const A=window.AMP,i=Math.min(A.length-1,Math.floor(t*15)),v=A[i];
+ let bars='';for(let k=0;k<40;k++){const vv=A[Math.max(0,i-k)]||0;bars+=`<div style="width:8px;margin:0 3px;border-radius:4px;background:#e879f9;height:${8+vv*90}px;opacity:${1-k/45}"></div>`;}
+ document.getElementById('s').innerHTML=`
+ <div class="a" style="inset:0;background:radial-gradient(circle at 50% 35%,#4c1d95,#140d24 70%)"></div>
+ <div class="a" style="left:60px;top:60px;width:300px;height:160px;border-radius:20px;border:6px solid #f0abfc;box-shadow:0 0 40px #e879f9,inset 0 0 30px #e879f9;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fdf4ff;text-shadow:0 0 20px #e879f9;opacity:${.85+.15*Math.sin(t*7)}">EN DIRECTO</div>
+ <div class="a" style="right:80px;top:80px;width:180px;height:260px;border-radius:16px;background:linear-gradient(#1e1b4b,#312e81);box-shadow:0 0 0 8px #0f0a1e"></div>
+ <div class="a" style="right:110px;top:110px;font-size:110px">🎧</div>
+ <div class="a" style="left:0;right:0;top:${150-v*10}px;text-align:center;font-size:330px;transform:rotate(${Math.sin(t*1.7)*4}deg) scale(${1+v*.04})">🧑‍🎤</div>
+ <div class="a" style="left:360px;top:420px;font-size:200px;transform:rotate(-20deg)">🎙️</div>
+ <div class="a" style="left:0;right:0;bottom:0;height:120px;background:#0b0716"></div>
+ <div class="a" style="left:40px;bottom:30px;display:flex;align-items:flex-end;height:100px">${bars}</div>
+ <div class="a" style="right:40px;bottom:40px;font-family:MBold;font-size:30px;color:#c4b5fd">Mi podcast · Ep. 12</div>`;};
+</script></body></html>

@@ -1,0 +1,53 @@
+const {chromium}=require('playwright');const fs=require('fs');const D=process.argv[2];const OUT=D+'/rec';
+fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT+'/f',{recursive:true});
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:false});
+const p=await ctx.newPage();const cdp=await ctx.newCDPSession(p);
+const frames=[];let T0=Date.now();
+cdp.on('Page.screencastFrame',async e=>{const i=frames.length;fs.writeFileSync(`${OUT}/f/${i}.jpg`,Buffer.from(e.data,'base64'));frames.push(Date.now()-T0);cdp.send('Page.screencastFrameAck',{sessionId:e.sessionId}).catch(()=>{});});
+const marks=[];const mark=n=>{marks.push([n,(Date.now()-T0)/1000]);console.log('mark',n,(Date.now()-T0)/1000);};
+const wait=ms=>p.waitForTimeout(ms);
+// touch ripple overlay
+await ctx.addInitScript(()=>{window.__tap=(x,y)=>{const d=document.createElement('div');d.style.cssText=`position:fixed;left:${x-28}px;top:${y-28}px;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.55);border:3px solid #fff;z-index:2147483647;pointer-events:none;transition:all .45s ease-out;box-shadow:0 0 20px rgba(232,121,249,.8)`;document.body.appendChild(d);requestAnimationFrame(()=>{d.style.transform='scale(1.8)';d.style.opacity='0'});setTimeout(()=>d.remove(),600);};});
+const tap=async(loc,after=700)=>{await loc.scrollIntoViewIfNeeded();await wait(250);const bb=await loc.boundingBox();await p.evaluate(([x,y])=>window.__tap(x,y),[bb.x+bb.width/2,bb.y+bb.height/2]);await wait(180);await loc.click();await wait(after);};
+const scroll=async(dy,ms)=>{await p.evaluate(([dy,ms])=>new Promise(r=>{const s=window.scrollY,t0=performance.now();const f=n=>{const k=Math.min(1,(n-t0)/ms);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;window.scrollTo(0,s+dy*e);k<1?requestAnimationFrame(f):r()};requestAnimationFrame(f)}),[dy,ms]);};
+const top=async()=>{await p.evaluate(()=>window.scrollTo(0,0));};
+await cdp.send('Page.startScreencast',{format:'jpeg',quality:88,maxWidth:780,maxHeight:1688,everyNthFrame:1});
+
+mark('landing');await p.goto('http://localhost:3000/bienvenida');await wait(3500);
+await scroll(1500,5000);await wait(800);await scroll(1700,4500);await wait(800);
+mark('login');await p.goto('http://localhost:3000/login');await wait(2600);
+await tap(p.locator('input[type=email]'),200);await p.keyboard.type('demo@clipeo.us',{delay:45});
+await tap(p.locator('input[type=password]'),200);await p.keyboard.type('Demo-Clipeo-2026!',{delay:35});
+await tap(p.locator('button[type=submit]'),2800);
+mark('welcome');for(let i=0;i<2;i++)await tap(p.getByRole('button',{name:'Siguiente'}),1700);await tap(p.getByRole('button',{name:'¡Empezar!'}),1200);
+mark('upload');await tap(p.getByText('⬆ Subir archivo'),600);
+await tap(p.getByText('Toca para elegir un video'),200);await p.setInputFiles('input[type=file]',D+'/mi-podcast-ep12.mp4');await wait(1200);
+mark('template');await tap(p.getByRole('button',{name:/Flow/}).first(),1500);
+await scroll(330,1200);await wait(1000);
+mark('options');await tap(p.getByText('Personalizar'),900);
+await tap(p.getByRole('button',{name:'15s'}),600);
+await tap(p.getByRole('button',{name:'Seguir al que habla'}),900);
+await scroll(500,1500);await wait(600);
+mark('styles');await tap(p.getByText('Estilo de subtítulos'),1500);await scroll(700,2600);await wait(900);
+mark('brand');await tap(p.getByText('Mi marca en este proyecto'),1500);await scroll(900,3200);await wait(900);
+mark('create');await tap(p.getByRole('button',{name:'Crear clips ✨'}),300);
+for(let i=0;i<60&&!/\/jobs\//.test(p.url());i++)await wait(500);
+mark('processing');await wait(2000);
+for(let i=0;i<240;i++){await wait(1000);const n=await p.locator('video').count();if(n>0&&i>3){break;}}
+await wait(2500);mark('clips');
+await scroll(380,1800);await wait(1200);
+const v=p.locator('video').first();await v.scrollIntoViewIfNeeded();await p.evaluate(()=>{const v=document.querySelector('video');v.muted=true;v.play();});await wait(7000);
+await scroll(700,2200);await wait(1500);await scroll(900,2200);await wait(1500);
+mark('editor');const ed=p.getByText(/Editar/).first();if(await ed.count()){await tap(ed,4000);await scroll(600,2000);await wait(1500);}
+mark('auto');await p.goto('http://localhost:3000/auto');await wait(2500);await scroll(700,2600);await wait(800);await scroll(900,2600);await wait(800);
+mark('live');await p.goto('http://localhost:3000/');await wait(2000);
+const url=p.locator('input[type=url]');await tap(url,200);await p.keyboard.type('https://twitch.tv/tucanal',{delay:40});await wait(1500);
+await tap(p.getByText('Personalizar'),900);await scroll(400,1500);await wait(2500);
+mark('publish');await p.goto('http://localhost:3000/publicar');await wait(2500);await scroll(800,2500);await wait(800);
+mark('plans');await p.goto('http://localhost:3000/planes');await wait(2500);await scroll(1000,3000);await wait(800);
+mark('store');await p.goto('http://localhost:3000/tienda');await wait(2500);await scroll(800,2500);await wait(800);
+mark('account');await p.goto('http://localhost:3000/cuenta');await wait(2500);await scroll(700,2500);await wait(1200);
+mark('end');
+await cdp.send('Page.stopScreencast');await wait(300);
+fs.writeFileSync(OUT+'/frames.json',JSON.stringify(frames));fs.writeFileSync(OUT+'/marks.json',JSON.stringify(marks));
+console.log('frames',frames.length);await b.close();})();

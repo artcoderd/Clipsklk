@@ -17,3 +17,10 @@ Flow captions synced word by word to the voice, music ducked under the narration
 Source: `source/anuncio-tony/` — `vo.py` makes the voice + word timings (needs an ElevenLabs key),
 `music3.py` the music bed and sound effects (uses `music2.py` helpers), `ad.html` the animation
 (`N=918 node frames.js $PWD`).
+
+## clipeo-recorrido-real.mp4
+Real screen recording of the app (phone size) walking through every section, with Tony's narration
+and section titles. The demo video was really processed by Clipeo (38 s, shown at x7).
+Source: `source/recorrido/` — `story.py` + `podcast.html`/`pframes.js` make the sample podcast video,
+`rec.js` records the walkthrough against a local demo copy (CDP screencast), `make.js` draws the
+graphics, `build.py` cuts, speeds up, adds narration (`lines.json`) and music.
