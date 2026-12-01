@@ -125,7 +125,7 @@ def _check_library(db: Session, user: User, item_id, kinds: tuple[str, ...]) -> 
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_library_item")
         return
     item = db.get(LibraryItem, uuid.UUID(str(item_id)))
-    if item is None or item.user_id != user.id or item.kind not in kinds:
+    if item is None or (item.user_id != user.id and not item.shared) or item.kind not in kinds:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_library_item")
 
 

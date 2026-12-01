@@ -1,5 +1,7 @@
 "use client";
 
+import { useLibrary } from "@/lib/useLibrary";
+import { AutoAdjust } from "@/components/AutoAdjust";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -32,6 +34,7 @@ export default function JobPage() {
   const social = useSocial(!!user);
   const [publishing, setPublishing] = useState<Clip | null>(null);
   const [job, setJob] = useState<Job | null>(null);
+  const library = useLibrary(true, true);
   const [clips, setClips] = useState<Clip[]>([]);
   const [missing, setMissing] = useState(false);
   const [moreCount, setMoreCount] = useState(3);
@@ -201,6 +204,10 @@ export default function JobPage() {
                   <li>{`Ritmo ${({ calm: "tranquilo", normal: "normal", fast: "rápido" } as const)[job.auto_edit.options.pace]}, ${job.auto_edit.options.target_seconds ? `unos ${job.auto_edit.options.target_seconds} segundos` : "todo lo bueno del video"}`}</li>
                 </ul>
               </div>
+            )}
+            {job.status === "done" && job.auto_edit && (
+              <AutoAdjust job={job} clip={clips[0]} frames={library.frames} onQueued={addClip}
+                          onRefresh={() => api<Job>(`/jobs/${id}`).then(setJob).catch(() => {})} />
             )}
             {job.status === "done" && job.auto_edit && (
               <p className="text-sm text-white/60">

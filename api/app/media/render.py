@@ -43,6 +43,7 @@ class RenderSettings:
     style: dict | None = None
     music_path: Path | None = None
     music_volume: float = 0.15
+    music_start: float = 0.0               # where the song gets going (Clipeo's songs)
     logo_path: Path | None = None
     logo_position: str = "top-right"
     frame_path: Path | None = None      # transparent PNG drawn over the whole clip
@@ -590,6 +591,7 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
 
     nv = video_encoder() == "h264_nvenc"
     music = edit.music_path if (edit is not None and edit.music_path) else settings.music_path
+    music_ss = 0.0 if (edit is not None and edit.music_path) else settings.music_start
     music_vol = edit.music_volume if (edit is not None and edit.music_path) else settings.music_volume
     vf = "[0:v]" + ",".join(filters + ["format=yuv420p"]) + "[v]"
     cmd = ["ffmpeg", "-hide_banner", "-v", "error", "-y",
@@ -597,7 +599,7 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
            "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src)]
     next_input = 2
     if music:
-        cmd += ["-stream_loop", "-1", "-i", str(music)]
+        cmd += ["-stream_loop", "-1"] + (["-ss", f"{music_ss:.2f}"] if music_ss > 0 else []) + ["-i", str(music)]
         next_input += 1
     sounds = []
     for snd in (edit.sounds if edit is not None else []):

@@ -29,10 +29,34 @@ MAX_ITEMS = 50
 
 
 @router.get("/builtin")
-def builtin_items(_: User = Depends(get_current_user)):
-    """Clipeo's own frames, songs and start sounds (everyone can use them)."""
+def builtin_items(_: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Clipeo's own frames, songs and sounds, plus the songs the owner shared (everyone can use them)."""
     from app.builtin_assets import listing
-    return listing()
+    shared = [{"id": str(i.id), "kind": i.kind, "name": i.name, "builtin": True, "shared": True,
+               "moods": [i.mood] if i.mood else [], "group": i.mood}
+              for i in db.scalars(select(LibraryItem).where(LibraryItem.shared.is_(True))
+                                  .order_by(LibraryItem.created_at.desc()))]
+    return shared + listing()
+
+
+@router.get("/builtin/frame/{key}/render")
+def frame_preview(key: str, texts: str = "{}", color: str | None = None, thumb: bool = True,
+                  _: User = Depends(get_current_user)):
+    """An editable frame drawn with these texts and colour (for the live preview)."""
+    import json
+
+    from fastapi.responses import Response
+
+    from app.media.frames import EDITABLE, clean_color, clean_texts, preview_png
+    if key not in EDITABLE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    try:
+        raw = json.loads(texts) if texts else {}
+    except ValueError:
+        raw = {}
+    t = clean_texts(key, raw if isinstance(raw, dict) else {})
+    png = preview_png(key, tuple(sorted(t.items())), clean_color(key, color), thumb)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/builtin/{kind}/{key}")
@@ -49,7 +73,7 @@ def builtin_file(kind: str, key: str, thumb: bool = False, _: User = Depends(get
 
 @router.get("", response_model=list[LibraryItemOut])
 def list_items(kind: str | None = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    q = select(LibraryItem).where(LibraryItem.user_id == user.id)
+    q = select(LibraryItem).where(LibraryItem.user_id == user.id, LibraryItem.shared.is_(False))
     if kind:
         q = q.where(LibraryItem.kind == kind)
     return db.scalars(q.order_by(LibraryItem.created_at.desc())).all()
@@ -57,15 +81,25 @@ def list_items(kind: str | None = None, user: User = Depends(get_current_user), 
 
 @router.post("", response_model=LibraryItemOut, status_code=201)
 def upload_item(request: Request, kind: str = Form(...), file: UploadFile = File(...), name: str = Form(""),
+                shared: bool = Form(False), mood: str = Form(""),
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if kind not in KINDS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_kind")
+    if shared:
+        # Clipeo's music library: only the owner adds songs/sounds for everyone.
+        from app.builtin_assets import MOODS, SOUND_GROUPS
+        from app.models import Role
+        if user.role != Role.owner:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "owner_only")
+        if kind not in ("music", "sound") or mood not in (MOODS if kind == "music" else SOUND_GROUPS):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_mood")
     types, max_mb = KINDS[kind]
     filename = PurePath(file.filename or kind).name
     ext = PurePath(filename).suffix.lower()
     if ext not in types:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "unsupported_file_type")
-    if db.scalar(select(func.count()).select_from(LibraryItem).where(LibraryItem.user_id == user.id)) >= MAX_ITEMS:
+    if not shared and db.scalar(select(func.count()).select_from(LibraryItem).where(
+            LibraryItem.user_id == user.id, LibraryItem.shared.is_(False))) >= MAX_ITEMS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "library_full")
     item_id = uuid.uuid4()
     key = f"users/{user.id}/library/{item_id}{ext}"
@@ -74,7 +108,7 @@ def upload_item(request: Request, kind: str = Form(...), file: UploadFile = File
     except StorageError as e:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(e))
     item = LibraryItem(id=item_id, user_id=user.id, kind=kind, name=(name or PurePath(filename).stem)[:120],
-                       storage_key=key, content_type=types[ext], size=size)
+                       storage_key=key, content_type=types[ext], size=size, shared=shared, mood=mood or None)
     db.add(item)
     activity.log(db, "library_upload", user.id, request, kind=kind, name=item.name)
     db.commit()
@@ -90,7 +124,9 @@ def _own(db: Session, user: User, item_id: uuid.UUID) -> LibraryItem:
 
 @router.get("/{item_id}/file")
 def item_file(item_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    item = _own(db, user, item_id)
+    item = db.get(LibraryItem, item_id)
+    if item is None or (item.user_id != user.id and not item.shared):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     return _serve(item.storage_key, item.content_type)
 
 

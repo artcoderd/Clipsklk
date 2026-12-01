@@ -390,7 +390,8 @@ def test_builtin_frames_music_and_sounds(client, clip, monkeypatch):  # noqa: F8
     db = SessionLocal()
     s = resolve_settings(db, None, render, Path("/tmp"))
     db.close()
-    assert s.music_path.name == "epico.mp3" and s.frame_path.name == "gamer.png" and s.intro_sound_path.name == "impacto.mp3"
+    assert s.music_path.name == "epico.mp3" and s.frame_path.name.startswith("frame-gamer") and s.intro_sound_path.name == "impacto.mp3"
+    assert s.music_start > 20                             # the song starts where it gets going
 
 
 def test_auto_delete_finished_projects(client, clip):  # noqa: F811
@@ -539,3 +540,53 @@ def test_currency_rates_for_local_prices(client):
     r = client.put("/admin/settings", json={"currency_rates": {"EUR": 0.9, "XXX": 5, "DOP": -1}}).json()
     assert r["currency_rates"]["EUR"] == 0.9 and "XXX" not in r["currency_rates"] and r["currency_rates"]["DOP"] > 0
     assert client.get("/site/info").json()["currency_rates"]["EUR"] == 0.9
+
+
+def test_editable_frames_and_my_templates(client):
+    from app.media.frames import clean_texts, compose
+    assert clean_texts("noticias", {"label": "EN DIRECTO 🔥", "text": "x" * 99}) == {"label": "EN DIRECTO", "text": "x" * 28}
+    img = compose("noticias", {"label": "HOY"}, "#2563eb")
+    assert img.size == (1080, 1920) and img.mode == "RGBA"
+    make_user("tpl@x.com")
+    login(client, "tpl@x.com")
+    items = client.get("/library/builtin").json()
+    noticias = next(i for i in items if i["id"] == "builtin:frame/noticias")
+    assert [f["id"] for f in noticias["fields"]] == ["label", "text"] and noticias["color"] == "#dc2626"
+    assert any(i["kind"] == "music" and "latina" in i["moods"] for i in items)
+    assert any(i["kind"] == "sound" and i["group"] == "transicion" for i in items)
+    r = client.get('/library/builtin/frame/noticias/render?texts={"label":"HOY"}&color=%232563eb')
+    assert r.status_code == 200 and r.content[1:4] == b"PNG"
+    assert client.get("/library/builtin/frame/fuego/render").status_code == 404
+    data = {"style_id": "preset:titular", "frame_id": "builtin:frame/noticias", "frame_texts": {"label": "HOY"},
+            "frame_color": "#2563eb", "music_id": "builtin:music/tension", "intro_sound_id": "builtin:sound/impacto"}
+    t = client.post("/templates", json={"name": "Mis noticias", "data": data})
+    assert t.status_code == 201, t.text
+    assert client.get("/templates").json()[0]["data"]["frame_texts"] == {"label": "HOY"}
+    bad = client.post("/templates", json={"name": "x", "data": {**data, "music_id": "builtin:music/nope"}})
+    assert bad.status_code == 400
+    job = client.post("/jobs", json={"url": "https://youtu.be/t1", "render": data})
+    assert job.status_code == 201 and job.json()["render"]["frame_texts"] == {"label": "HOY"}
+    assert client.delete(f"/templates/{t.json()['id']}").status_code == 204
+
+
+def test_clipeo_music_library_shared_by_the_owner(client):
+    owner = make_user("dj@x.com", Role.owner, totp=True)
+    login(client, owner.email, owner.totp_secret)
+    song = wav(440, 1.0)
+    r = client.post("/library", data={"kind": "music", "name": "Bachata real", "shared": "true", "mood": "romantica"},
+                    files={"file": ("b.wav", song, "audio/wav")})
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+    assert client.post("/library", data={"kind": "music", "shared": "true", "mood": "nope"},
+                       files={"file": ("b.wav", song, "audio/wav")}).status_code == 400
+    assert all(i["id"] != sid for i in client.get("/library").json())     # not in the owner's own list
+    client.cookies.clear()
+    make_user("fan@x.com")
+    login(client, "fan@x.com")
+    shared = [i for i in client.get("/library/builtin").json() if i.get("shared")]
+    assert shared[0]["id"] == sid and shared[0]["moods"] == ["romantica"]
+    assert client.get(f"/library/{sid}/file").status_code == 200
+    assert client.post("/jobs", json={"url": "https://youtu.be/s1", "render": {"music_id": sid}}).status_code == 201
+    assert client.post("/library", data={"kind": "music", "shared": "true", "mood": "alegre"},
+                       files={"file": ("b.wav", song, "audio/wav")}).status_code == 403
+    assert client.delete(f"/library/{sid}").status_code == 404

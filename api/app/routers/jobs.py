@@ -294,3 +294,52 @@ def create_auto_edit(request: Request, files: list[UploadFile] = File(...), opti
     db.commit()
     enqueue_job(job.id)
     return job
+
+
+@router.post("/{job_id}/auto/redo", response_model=JobOut)
+def auto_redo(job_id: uuid.UUID, data: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Automatic editor, after the first result: another style, other music, length or pace,
+    or new frame texts. The video is already analysed, so only the edit is redone."""
+    import re
+
+    from app.media.autoedit import TEMPLATE_KEYS
+    from app.worker import enqueue_auto_redo
+    job = db.get(Job, job_id)
+    if job is None or job.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    clip = db.scalar(select(Clip).where(Clip.job_id == job.id).order_by(Clip.index).limit(1))
+    if not job.auto_edit or job.status != JobStatus.done or clip is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "auto_not_ready")
+    if clip.render_status == "rendering":
+        raise HTTPException(status.HTTP_409_CONFLICT, "clip_busy")
+    override: dict = {}
+    if data.get("template") is not None:
+        if data["template"] not in TEMPLATE_KEYS:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_template")
+        override["template"] = data["template"]
+    if data.get("other_music"):
+        current = (job.render or {}).get("music_id")
+        tried = list(dict.fromkeys([*(job.auto_edit.get("tried_music") or []), current]))[-6:]
+        override["avoid_music"] = [m for m in tried if m]
+        job.auto_edit = {**job.auto_edit, "tried_music": tried}
+    if "music_id" in data:
+        render = validate_render(db, user.id, RenderOptions(**{**(job.render or {}), "music_id": data["music_id"]}))
+        override["music_id"] = render.get("music_id") or ""
+    if data.get("pace") in ("calm", "normal", "fast"):
+        override["pace"] = data["pace"]
+    if "target_seconds" in data:
+        t = data["target_seconds"]
+        if t is not None and not (isinstance(t, int) and 10 <= t <= 600):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_target")
+        override["target_seconds"] = t
+    if "frame_texts" in data:
+        override["frame_texts"] = RenderOptions(frame_texts=data["frame_texts"] or {}).frame_texts
+    if "frame_color" in data:
+        c = data["frame_color"]
+        override["frame_color"] = c if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else None
+    if not override:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "nothing_to_change")
+    clip.render_status = "rendering"
+    db.commit()
+    enqueue_auto_redo(job.id, override)
+    return job

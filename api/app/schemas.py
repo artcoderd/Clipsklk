@@ -114,9 +114,16 @@ class RenderOptions(BaseModel):
     logo_id: uuid.UUID | None = None
     logo_position: Literal["top-left", "top-right"] = "top-right"
     frame_id: str | None = None        # transparent PNG over the whole clip (or "builtin:frame/<key>")
+    frame_texts: dict[str, str] = Field(default_factory=dict)   # editable frames: their texts
+    frame_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     intro_sound_id: str | None = None  # sound effect at the start of every clip (or "builtin:sound/<key>")
     gameplay: GameplayRects | None = None
     person: int | None = Field(default=None, ge=0)
+
+    @field_validator("frame_texts")
+    @classmethod
+    def _texts(cls, v):
+        return {str(k)[:20]: str(t)[:40] for k, t in list((v or {}).items())[:6]}
 
     @field_validator("music_id", "frame_id", "intro_sound_id")
     @classmethod
@@ -179,6 +186,29 @@ class LibraryItemOut(BaseModel):
     name: str
     size: int
     created_at: datetime
+    shared: bool = False
+    mood: str | None = None
+
+
+class TemplateData(BaseModel):
+    style_id: str = "preset:clasico"
+    frame_id: str | None = None
+    frame_texts: dict[str, str] = Field(default_factory=dict)
+    frame_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    music_id: str | None = None
+    intro_sound_id: str | None = None
+
+
+class TemplateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    data: TemplateData
+
+
+class TemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    data: dict
 
 
 class PersonOut(BaseModel):

@@ -39,3 +39,8 @@ def enqueue_proxy(clip_id) -> None:
 
 def enqueue_publish(publication_id) -> None:
     _send("app.worker.tasks.publish_post", publication_id)
+
+
+def enqueue_auto_redo(job_id: uuid.UUID, override: dict) -> None:
+    from app.worker.celery_app import celery_app
+    celery_app.send_task("app.worker.tasks.auto_redo", args=[str(job_id), override])

@@ -600,6 +600,181 @@ def song_piano():
     return T.master(drive=1.05, fade_in=1.0)
 
 
+# ---------------------------------------------------------------- latin & moods
+def _guira(T, t0, b, gain=0.18):
+    for k in range(8):
+        n = n_(0.05)
+        T.add(hp_fast(rng.normal(size=n), 6000) * env(n, 0.001, 0.02), t0 + k * b / 2, gain * (1.4 if k % 2 == 0 else 1), 0.4)
+
+
+def song_dembow():
+    bpm = 118; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for beat in range(4):
+            tb = t0 + beat * b
+            T.add(kick(110, 50, 0.14), tb, 0.85)
+            T.add(snare(240, 0.07), tb + 0.75 * b, 0.55)
+            T.add(snare(240, 0.07), tb + 0.5 * b, 0.25 if beat % 2 else 0.0)
+            T.add(boom808(ch[0] - 24, b * 0.6), tb, 0.35)
+        if bar >= 4:
+            for k in range(8):
+                if k in (0, 3, 5):
+                    T.add(pluck(ch[k % 3] + 12, 0.2, kind="square", cutoff=3500, d=0.1), t0 + k * b / 2, 0.12, -0.3)
+        _guira(T, t0, b, 0.12)
+    return T.master(drive=1.45)
+
+
+def song_bachata():
+    bpm = 128; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[52, 55, 59], [57, 60, 64], [50, 54, 57], [55, 59, 62]]   # Em Am D G
+    arp = [0, 1, 2, 1, 2, 1, 0, 1]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k, i in enumerate(arp):           # requinto (lead guitar) arpeggios
+            m = ch[i] + 12; n = n_(0.5)
+            x = lowpass(osc("saw", hz(m), n), 4500 * np.exp(-ts(n) * 8) + 600) * env(n, 0.002, 0.25)
+            T.add(x, t0 + k * b / 2, 0.16, 0.35)
+        for beat in range(4):                 # bass on 1, 3 and the "and" of 4
+            if beat in (0, 2):
+                T.add(bass(ch[0] - 12, b * 0.8, kind="sine", cutoff=400), t0 + beat * b, 0.4)
+        T.add(bass(ch[0] - 5, b * 0.4, kind="sine", cutoff=400), t0 + 3.5 * b, 0.35)
+        for k in range(8):                    # bongó
+            T.add(tom(62 if k % 2 else 67, 0.08), t0 + k * b / 2, 0.18 if k % 2 else 0.25, -0.2)
+        _guira(T, t0, b, 0.1)
+    return T.master(drive=1.2)
+
+
+def song_merengue():
+    bpm = 150; b = 60 / bpm; bars = 40
+    T = Track(bars * 4 * b)
+    prog = [[60, 64, 67], [55, 59, 62], [60, 64, 67], [55, 59, 65]]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for beat in range(4):
+            tb = t0 + beat * b
+            T.add(tom(48 if beat % 2 else 43, 0.12), tb, 0.6)                # tambora
+            T.add(tom(55, 0.06), tb + 0.75 * b, 0.35)
+            T.add(bass(ch[0] - 12 + (7 if beat % 2 else 0), b * 0.5, kind="sine", cutoff=500), tb, 0.4)
+            for r in range(4):                                                # güira
+                n = n_(0.04)
+                T.add(hp_fast(rng.normal(size=n), 6000) * env(n, 0.001, 0.015), tb + r * b / 4, 0.12 if r else 0.2, 0.4)
+        for k in range(8):                     # accordion-like stabs
+            if k % 2:
+                T.add(pad([m + 12 for m in ch], b * 0.4, kind="square", cutoff=3000, att=0.005), t0 + k * b / 2, 0.12, -0.3)
+    return T.master(drive=1.3)
+
+
+def song_salsa():
+    bpm = 180; b = 60 / bpm; bars = 40
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [62, 65, 69], [64, 68, 71], [57, 60, 64]]   # Am Dm E Am
+    montuno = [0, 2, 1, 2, 0, 2, 1, 2]
+    clave = [0, 3, 6, 10, 12]        # 3-2 son clave in 8ths over 2 bars
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for k, i in enumerate(montuno):        # piano montuno
+            n = n_(0.25); m = ch[i] + 12
+            x = np.sin(2 * np.pi * hz(m) * ts(n)) + 0.4 * np.sin(2 * np.pi * hz(m + 12) * ts(n))
+            T.add(x * env(n, 0.002, 0.12), t0 + k * b / 2 + (b / 4 if k % 2 else 0), 0.14, 0.3)
+        T.add(bass(ch[0] - 12, b * 1.2, kind="sine", cutoff=400), t0 + 1.5 * b, 0.4)      # anticipated bass (tumbao)
+        T.add(bass(ch[2] - 24, b * 1.2, kind="sine", cutoff=400), t0 + 3 * b, 0.35)
+        for c in clave:
+            tt = c - (bar % 2) * 8
+            if 0 <= tt < 8:
+                n = n_(0.05)
+                T.add(np.sin(2 * np.pi * 2500 * ts(n)) * env(n, 0.001, 0.02), t0 + tt * b / 2, 0.3, -0.4)
+        for k in range(8):                     # congas
+            T.add(tom(60 if k in (6, 7) else 64, 0.08), t0 + k * b / 2, 0.2 if k in (6, 7) else 0.1, 0.2)
+    return T.master(drive=1.2)
+
+
+def song_cumbia():
+    bpm = 95; b = 60 / bpm; bars = 32
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [52, 56, 59], [57, 60, 64], [55, 59, 62]]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        for beat in range(4):
+            tb = t0 + beat * b
+            T.add(bass(ch[0] - 12 + (7 if beat % 2 else 0), b * 0.5, kind="sine", cutoff=450), tb, 0.45)
+            if beat % 2:
+                T.add(snare(220, 0.06), tb, 0.3)
+            for r in range(2):                 # guacharaca
+                n = n_(0.08)
+                T.add(hp_fast(rng.normal(size=n), 5000) * env(n, 0.005, 0.04), tb + r * b / 2, 0.15, 0.4)
+            T.add(pad([m + 12 for m in ch], b * 0.35, kind="square", cutoff=2500, att=0.005), tb + b / 2, 0.1, -0.3)
+        if bar >= 4 and bar % 2 == 0:          # accordion melody
+            for k, m in enumerate([ch[2] + 12, ch[1] + 12, ch[0] + 12, ch[1] + 12]):
+                T.add(lead(m, b * 0.9, kind="square", vib=0.01), t0 + k * b, 0.06, 0.2)
+    return T.master(drive=1.25)
+
+
+def song_traplatino():
+    bpm = 75; b = 60 / bpm; bars = 20
+    T = Track(bars * 4 * b)
+    prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [52, 56, 59]]
+    bl = [33, 29, 36, 28]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        T.add(pad(ch, 4 * b, kind="tri", cutoff=1800, att=0.3), t0, 0.2)
+        for k, m in enumerate([ch[0] + 24, ch[2] + 12, ch[1] + 12]):
+            T.add(pluck(m, 0.8, kind="tri", cutoff=4000, d=0.4), t0 + k * 1.3 * b, 0.14, 0.3)
+        if bar >= 2:
+            T.add(boom808(bl[bar % 4], 1.8 * b), t0, 0.6)
+            T.add(boom808(bl[bar % 4], 1.0 * b, glide_from=bl[bar % 4] + 5), t0 + 2.5 * b, 0.5)
+            T.add(kick(90, 48, 0.22), t0, 0.6)
+            T.add(clap(), t0 + 2 * b, 0.6)
+            for k in range(16):
+                T.add(hat(), t0 + k * b / 4, 0.28 if k % 4 == 0 else 0.16, 0.3)
+            if bar % 2:
+                for r in range(6):
+                    T.add(hat(), t0 + 3 * b + r * b / 6, 0.22, 0.3)
+    return T.master(drive=1.4)
+
+
+def song_triste():
+    bpm = 66; b = 60 / bpm; bars = 14
+    T = Track(bars * 4 * b)
+    prog = [[45, 57, 60, 64], [41, 57, 60, 65], [36, 55, 60, 64], [43, 55, 59, 62]]
+    mel = [69, 67, 65, 64, 65, 64, 62, 60]
+    for bar in range(bars):
+        t0 = bar * 4 * b; ch = prog[bar % 4]
+        T.add(pad([m + 12 for m in ch[1:]], 4 * b, kind="saw", cutoff=700, att=1.5), t0, 0.16)
+        for k in range(4):
+            n = n_(2.0)
+            m = ch[k]
+            x = np.sin(2 * np.pi * hz(m) * ts(n)) * np.exp(-ts(n) * 1.4)
+            T.add(x, t0 + k * b, 0.16, -0.2)
+        if bar >= 2:
+            m = mel[bar % len(mel)] + 12
+            n = n_(3.0)
+            T.add(np.sin(2 * np.pi * hz(m) * ts(n)) * env(n, 0.01, 2.2), t0 + b, 0.13, 0.25)
+    return T.master(drive=1.05, fade_in=1.5)
+
+
+def song_tension():
+    bpm = 120; b = 60 / bpm; bars = 24
+    T = Track(bars * 4 * b)
+    for bar in range(bars):
+        t0 = bar * 4 * b
+        for k in range(16):                    # pulsing string ostinato
+            n = n_(b / 4 * 0.9)
+            m = 45 + (1 if (k // 4) % 2 and bar % 4 == 3 else 0)
+            T.add(lp_fast(osc("saw", hz(m), n), 1400) * env(n, 0.002, 0.08), t0 + k * b / 4, 0.3)
+        T.add(pad([57, 58, 64], 4 * b, kind="saw", cutoff=500 + 40 * bar, att=1.0), t0, 0.14)
+        if bar >= 8:
+            T.add(tom(31, 0.7), t0, 0.8)
+            T.add(tom(31, 0.7), t0 + 2.5 * b, 0.5)
+        if bar % 4 == 3:
+            n = n_(4 * b)
+            T.add(lowpass(rng.normal(size=n), np.linspace(200, 6000, n)) * np.linspace(0, 1, n) ** 2, t0, 0.18)
+    return T.master(drive=1.25)
+
+
 SONGS = {
     "energia": ("Energía", song_energia),
     "lofi": ("Lo-fi relajado", song_lofi),
@@ -618,6 +793,14 @@ SONGS = {
     "synthwave": ("Retro 80s", song_synthwave),
     "drill": ("Drill", song_drill),
     "piano": ("Piano emotivo", song_piano),
+    "dembow": ("Dembow", song_dembow),
+    "bachata": ("Bachata", song_bachata),
+    "merengue": ("Merengue", song_merengue),
+    "salsa": ("Salsa", song_salsa),
+    "cumbia": ("Cumbia", song_cumbia),
+    "traplatino": ("Trap latino", song_traplatino),
+    "triste": ("Triste", song_triste),
+    "tension": ("Tensión", song_tension),
 }
 
 
@@ -847,6 +1030,139 @@ def fx_boing():
     return T.master(drive=1.2, fade_in=0, fade_out=0.1)
 
 
+def fx_swipe():
+    T = sfx(0.5)
+    n = n_(0.4); t = ts(n)
+    x = lowpass(rng.normal(size=n), 800 + 7000 * np.sin(np.pi * t / 0.4)) * np.sin(np.pi * t / 0.4) ** 1.5
+    T.buf[:n, 0] += x * np.linspace(1, 0.2, n)
+    T.buf[:n, 1] += x * np.linspace(0.2, 1, n)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.03)
+
+
+def fx_zoom_in():
+    T = sfx(0.9)
+    n = n_(0.7); t = ts(n)
+    f = 120 * 2 ** (t * 5)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * (t / 0.7) ** 2 * 0.5 + lowpass(rng.normal(size=n), 300 + 8000 * (t / 0.7) ** 2) * (t / 0.7) ** 2
+    T.add(x, 0, 0.9)
+    T.add(kick(150, 50, 0.15), 0.7, 0.6)
+    return T.master(drive=1.3, fade_in=0, fade_out=0.05)
+
+
+def fx_sorpresa():
+    T = sfx(1.4)
+    for i, m in enumerate((72, 76, 79, 84)):
+        n = n_(0.7)
+        T.add(np.sin(2 * np.pi * hz(m) * ts(n)) * np.exp(-ts(n) * 4), i * 0.06, 0.4)
+    n = n_(1.2)
+    T.add(hp_fast(rng.normal(size=n), 6000) * np.exp(-ts(n) * 3) * 0.3, 0.2, 0.5)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.2)
+
+
+def fx_fallo():
+    T = sfx(1.6)
+    for i, m in enumerate((67, 66, 65, 64)):          # sad trombone
+        dur = 0.9 if i == 3 else 0.32
+        n = n_(dur); t = ts(n)
+        f = hz(m) * (1 + 0.012 * np.sin(2 * np.pi * 6 * t) * (t > 0.2))
+        x = np.sin(2 * np.pi * np.cumsum(f) / SR)
+        x = lowpass(np.sign(x) * np.abs(x) ** 0.6, 1800)
+        T.add(x * env(n, 0.02, dur, s=0.8, hold=dur * 0.85), i * 0.34, 0.6)
+    return T.master(drive=1.4, fade_in=0, fade_out=0.15)
+
+
+def fx_exito():
+    T = sfx(1.6)
+    for i, m in enumerate((72, 76, 79)):
+        n = n_(0.25)
+        T.add(np.sin(2 * np.pi * hz(m) * ts(n)) * env(n, 0.003, 0.2), i * 0.1, 0.5)
+    for m in (84, 88, 91):
+        n = n_(1.2)
+        T.add(np.sin(2 * np.pi * hz(m) * ts(n)) * np.exp(-ts(n) * 2.5), 0.32, 0.3)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.2)
+
+
+def fx_dramatico():
+    T = sfx(2.5)
+    for i, m in enumerate((55, 55, 55, 51)):          # dun dun dun duuun
+        dur = 1.2 if i == 3 else 0.22
+        T.add(brass([m, m + 7, m + 12], dur), i * 0.28, 0.8)
+    T.add(tom(31, 1.0), 0.84, 0.8)
+    return T.master(drive=1.4, fade_in=0, fade_out=0.4)
+
+
+def fx_resorte():
+    T = sfx(0.8)
+    n = n_(0.6); t = ts(n)
+    f = 300 + 900 * (t / 0.6) + 150 * np.sin(2 * np.pi * 25 * t)
+    T.add(np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.002, 0.4), 0, 0.8)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.05)
+
+
+def fx_deslizar():
+    T = sfx(1.0)
+    n = n_(0.8); t = ts(n)
+    f = 1400 * np.exp(-t * 3) + 200                    # cartoon slide whistle down
+    T.add(np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.01, 0.8, s=0.8, hold=0.7), 0, 0.6)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.05)
+
+
+def fx_golpe():
+    T = sfx(0.8)
+    T.add(kick(200, 60, 0.12), 0, 1)
+    T.add(hp_fast(rng.normal(size=n_(0.12)), 1500) * env(n_(0.12), 0.001, 0.03), 0, 0.7)
+    return T.master(drive=2.0, fade_in=0, fade_out=0.1)
+
+
+def fx_campana():
+    T = sfx(2.5)
+    n = n_(2.4); t = ts(n)
+    x = sum(np.sin(2 * np.pi * 523 * r * t) * np.exp(-t * (1 + i)) / (i + 1) for i, r in enumerate([1, 2.4, 3.0, 4.5, 5.9]))
+    T.add(x, 0, 0.7)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.4)
+
+
+def fx_corazon():
+    T = sfx(1.6)
+    for t0 in (0, 0.22, 0.8, 1.02):
+        T.add(lp_fast(kick(40, 45, 0.09), 400), t0, 1 if t0 in (0, 0.8) else 0.7)
+    return T.master(drive=1.6, fade_in=0, fade_out=0.1)
+
+
+def fx_viento():
+    T = sfx(2.5)
+    n = n_(2.4); t = ts(n)
+    x = lowpass(rng.normal(size=n), 400 + 800 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.6 * t)))
+    T.add(x * np.sin(np.pi * t / 2.4) * 3, 0, 0.8)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.3)
+
+
+def fx_tecleo():
+    T = sfx(1.6)
+    t = 0.0
+    while t < 1.4:
+        n = n_(0.02)
+        T.add(hp_fast(rng.normal(size=n), 2500) * env(n, 0.0005, 0.006), t, rng.uniform(0.4, 0.8), rng.uniform(-0.3, 0.3))
+        t += rng.uniform(0.06, 0.14)
+    return T.master(drive=1.2, fade_in=0, fade_out=0.1)
+
+
+def fx_moneda():
+    T = sfx(0.8)
+    for i, m in enumerate((83, 88)):
+        n = n_(0.5 if i else 0.08)
+        T.add(osc("square", hz(m), n) * env(n, 0.001, 0.4 if i else 0.07, s=0.0), i * 0.08, 0.35)
+    return T.master(drive=1.1, fade_in=0, fade_out=0.05)
+
+
+def fx_subida_corta():
+    T = sfx(1.2)
+    n = n_(1.0); t = ts(n)
+    x = lowpass(rng.normal(size=n), 300 + 9000 * t ** 2) * t ** 2
+    T.add(x, 0, 1)
+    return T.master(drive=1.3, fade_in=0, fade_out=0.02)
+
+
 SOUNDS = {
     "impacto": ("Impacto épico", fx_impacto),
     "boom": ("Boom cinematográfico", fx_boom),
@@ -872,6 +1188,21 @@ SOUNDS = {
     "reverse": ("Reversa + golpe", fx_reverse),
     "tictac": ("Tic tac", fx_tictac),
     "boing": ("Boing", fx_boing),
+    "swipe": ("Swipe", fx_swipe),
+    "zoomin": ("Zoom in", fx_zoom_in),
+    "sorpresa": ("Sorpresa", fx_sorpresa),
+    "fallo": ("Fallo", fx_fallo),
+    "exito": ("Éxito", fx_exito),
+    "dramatico": ("Dramático", fx_dramatico),
+    "resorte": ("Resorte", fx_resorte),
+    "deslizar": ("Deslizar", fx_deslizar),
+    "golpe": ("Golpe", fx_golpe),
+    "campana": ("Campana", fx_campana),
+    "corazon": ("Latido", fx_corazon),
+    "viento": ("Viento", fx_viento),
+    "tecleo": ("Tecleo", fx_tecleo),
+    "moneda": ("Moneda", fx_moneda),
+    "subida": ("Subida corta", fx_subida_corta),
 }
 
 

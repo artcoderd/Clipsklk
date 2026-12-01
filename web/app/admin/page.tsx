@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { BillingAdmin } from "@/components/admin/BillingAdmin";
 import { StoreAdmin } from "@/components/admin/StoreAdmin";
+import { SharedMusicAdmin } from "@/components/admin/SharedMusicAdmin";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, Field } from "@/components/ui";
 import { api, ApiError, errorMessage, type Role, type User } from "@/lib/api";
@@ -270,6 +271,7 @@ export default function AdminPage() {
 
       <Fold title="💳 Planes, ventas y ajustes"><BillingAdmin isOwner={isOwner} /></Fold>
       <Fold title="🛍️ Tienda"><StoreAdmin isOwner={isOwner} /></Fold>
+      <Fold title="🎵 Música y sonidos de Clipeo"><SharedMusicAdmin isOwner={isOwner} /></Fold>
       <Fold title="👥 Usuarios">
       <Card className="">
         <h2 className="mb-3 text-lg font-semibold">Usuarios</h2>

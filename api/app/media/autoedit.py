@@ -61,24 +61,66 @@ def probe_part(path: Path) -> Part:
     return Part(path, duration, w, h, audio)
 
 
+def subject_x(path: Path, part: Part, samples: int = 24) -> float | None:
+    """Where the people are in a landscape clip (0..1 across), from faces found
+    in a few frames; None when there are no faces (gameplay, screens, scenery)."""
+    try:
+        from app.media.vision import _models, iter_frames, work_size
+        det, _ = _models()
+        size = work_size(part.width, part.height)
+        det.setInputSize(size)
+        fps = max(0.2, min(2.0, samples / max(1.0, part.duration)))
+        xs, ws = [], []
+        for _, frame in iter_frames(path, fps, size):
+            _, faces = det.detect(frame)
+            for f in (faces if faces is not None else []):
+                x, y, w, h = f[:4]
+                xs.append((x + w / 2) / size[0])
+                ws.append(w * h)
+        if not xs:
+            return None
+        order = sorted(range(len(xs)), key=lambda i: xs[i])       # weighted median: big faces count more
+        half, acc = sum(ws) / 2, 0.0
+        for i in order:
+            acc += ws[i]
+            if acc >= half:
+                return float(xs[i])
+    except Exception:
+        return None
+    return None
+
+
+def fit_vertical(part: Part, fx: float | None) -> str:
+    """ffmpeg filter that fills a 1080x1920 frame with this clip.
+
+    - vertical clips: scaled to cover the screen;
+    - horizontal clips with people: cropped around them;
+    - horizontal clips without people: shown whole over a blurred copy of themselves."""
+    W, H = 1080, 1920
+    if part.height * W >= part.width * H * 0.8:               # already (nearly) vertical
+        return f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
+    if fx is not None:
+        sw = int(round(part.width * H / part.height / 2) * 2)
+        x = max(0, min(sw - W, int(fx * sw - W / 2)))
+        return f"scale={sw}:{H},crop={W}:{H}:{x}:0"
+    return (f"split[bg][fg];[bg]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:2,"
+            f"eq=brightness=-0.08[bgb];[fg]scale={W}:-2[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2")
+
+
 def montage(paths: list[Path], dest: Path, work: Path, encoder_args: list[str]) -> list[float]:
-    """Joins the parts into `dest`; returns where each part starts (seconds)."""
+    """Joins the parts into one vertical 9:16 video `dest`; returns where each part starts."""
     parts = [probe_part(p) for p in paths]
-    portrait = sum(p.height > p.width for p in parts) * 2 >= len(parts)
-    W, H = (1080, 1920) if portrait else (1920, 1080)
-    # Vertical result: fill the screen (crop the sides). Landscape canvas: keep
-    # everything (bars); the renderer reframes to vertical around the faces.
-    fit = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}" if portrait else
-           f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black")
     norm, starts, t = [], [], 0.0
     for i, p in enumerate(parts):
         out = work / f"norm{i}.mp4"
+        fx = subject_x(p.path, p) if p.width > p.height else None
         cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-v", "error", "-i", str(p.path)]
         if not p.has_audio:
             cmd += ["-f", "lavfi", "-t", f"{p.duration:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-        cmd += ["-map", "0:v:0", "-map", "0:a:0" if p.has_audio else "1:a:0",
-                "-vf", f"{fit},fps={FPS},setsar=1,format=yuv420p", "-af", "aresample=48000",
-                "-ac", "2", "-ar", "48000", *encoder_args, "-c:a", "aac", "-b:a", "160k", "-shortest", str(out)]
+        vf = f"[0:v:0]{fit_vertical(p, fx)},fps={FPS},setsar=1,format=yuv420p[v]"
+        cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "0:a:0" if p.has_audio else "1:a:0",
+                "-af", "aresample=48000", "-ac", "2", "-ar", "48000", *encoder_args,
+                "-c:a", "aac", "-b:a", "160k", "-shortest", str(out)]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
         if r.returncode != 0:
             raise PipelineError("ffmpeg_failed", r.stderr[-300:])
@@ -242,33 +284,39 @@ def plan(transcript: dict | None, analysis: dict | None, duration: float, starts
 
 
 # ---------------------------------------------------------------- automatic mode
-# Templates (same keys as the web's Templates.tsx): subtitle style, frame, music,
-# start sound, and the effect put on big moments.
+# Templates (same keys as the web's Templates.tsx): subtitle style, frame, start
+# sound, the effects put on big moments, and the moods its music should have.
 TEMPLATES = {
-    "gamer": ("Gamer", "preset:gamer", "gamer", "gaming", "glitch", {"scream": "boom", "laugh": "pop"}),
-    "podcast": ("Podcast", "preset:podcast", "podcast", "lofi", "whoosh", {"laugh": "pop"}),
-    "noticias": ("Noticias", "preset:titular", "noticias", "suspenso", "impacto", {"scream": "impacto"}),
-    "epico": ("Épico", "preset:impacto", "fuego", "epico", "boom", {"scream": "boom", "laugh": "pop"}),
-    "divertido": ("Divertido", "preset:comic", "comic", "divertido", "ding", {"laugh": "boing", "scream": "bocina"}),
-    "fiesta": ("Fiesta", "preset:neon", "glitch", "reggaeton", "bocina", {"scream": "bocina", "laugh": "pop"}),
-    "motivacion": ("Motivación", "preset:impacto", "dorado", "cinematico", "riser", {"scream": "impacto"}),
-    "romantico": ("Romántico", "preset:minimal", "corazones", "piano", "notificacion", {}),
-    "retro": ("Retro", "preset:retro", "retrotv", "synthwave", "scratch", {"laugh": "boing"}),
-    "hiphop": ("Hip hop", "preset:pro", "glitch", "hiphop", "scratch", {"scream": "boom"}),
-    "historia": ("Historia", "preset:clasico", "historia", "deephouse", "pop", {"laugh": "pop"}),
+    "gamer": ("Gamer", "preset:gamer", "gamer", "glitch", {"scream": "boom", "laugh": "pop"}, ("gamer", "urbana", "epica")),
+    "podcast": ("Podcast", "preset:podcast", "podcast", "whoosh", {"laugh": "pop"}, ("relajada",)),
+    "noticias": ("Noticias", "preset:titular", "noticias", "impacto", {"scream": "dramatico"}, ("tension",)),
+    "epico": ("Épico", "preset:impacto", "fuego", "boom", {"scream": "boom", "laugh": "pop"}, ("epica", "motivacion")),
+    "divertido": ("Divertido", "preset:comic", "comic", "ding", {"laugh": "boing", "scream": "bocina"}, ("divertida", "alegre")),
+    "fiesta": ("Fiesta", "preset:neon", "glitch", "bocina", {"scream": "bocina", "laugh": "pop"}, ("fiesta", "latina")),
+    "motivacion": ("Motivación", "preset:impacto", "dorado", "riser", {"scream": "impacto"}, ("motivacion", "epica")),
+    "romantico": ("Romántico", "preset:minimal", "corazones", "campana", {}, ("romantica",)),
+    "emotivo": ("Emotivo", "preset:minimal", "polaroid", "campana", {}, ("triste", "romantica")),
+    "retro": ("Retro", "preset:retro", "retrotv", "scratch", {"laugh": "boing"}, ("retro",)),
+    "hiphop": ("Hip hop", "preset:pro", "glitch", "scratch", {"scream": "golpe"}, ("urbana",)),
+    "historia": ("Historia", "preset:clasico", "historia", "pop", {"laugh": "pop"}, ("alegre", "relajada")),
 }
 KEYWORDS = {
     "gamer": r"\b(juego|jugar|jugando|partida|gg|kill|nivel|boss|minecraft|fortnite|valorant|free ?fire|gta|"
-             r"stream|gané|perdí|ranked|clutch|headshot|lag|skin|server|game)\b",
+             r"stream|gané|perdí la partida|ranked|clutch|headshot|lag|skin|server|game|mando|consola)\b",
     "noticias": r"\b(noticia|noticias|gobierno|presidente|última hora|según|informó|país|ciudad|policía|"
-                r"elecciones|economía|precio|ley|reportan|news)\b",
-    "motivacion": r"\b(sueño|sueños|éxito|lograr|logré|disciplina|meta|metas|nunca te rindas|trabajo duro|"
-                  r"mentalidad|millonario|negocio|emprender|dinero|ganar|vida|motivación)\b",
-    "romantico": r"\b(amor|te quiero|te amo|corazón|novia|novio|pareja|beso|enamorad\w*|cita|boda)\b",
-    "divertido": r"\b(ja(ja)+|jeje|chiste|broma|risa|xd|lol|qué risa|me muero)\b",
-    "fiesta": r"\b(fiesta|baile|bailar|bailando|perreo|discoteca|party|dj|tragos|reggaet[oó]n)\b",
-    "podcast": r"\b(podcast|entrevista|episodio|invitado|pregunta|opinión|historia|cuéntame|tema)\b",
+                r"elecciones|economía|precio|ley|reportan|news|hoy en)\b",
+    "motivacion": r"\b(sueño|sueños|éxito|lograr|logré|disciplina|metas?|nunca te rindas|trabajo duro|"
+                  r"mentalidad|millonario|negocio|emprender|dinero|ganar|motivación|enfócate|constancia)\b",
+    "romantico": r"\b(amor|te quiero|te amo|corazón|novia|novio|pareja|beso|enamorad\w*|cita|boda|mi vida)\b",
+    "emotivo": r"\b(triste|llor\w*|te extraño|extraño|perdí|murió|falleci\w*|dolor|duele|soledad|adiós|"
+               r"recuerdo|despedida|depresi\w*)\b",
+    "divertido": r"\b(ja(ja)+|jeje|chiste|broma|risa|xd|lol|qué risa|me muero|cómico)\b",
+    "fiesta": r"\b(fiesta|baile|bailar|bailando|perreo|discoteca|party|dj|tragos|reggaet[oó]n|dembow|bachata|"
+              r"merengue|salsa|cumbia|janguear|vacil[oó]n)\b",
+    "podcast": r"\b(podcast|entrevista|episodio|invitado|pregunta|opinión|cuéntame|tema de hoy)\b",
 }
+TENSION = r"\b(miedo|misterio|peligro|cuidado|increíble|no vas a creer|secreto|crimen|terror|qué pasó|nadie sabe)\b"
+TEMPLATE_KEYS = tuple(TEMPLATES)
 
 
 def _mean(xs) -> float:
@@ -276,90 +324,144 @@ def _mean(xs) -> float:
     return sum(xs) / len(xs) if xs else 0.0
 
 
-def decide(transcript: dict | None, analysis: dict | None, duration: float, starts: list[float]) -> dict:
-    """Looks at the video (speech, laughs, screams, energy, topic) and picks the
-    template, music, pace, length and effects. Returns render + option overrides
-    and the reasons, in words, to show the user."""
+@dataclass
+class Song:
+    id: str
+    name: str
+    moods: tuple[str, ...]
+    energy: float
+
+
+def builtin_songs() -> list[Song]:
+    from app.builtin_assets import MUSIC
+    return [Song(f"builtin:music/{k}", v[0], v[1], v[2]) for k, v in MUSIC.items()]
+
+
+def features(transcript: dict | None, analysis: dict | None, duration: float) -> dict:
     words = _words(transcript)
     spoken = sum(b - a for a, b, _ in words)
-    speech = spoken / max(1.0, duration)
-    wps = len(words) / max(1.0, spoken)
     a = analysis or {}
-    laugh = _mean(v > 0.5 for v in a.get("laugh", []))
-    scream = _mean(v > 0.5 for v in a.get("scream", []))
-    energy = _mean(a.get("volume", []))
     loud = [v for v in a.get("loudness_db", []) if v > -70]
-    level = _mean(loud) if loud else -40.0
-    text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", [])).lower()
+    return {
+        "speech": spoken / max(1.0, duration), "spoken": spoken,
+        "wps": len(words) / max(1.0, spoken),
+        "laugh": _mean(v > 0.5 for v in a.get("laugh", [])),
+        "scream": _mean(v > 0.5 for v in a.get("scream", [])),
+        "energy": _mean(a.get("volume", [])),
+        "level": _mean(loud) if loud else -40.0,
+        "silence": _mean(a.get("silence", [])),
+        "text": " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", [])).lower(),
+        "language": (transcript or {}).get("language") or "es",
+    }
 
+
+def pick_music(f: dict, template: str, songs: list[Song], avoid: tuple[str, ...] = ()) -> list[Song]:
+    """Songs ranked for this video: the template's moods, the video's own mood
+    (sad words, tension, party…) and an energy level that matches."""
+    want = {m: 1.0 for m in TEMPLATES[template][5]}
+    if re.search(KEYWORDS["emotivo"], f["text"]):
+        want["triste"] = want.get("triste", 0) + 0.8
+    if re.search(TENSION, f["text"]):
+        want["tension"] = want.get("tension", 0) + 0.6
+    if re.search(KEYWORDS["fiesta"], f["text"]) or (template == "fiesta" and f["language"] == "es"):
+        want["latina"] = want.get("latina", 0) + 0.6
+    if f["laugh"] > 0.04:
+        want["divertida"] = want.get("divertida", 0) + 0.5
+    target = min(1.0, 0.25 + f["energy"] * 1.3 + f["scream"] * 4 + (0.15 if f["wps"] > 3.2 else 0))
+    if template in ("romantico", "emotivo", "podcast"):
+        target = min(target, 0.45)
+
+    def score(s: Song) -> float:
+        return sum(want.get(m, 0) for m in s.moods) + 0.8 * (1 - abs(s.energy - target))
+    ranked = sorted((s for s in songs if s.id not in avoid), key=score, reverse=True)
+    return ranked or songs
+
+
+def decide(transcript: dict | None, analysis: dict | None, duration: float, starts: list[float],
+           songs: list[Song] | None = None, hint: dict | None = None, avoid_music: tuple[str, ...] = ()) -> dict:
+    """Looks at the video (speech, laughs, screams, energy, topic; and the AI's
+    reading when there is one) and picks the template, music, pace and length.
+    Returns render + option overrides and the reasons, in words, for the user."""
+    f = features(transcript, analysis, duration)
     score = {k: 0.0 for k in TEMPLATES}
     why: dict[str, list[str]] = {k: [] for k in TEMPLATES}
     for key, rx in KEYWORDS.items():
-        hits = len(re.findall(rx, text))
+        hits = len(re.findall(rx, f["text"]))
         if hits:
             score[key] += min(3.0, hits * 0.6)
             why[key].append(f"se habla de temas de {TEMPLATES[key][0].lower()}")
-    if laugh > 0.04:
-        score["divertido"] += 2 + laugh * 20
+    if f["laugh"] > 0.04:
+        score["divertido"] += 2 + f["laugh"] * 20
         why["divertido"].append("hay muchas risas")
-    if scream > 0.03 or energy > 0.35:
+    if f["scream"] > 0.03 or f["energy"] > 0.35:
         for k in ("gamer", "epico"):
-            score[k] += 1.5 + scream * 15
+            score[k] += 1.5 + f["scream"] * 15
             why[k].append("hay gritos y mucha energía")
-    if speech > 0.6 and energy < 0.2 and scream < 0.02:
+    if f["speech"] > 0.6 and f["energy"] < 0.2 and f["scream"] < 0.02:
         score["podcast"] += 2
         why["podcast"].append("es sobre todo conversación tranquila")
-    if speech < 0.15:
-        score["fiesta" if energy > 0.25 else "historia"] += 2
-        why["fiesta" if energy > 0.25 else "historia"].append("casi no se habla: lo montamos con ritmo")
+    if f["speech"] < 0.15:
+        k = "fiesta" if f["energy"] > 0.25 else "historia"
+        score[k] += 2
+        why[k].append("casi no se habla: lo montamos con ritmo")
     score["epico"] += 0.5            # a good default for anything
-    key = max(score, key=score.get)
-    name, style, frame, music, sound, moment = TEMPLATES[key]
+    if hint and hint.get("template") in TEMPLATES:
+        score[hint["template"]] += 4
+        if hint.get("reason"):
+            why[hint["template"]].insert(0, hint["reason"])
+    key = hint.get("force") if hint and hint.get("force") in TEMPLATES else max(score, key=score.get)
+    name, style, frame, sound, moment, _ = TEMPLATES[key]
     reasons = why[key] or ["es el estilo que mejor encaja con tu video"]
 
     # Music: none when the video already has music and no talk (we'd clash with it)
-    has_music = speech < 0.15 and level > -24 and _mean(a.get("silence", [])) < 0.05
-    music_id = None if has_music else f"builtin:music/{music}"
+    has_music = f["speech"] < 0.15 and f["level"] > -24 and f["silence"] < 0.05
+    ranked = pick_music(f, key, songs or builtin_songs(), avoid_music)
+    music = None if has_music else ranked[0]
     if has_music:
         reasons.append("tu video ya tiene música: la dejamos")
-    pace = "fast" if (wps > 3.2 or key in ("gamer", "fiesta", "divertido", "hiphop")) else \
-        "calm" if key in ("romantico",) else "normal"
-    # Length: short platforms like 30-60 s; keep it all when it's already short
-    keep_est = spoken * 1.15 if speech >= 0.15 else duration
+    elif music:
+        reasons.append(f"música «{music.name}»: encaja con el ánimo del video")
+    pace = "fast" if (f["wps"] > 3.2 or key in ("gamer", "fiesta", "divertido", "hiphop")) else \
+        "calm" if key in ("romantico", "emotivo") else "normal"
+    keep_est = f["spoken"] * 1.15 if f["speech"] >= 0.15 else duration
     target = None if keep_est <= 70 else (45 if pace == "fast" else 60)
     return {
         "template": key, "name": name, "reasons": reasons,
-        "render": {"style_id": style, "frame_id": f"builtin:frame/{frame}", "music_id": music_id,
-                   "intro_sound_id": f"builtin:sound/{sound}", "subtitles": speech >= 0.05,
-                   "framing": FRAMING[pace], "music_volume": 0.12 if speech > 0.3 else 0.3},
+        "render": {"style_id": style, "frame_id": f"builtin:frame/{frame}", "frame_texts": {}, "frame_color": None,
+                   "music_id": music.id if music else None, "intro_sound_id": f"builtin:sound/{sound}",
+                   "subtitles": f["speech"] >= 0.05, "framing": FRAMING[pace],
+                   "music_volume": 0.12 if f["speech"] > 0.3 else 0.3},
         "options": {"pace": pace, "target_seconds": target, "remove_silences": not has_music, "hook": "auto",
                     "whoosh": len(starts) > 1, "zoom": True, "moment_sfx": moment},
-        "stats": {"speech": round(speech, 2), "laughs": round(laugh, 3), "screams": round(scream, 3),
-                  "energy": round(energy, 2), "words_per_second": round(wps, 2)},
+        "music_options": [{"id": s.id, "name": s.name} for s in ranked[:6]],
+        "stats": {"speech": round(f["speech"], 2), "laughs": round(f["laugh"], 3), "screams": round(f["scream"], 3),
+                  "energy": round(f["energy"], 2), "words_per_second": round(f["wps"], 2)},
     }
 
 
 def moment_sounds(analysis: dict | None, keeps: list[list[float]], joins: list[float], effects: dict,
-                  limit: int = 5) -> list[dict]:
-    """Sound effects on the strongest laughs/screams that stay in the edit."""
+                  limit: int = 3) -> list[dict]:
+    """A few sound effects on the clearest laughs/screams that stay in the edit
+    (never in the first seconds, never close to each other or to a join)."""
     if not analysis or not effects:
         return []
+    start = keeps[0][0] if keeps else 0.0
     found = []
     for kind in ("laugh", "scream"):
         if kind not in effects:
             continue
         sig = analysis.get(kind) or []
         for s, v in enumerate(sig):
-            if v < 0.6 or (s > 0 and sig[s - 1] >= 0.6):      # first second of each event
+            if v < 0.7 or (s > 0 and sig[s - 1] >= 0.7):      # first second of each event
                 continue
             t = float(s)
-            if not any(a <= t < b - 0.3 for a, b in keeps) or any(abs(t - j) < 2 for j in joins):
+            if t < start + 2 or not any(a <= t < b - 0.3 for a, b in keeps) or any(abs(t - j) < 2 for j in joins):
                 continue
             found.append((v, t, effects[kind]))
     out, used = [], []
     for v, t, fx in sorted(found, reverse=True):
-        if len(out) >= limit or any(abs(t - u) < 8 for u in used):
+        if len(out) >= limit or any(abs(t - u) < 10 for u in used):
             continue
         used.append(t)
-        out.append({"id": f"fx{len(out)}", "library_id": f"builtin:sound/{fx}", "t": t, "volume": 0.8})
+        out.append({"id": f"fx{len(out)}", "library_id": f"builtin:sound/{fx}", "t": t, "volume": 0.7})
     return sorted(out, key=lambda x: x["t"])

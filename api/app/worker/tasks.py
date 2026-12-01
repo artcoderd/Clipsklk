@@ -253,18 +253,29 @@ def resolve_settings(db, user_id: uuid.UUID, options: dict, work: Path) -> Rende
                 return None
             return builtin_assets.path(*found)
         item = db.get(LibraryItem, uuid.UUID(str(item_id)))
-        if item is None or item.user_id != user_id or item.kind != kind:
+        if item is None or (item.user_id != user_id and not item.shared) or item.kind != kind:
             return None
         dest = work / f"{kind}-{item.id}{Path(item.storage_key).suffix}"
         if not dest.exists():
             get_storage().get_file(item.storage_key, dest)
         return dest
 
+    def frame_file() -> Path | None:
+        """Editable frames are drawn with the user's texts and colour."""
+        from app import builtin_assets
+        from app.media.frames import EDITABLE, render_png
+        found = builtin_assets.parse(opts.frame_id) if builtin_assets.is_builtin(opts.frame_id) else None
+        if found and found[1] in EDITABLE:
+            return render_png(found[1], opts.frame_texts, opts.frame_color, work / f"frame-{found[1]}-{uuid.uuid4().hex[:8]}.png")
+        return library_file(opts.frame_id, "frame")
+
+    from app.builtin_assets import music_start
     return RenderSettings(
         format=opts.format, layout=opts.layout, framing=opts.framing, subtitles=opts.subtitles,
         style=style, music_path=library_file(opts.music_id, "music"), music_volume=opts.music_volume,
+        music_start=music_start(opts.music_id),
         logo_path=library_file(opts.logo_id, "logo"), logo_position=opts.logo_position,
-        frame_path=library_file(opts.frame_id, "frame"), intro_sound_path=library_file(opts.intro_sound_id, "sound"),
+        frame_path=frame_file(), intro_sound_path=library_file(opts.intro_sound_id, "sound"),
         gameplay=opts.gameplay.model_dump() if opts.gameplay else None, person=opts.person,
     )
 
@@ -350,7 +361,7 @@ def _edit_plan(db, clip: Clip, work: Path):
                 files[item_id] = builtin_assets.path(*found)
             continue
         item = db.get(LibraryItem, uuid.UUID(item_id))
-        if item is None or item.user_id != clip.user_id:
+        if item is None or (item.user_id != clip.user_id and not item.shared):
             continue   # deleted from the library since: skipped
         dest = work / f"lib-{item.id}{Path(item.storage_key).suffix}"
         if not dest.exists():
@@ -465,9 +476,78 @@ def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
             log.warning("could not delete %s", p["key"])
 
 
+def _shared_songs(db):
+    from app.media.autoedit import Song, builtin_songs
+    from app.models import LibraryItem
+    extra = [Song(str(i.id), i.name, (i.mood,) if i.mood else ("alegre",), 0.5)
+             for i in db.scalars(select(LibraryItem).where(LibraryItem.shared.is_(True), LibraryItem.kind == "music"))]
+    return extra + builtin_songs()
+
+
+def _ai_reading(db, job: Job, transcript: dict | None) -> dict | None:
+    """When the user has AI on: it reads what is said and suggests the style (optional)."""
+    try:
+        from typing import Literal
+
+        from pydantic import BaseModel, Field
+
+        from app.ai.prefs import record, resolve
+        from app.ai.providers import ask
+        from app.media.autoedit import TEMPLATE_KEYS
+        provider, _, _ = resolve(db, job.user_id, None)
+        text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", []))[:6000]
+        if not provider or len(text.split()) < 15:
+            return None
+
+        class Reading(BaseModel):
+            template: Literal[TEMPLATE_KEYS]  # type: ignore[valid-type]
+            reason: str = Field(max_length=120)
+            hook: str = Field(max_length=70)
+
+        res = ask(provider, "Eres editor de videos cortos para TikTok y Reels. Responde en el idioma del video.",
+                  text, "Elige la plantilla que mejor encaja con este video (" + ", ".join(TEMPLATE_KEYS) +
+                  "), explica en una frase corta por qué (en minúsculas, sin punto final) y escribe un gancho "
+                  "de máximo 7 palabras para el inicio, sacado de lo que se dice.", Reading)
+        record(db, job.user_id, res, "auto_edit")
+        return res.data.model_dump()
+    except Exception:
+        log.warning("AI reading for the auto editor failed", exc_info=True)
+        return None
+
+
+def _auto_choose(db, job: Job, asset: MediaAsset, transcript, analysis, override: dict | None = None) -> dict:
+    """Automatic mode: decide the template/music/pace/length (or apply the user's change of mind)."""
+    from app.media.autoedit import decide
+    override = override or {}
+    ae = job.auto_edit or {}
+    hint = ae.get("ai") if "ai" in ae else _ai_reading(db, job, transcript)
+    hint = dict(hint or {})
+    if override.get("template"):
+        hint["force"] = override["template"]
+    avoid = tuple(override.get("avoid_music") or ())
+    d = decide(transcript, analysis, asset.duration, ae.get("starts") or [0.0], _shared_songs(db), hint, avoid)
+    opts = {**(ae.get("options") or {}), **d["options"]}
+    for k in ("pace", "target_seconds"):
+        if k in override:
+            opts[k] = override[k]
+    if "pace" in override:
+        from app.media.autoedit import FRAMING
+        d["render"]["framing"] = FRAMING[override["pace"]]
+    render = {**(job.render or {}), **d["render"]}
+    if override.get("music_id") is not None:
+        render["music_id"] = override["music_id"] or None
+    job.render = render
+    job.auto_edit = {**ae, "ai": hint if "ai" not in ae else ae["ai"], "options": opts,
+                     "choices": {k: d[k] for k in ("template", "name", "reasons", "stats", "music_options")}}
+    if hint.get("hook") and opts.get("hook", "auto") == "auto":
+        opts["hook"], opts["hook_text"] = "custom", hint["hook"].upper()[:110]
+    db.commit()
+    return opts
+
+
 def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> None:
     """Automatic editor, step 2: plan the edit and render it as the project's one clip."""
-    from app.media.autoedit import decide, plan
+    from app.media.autoedit import plan
     if db.scalar(select(Clip.id).where(Clip.job_id == job.id).limit(1)):
         return
     prog.stage("auto_editing")
@@ -476,13 +556,7 @@ def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> N
     vision = _load_json(asset.vision_key, work)
     opts = dict(job.auto_edit.get("options") or {})
     if opts.get("auto"):
-        # Automatic mode: Clipeo looks at the video and picks style, music, pace and length.
-        d = decide(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0])
-        opts.update(d["options"])
-        job.render = {**(job.render or {}), **d["render"]}
-        job.auto_edit = {**job.auto_edit, "choices": {k: d[k] for k in ("template", "name", "reasons", "stats")},
-                         "options": {**opts}}
-        db.commit()
+        opts = _auto_choose(db, job, asset, transcript, analysis)
     doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
     hook = doc.pop("_hook", None)
     keeps_text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", []))[:5000]
@@ -498,6 +572,46 @@ def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> N
     src = _source_file(asset, work)
     _render_one(db, clip, asset, src, vision, transcript, work, prog.within("rendering"))
     events.publish(job.id, "clip", ClipOut.model_validate(clip).model_dump(mode="json"))
+
+
+@celery_app.task(name="app.worker.tasks.auto_redo", bind=True)
+def auto_redo(self, job_id: str, override: dict) -> None:
+    """«Probar otro estilo» / «Otra música» / another length or pace: re-plan and re-render
+    the automatic edit from the already analysed video (no upload, no new transcription)."""
+    from app.media.autoedit import plan
+    db = SessionLocal()
+    work = Path(get_settings().work_dir) / f"redo-{job_id}-{uuid.uuid4().hex[:6]}"
+    work.mkdir(parents=True, exist_ok=True)
+    clip = None
+    try:
+        job = db.get(Job, uuid.UUID(job_id))
+        clip = db.scalar(select(Clip).where(Clip.job_id == job.id).order_by(Clip.index).limit(1))
+        asset = db.get(MediaAsset, job.asset_id)
+        transcript = _load_json(asset.transcript_key, work)
+        analysis = _load_json(asset.analysis_key, work)
+        vision = _load_json(asset.vision_key, work)
+        if override.get("template") or override.get("avoid_music") or (job.auto_edit.get("options") or {}).get("auto"):
+            opts = _auto_choose(db, job, asset, transcript, analysis, override)
+        else:
+            opts = {**(job.auto_edit.get("options") or {}), **{k: override[k] for k in ("pace", "target_seconds") if k in override}}
+            job.auto_edit = {**job.auto_edit, "options": opts}
+        for k in ("frame_texts", "frame_color"):
+            if k in override:
+                job.render = {**(job.render or {}), k: override[k]}
+        doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
+        doc.pop("_hook", None)
+        clip.edit, clip.render = doc, dict(job.render or {})
+        db.commit()
+        _render_one(db, clip, asset, _source_file(asset, work), vision, transcript, work)
+        events.publish(job.id, "clip", ClipOut.model_validate(clip).model_dump(mode="json"))
+    except Exception:
+        log.exception("auto redo %s failed", job_id)
+        if clip is not None:
+            clip.render_status = "failed"
+            db.commit()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        db.close()
 
 
 def _asset_lock(job: Job):

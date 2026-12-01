@@ -82,6 +82,7 @@ def test_auto_editor_end_to_end(client, parts, monkeypatch):
         shutil.copy(out, os.environ["KEEP_AUTO"])
     out.unlink()
     assert (meta["width"], meta["height"]) == (1080, 1920)
+    assert job["render"]["framing"] == "zoom"
     assert 12 <= meta["duration"] <= 18                       # ~15 s target, pauses removed
     # the edit can be opened in the clip editor and saved back (builtin whoosh included)
     edit = client.get(f"/clips/{c['id']}/editor").json()["edit"]
@@ -111,25 +112,43 @@ def test_automatic_mode_reads_the_video():
     n = 40
     quiet = {"volume": [0.1] * n, "laugh": [0.0] * n, "scream": [0.0] * n, "loudness_db": [-25.0] * n, "silence": [False] * n}
     gamer = autoedit.decide(_tr("gg esa partida la gané con un headshot".split()), quiet, 40.0, [0.0])
-    assert gamer["template"] == "gamer" and gamer["render"]["music_id"] == "builtin:music/gaming"
+    from app.builtin_assets import MUSIC
+    assert gamer["template"] == "gamer"
+    assert set(MUSIC[gamer["render"]["music_id"].split("/")[1]][1]) & {"gamer", "urbana", "epica"}
     assert gamer["options"]["pace"] == "fast" and gamer["reasons"]
     laughs = dict(quiet, laugh=[0.9 if 10 <= s < 16 or 25 <= s < 30 else 0.0 for s in range(n)])
     funny = autoedit.decide(_tr("y entonces le dije que no".split()), laughs, 40.0, [0.0, 20.0])
     assert funny["template"] == "divertido" and "risas" in " ".join(funny["reasons"])
     assert funny["options"]["whoosh"] is True and funny["options"]["moment_sfx"]["laugh"] == "boing"
+    assert "divertida" in MUSIC[funny["render"]["music_id"].split("/")[1]][1] or "alegre" in MUSIC[funny["render"]["music_id"].split("/")[1]][1]
     # effects land on the laughs that stay in the edit, not too close together
     sfx = autoedit.moment_sounds(laughs, [[0.0, 40.0]], [20.0], {"laugh": "boing"})
     assert [s["t"] for s in sfx] == [10.0, 25.0] and sfx[0]["library_id"] == "builtin:sound/boing"
+    sad = autoedit.decide(_tr("te extraño mucho desde que te fuiste estoy triste".split()), quiet, 40.0, [0.0])
+    assert sad["template"] == "emotivo" and "triste" in MUSIC[sad["render"]["music_id"].split("/")[1]][1]
+    party = autoedit.decide(_tr("vamos pa la fiesta a bailar dembow toda la noche".split()), quiet, 40.0, [0.0])
+    assert party["template"] == "fiesta" and "latina" in MUSIC[party["render"]["music_id"].split("/")[1]][1]
+    # «Otra música» skips the songs already tried
+    again = autoedit.decide(_tr("vamos pa la fiesta a bailar dembow toda la noche".split()), quiet, 40.0, [0.0],
+                            avoid_music=(party["render"]["music_id"],))
+    assert again["render"]["music_id"] != party["render"]["music_id"]
+    # the AI's reading wins when there is one
+    ai = autoedit.decide(_tr("hola a todos".split()), quiet, 40.0, [0.0], hint={"template": "noticias", "reason": "es una noticia"})
+    assert ai["template"] == "noticias" and ai["reasons"][0] == "es una noticia"
     love = autoedit.decide(_tr("te amo mi amor eres mi corazón".split()), quiet, 40.0, [0.0])
     assert love["template"] == "romantico" and love["render"]["frame_id"] == "builtin:frame/corazones"
     # a music video without talk keeps its own music
     song = dict(quiet, loudness_db=[-12.0] * n, volume=[0.4] * n)
     mv = autoedit.decide({"segments": []}, song, 40.0, [0.0])
     assert mv["render"]["music_id"] is None and mv["options"]["remove_silences"] is False
+    from app import builtin_assets
     for t in autoedit.TEMPLATES.values():                     # every template points at real files
-        from app import builtin_assets
-        for kind, key in (("frame", t[2]), ("music", t[3]), ("sound", t[4]), *(("sound", v) for v in t[5].values())):
+        for kind, key in (("frame", t[2]), ("sound", t[3]), *(("sound", v) for v in t[4].values())):
             assert builtin_assets.parse(f"builtin:{kind}/{key}"), (kind, key)
+        assert all(m in builtin_assets.MOODS for m in t[5])
+    for kind in ("music", "sound", "frame"):
+        for key in builtin_assets.BUILTIN[kind]:
+            assert builtin_assets.path(kind, key).is_file(), (kind, key)
 
 
 def test_auto_editor_automatic_mode_end_to_end(client, parts, monkeypatch):
@@ -149,5 +168,31 @@ def test_auto_editor_automatic_mode_end_to_end(client, parts, monkeypatch):
     ch = job["auto_edit"]["choices"]
     assert ch["template"] == "gamer" and ch["reasons"] and "speech" in ch["stats"]
     assert job["render"]["frame_id"] == "builtin:frame/gamer" and job["render"]["framing"] == "zoom"
+    assert ch["music_options"] and job["render"]["music_id"] == ch["music_options"][0]["id"]
     clip = client.get(f"/jobs/{job['id']}/clips").json()[0]
-    assert clip["render_status"] == "ready" and clip["render"]["music_id"] == "builtin:music/gaming"
+    assert clip["render_status"] == "ready" and clip["render"]["music_id"] == job["render"]["music_id"]
+    # «Probar otro estilo» and «Otra música» redo the edit without a new upload
+    sent = []
+    monkeypatch.setattr("app.worker.enqueue_auto_redo", lambda jid, o: sent.append(o))
+    r = client.post(f"/jobs/{job['id']}/auto/redo", json={"template": "noticias", "frame_texts": {"label": "HOY"}})
+    assert r.status_code == 200, r.text
+    assert client.post(f"/jobs/{job['id']}/auto/redo", json={"template": "x"}).status_code == 409   # still rendering
+    tasks.auto_redo.run(job["id"], sent[0])
+    job2 = client.get(f"/jobs/{job['id']}").json()
+    clip2 = client.get(f"/jobs/{job['id']}/clips").json()[0]
+    assert job2["auto_edit"]["choices"]["template"] == "noticias" and job2["render"]["frame_texts"] == {"label": "HOY"}
+    assert clip2["render_status"] == "ready" and clip2["version"] == clip["version"] + 1
+    client.post(f"/jobs/{job['id']}/auto/redo", json={"other_music": True})
+    tasks.auto_redo.run(job["id"], sent[1])
+    assert client.get(f"/jobs/{job['id']}").json()["render"]["music_id"] != job2["render"]["music_id"]
+
+
+def test_montage_fills_vertical(parts, tmp_path):
+    a, b = parts
+    starts = autoedit.montage([a, b], tmp_path / "m.mp4", tmp_path, ["-c:v", "libx264", "-preset", "ultrafast"])
+    meta = probe(tmp_path / "m.mp4")
+    assert (meta["width"], meta["height"]) == (1080, 1920) and len(starts) == 2
+    land = autoedit.Part(a, 20, 640, 360, True)
+    assert "crop=1080:1920:" in autoedit.fit_vertical(land, 0.3)          # follows the person
+    assert "boxblur" in autoedit.fit_vertical(land, None)                  # no faces: whole, over a blurred copy
+    assert "increase" in autoedit.fit_vertical(autoedit.Part(b, 15, 360, 640, False), None)

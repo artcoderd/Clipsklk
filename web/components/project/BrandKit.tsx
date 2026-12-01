@@ -20,14 +20,65 @@ const ROWS: { kind: LibraryKind; field: "logo_id" | "frame_id" | "music_id" | "i
 ];
 
 export function itemUrl(item: LibraryItem, thumb = false) {
-  return item.builtin ? `/api/library/builtin/${item.id.replace("builtin:", "")}${thumb ? "?thumb=true" : ""}` : `/api/library/${item.id}/file`;
+  return item.id.startsWith("builtin:") ? `/api/library/builtin/${item.id.replace("builtin:", "")}${thumb ? "?thumb=true" : ""}`
+    : `/api/library/${item.id}/file`;
 }
 
-function Thumb({ item }: { item: LibraryItem }) {
+/** An editable frame drawn with these texts/colour (or the plain picture). */
+export function frameUrl(item: LibraryItem, texts?: Record<string, string>, color?: string | null, thumb = true) {
+  if (!item.id.startsWith("builtin:") || !(item.fields?.length || item.color)) return itemUrl(item, thumb);
+  const q = new URLSearchParams({ texts: JSON.stringify(texts ?? {}), thumb: String(thumb) });
+  if (color) q.set("color", color);
+  return `/api/library/builtin/frame/${item.id.split("/")[1]}/render?${q}`;
+}
+
+export const MOOD_LABELS: Record<string, string> = {
+  alegre: "Alegre", divertida: "Divertida", fiesta: "Fiesta", latina: "Latina", urbana: "Urbana", epica: "Épica",
+  motivacion: "Motivación", tension: "Tensión", triste: "Triste", romantica: "Romántica", relajada: "Relajada", gamer: "Gamer", retro: "Retro",
+};
+export const SOUND_GROUPS: Record<string, string> = {
+  impacto: "Impactos", transicion: "Transiciones", reaccion: "Reacciones", comico: "Cómicos", ambiente: "Ambiente", interfaz: "Interfaz",
+};
+const SWATCHES = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#06b6d4", "#2563eb", "#8b5cf6", "#d946ef", "#ec4899", "#ffffff", "#111827"];
+
+/** Texts and colour of an editable frame («ÚLTIMA HORA», your @, the follow button…). */
+export function FrameFields({ item, value, onChange }: { item: LibraryItem; value: RenderOptions; onChange: (v: RenderOptions) => void }) {
+  if (!item.fields?.length && !item.color) return null;
+  const texts = value.frame_texts ?? {};
+  const color = value.frame_color ?? item.color ?? null;
+  return (
+    <div className="space-y-3 rounded-2xl bg-black/25 p-3">
+      <p className="text-xs font-semibold text-white/70">{`✏️ Personaliza el marco «${item.name}»`}</p>
+      {item.fields?.map((f) => (
+        <label key={f.id} className="block text-xs text-white/55">
+          {f.label}
+          <input className="input-glass mt-1 !min-h-10 !py-2 text-sm" maxLength={f.max} value={texts[f.id] ?? f.default}
+                 placeholder={f.default} onChange={(e) => onChange({ ...value, frame_texts: { ...texts, [f.id]: e.target.value } })} />
+        </label>
+      ))}
+      {item.color && (
+        <div>
+          <p className="mb-1.5 text-xs text-white/55">Color</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SWATCHES.map((c) => (
+              <button key={c} type="button" onClick={() => onChange({ ...value, frame_color: c })} aria-label={c}
+                      className={`h-8 w-8 rounded-full border-2 ${color?.toLowerCase() === c ? "border-white" : "border-white/15"}`} style={{ background: c }} />
+            ))}
+            <input type="color" value={color ?? "#ffffff"} onChange={(e) => onChange({ ...value, frame_color: e.target.value })}
+                   className="h-8 w-10 cursor-pointer rounded-lg bg-transparent" aria-label="Otro color" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Thumb({ item, value }: { item: LibraryItem; value?: RenderOptions }) {
   if (item.kind === "logo" || item.kind === "frame" || item.kind === "image") {
+    const mine = item.kind === "frame" && value?.frame_id === item.id;
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={itemUrl(item, true)} alt="" loading="lazy"
+      <img src={item.kind === "frame" ? frameUrl(item, mine ? value?.frame_texts : undefined, mine ? value?.frame_color : undefined) : itemUrl(item, true)} alt="" loading="lazy"
            className={`h-full w-full object-contain ${item.builtin && item.kind === "frame" ? "rounded-lg bg-[linear-gradient(160deg,#3b2a4d,#1b1424)]" : ""}`} />
     );
   }
@@ -42,7 +93,10 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const playing = useRef<HTMLAudioElement | null>(null);
   const items: Record<LibraryKind, LibraryItem[]> = { logo: lib.logos, frame: lib.frames, music: lib.music, sound: lib.sounds, image: [] };
-  const set = (field: (typeof ROWS)[number]["field"], id: string | null) => onChange({ ...value, [field]: id });
+  const set = (field: (typeof ROWS)[number]["field"], id: string | null) =>
+    onChange({ ...value, [field]: id, ...(field === "frame_id" && id !== value.frame_id ? { frame_texts: {}, frame_color: null } : {}) });
+  const [mood, setMood] = useState("");
+  const [group, setGroup] = useState("");
 
   async function upload(row: (typeof ROWS)[number], file: File) {
     setBusy(row.kind);
@@ -80,7 +134,12 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
   return (
     <div className="space-y-4">
       {ROWS.map((row) => {
-        const list = items[row.kind];
+        const all = items[row.kind];
+        const list = row.kind === "music" && mood ? all.filter((i) => !i.builtin || i.moods?.includes(mood))
+          : row.kind === "sound" && group ? all.filter((i) => !i.builtin || i.group === group) : all;
+        const chips = row.kind === "music" ? MOOD_LABELS : row.kind === "sound" ? SOUND_GROUPS : null;
+        const chip = row.kind === "music" ? mood : group;
+        const setChip = row.kind === "music" ? setMood : setGroup;
         const selected = value[row.field] ?? null;
         return (
           <div key={row.kind} className="space-y-2">
@@ -91,6 +150,14 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
                 <p className="text-xs text-white/45">{row.hint}</p>
               </div>
             </div>
+            {chips && (
+              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 text-xs [scrollbar-width:none]">
+                {[["", "Todas"], ...Object.entries(chips)].map(([k, l]) => (
+                  <button key={k} type="button" onClick={() => setChip(k)} aria-pressed={chip === k}
+                          className={`shrink-0 rounded-full px-3 py-1.5 ${chip === k ? "bg-white text-black" : "bg-white/8 text-white/65"}`}>{l}</button>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
               <button type="button" onClick={() => set(row.field, null)} aria-pressed={!selected}
                       className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-xs transition ${!selected ? "bg-white/15 ring-2 ring-fuchsia-400" : "bg-white/5 text-white/50 hover:bg-white/10"}`}>
@@ -101,11 +168,11 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
                   <button type="button" onClick={() => { set(row.field, it.id); if (row.kind === "music" || row.kind === "sound") preview(it); }}
                           aria-pressed={selected === it.id} title={it.name}
                           className={`grid ${it.kind === "frame" ? "h-[6.5rem]" : "h-16"} w-16 place-items-center overflow-hidden rounded-2xl bg-[conic-gradient(#2a2a35_25%,#1c1c24_0_50%,#2a2a35_0_75%,#1c1c24_0)] bg-[length:12px_12px] p-1.5 transition ${selected === it.id ? "ring-2 ring-fuchsia-400" : "hover:ring-1 hover:ring-white/30"}`}>
-                    <Thumb item={it} />
+                    <Thumb item={it} value={value} />
                   </button>
                   <span className="mt-0.5 block w-16 truncate text-center text-[10px] text-white/50" data-no-translate={!it.builtin || undefined}>{it.name}</span>
                   {it.builtin ? (
-                    <span className="absolute -right-1 -top-1 rounded-full bg-fuchsia-500 px-1.5 text-[9px] font-bold leading-4 text-white">Clipeo</span>
+                    <span className="absolute -right-1 -top-1 rounded-full bg-fuchsia-500 px-1.5 text-[9px] font-bold leading-4 text-white">{it.fields?.length || it.color ? "✏️" : "Clipeo"}</span>
                   ) : (
                     <button type="button" onClick={() => remove(row, it)} aria-label={`Borrar ${it.name}`}
                             className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-black/80 text-[10px] text-white/70 hover:bg-red-500">✕</button>
@@ -127,6 +194,10 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
                 ))}
               </div>
             )}
+            {row.kind === "frame" && selected && (() => {
+              const it = all.find((i) => i.id === selected);
+              return it ? <FrameFields item={it} value={value} onChange={onChange} /> : null;
+            })()}
             {row.kind === "music" && selected && (
               <label className="flex items-center gap-3 text-xs text-white/60">
                 Volumen

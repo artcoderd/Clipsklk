@@ -27,7 +27,7 @@ export type Job = {
   ai: { use_ai?: boolean | null; rules?: string };
   ai_status: string | null;
   auto_edit?: { parts: { name: string }[]; options: AutoEditOptions; starts?: number[];
-                choices?: { template: string; name: string; reasons: string[] } } | null;
+                choices?: { template: string; name: string; reasons: string[]; music_options?: { id: string; name: string }[] } } | null;
   status: JobStatus;
   progress: number;
   stage: string;
@@ -52,6 +52,8 @@ export type RenderOptions = {
   logo_id: string | null;
   logo_position: "top-left" | "top-right";
   frame_id?: string | null;
+  frame_texts?: Record<string, string>;
+  frame_color?: string | null;
   intro_sound_id?: string | null;
   gameplay: { cam: Rect | null; game: Rect | null } | null;
   person?: number | null;
@@ -137,7 +139,9 @@ export const PUB_ERRORS: Record<string, string> = {
 
 export type Style = { id: string; name: string; preset: boolean; config: StyleConfig };
 export type LibraryKind = "logo" | "music" | "image" | "sound" | "frame";
-export type LibraryItem = { id: string; kind: LibraryKind; name: string; size?: number; created_at?: string; builtin?: boolean };
+export type LibraryItem = { id: string; kind: LibraryKind; name: string; size?: number; created_at?: string; builtin?: boolean;
+  shared?: boolean; moods?: string[]; group?: string | null; energy?: number;
+  fields?: { id: string; label: string; default: string; max: number }[]; color?: string | null };
 export type Person = { id: number; seconds: number };
 
 export const FORMAT_LABELS: Record<Format, string> = {

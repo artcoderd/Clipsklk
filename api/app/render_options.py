@@ -31,6 +31,6 @@ def validate_render(db: Session, user_id: uuid.UUID, opts: RenderOptions) -> dic
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid_{kind}")
             continue
         item = db.get(LibraryItem, uuid.UUID(str(item_id)))
-        if item is None or item.user_id != user_id or item.kind != kind:
+        if item is None or (item.user_id != user_id and not item.shared) or item.kind != kind:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid_{kind}")
     return opts.model_dump(mode="json")
