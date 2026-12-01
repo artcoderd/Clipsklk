@@ -78,6 +78,8 @@ class LiveController:
         self.chat_status = "none"
         self.chat_recent: deque[dict] = deque(maxlen=40)   # shown next to the player
         self.chat_stop: threading.Event | None = None
+        self.keywords = None             # KeywordListener when the user set key words
+        self.clip_seconds = 45.0
         self.status = "starting"
         self.pending_segments: list[Segment] = []
         self.pending_clips: list[tuple[float, float, list[str], float]] = []   # (start, end, reasons, score)
@@ -107,6 +109,13 @@ class LiveController:
     def _on_chat_message(self, wall: float, text: str, author: str = "") -> None:
         self.meter.add(wall, text)
         self.chat_recent.append({"u": (author or "")[:30], "m": (text or "")[:200]})
+        if self.keywords is not None and self.keywords.spotter.keywords:
+            self.keywords.chat(text, self.timeline.wall_to_t(wall))
+
+    def _keyword_hit(self, t: float, word: str, source: str) -> None:
+        """A key word was said (or the chat repeats it): clip around it right away."""
+        secs = self.clip_seconds
+        self.pending_clips.append((max(0.0, t - 0.5 * secs), t + 0.5 * secs, [f"palabra clave: {word}"], 1.0))
 
     def _start_chat(self, platform, url) -> None:
         """Starts reading the chat (if the platform has one we can read)."""
@@ -149,6 +158,11 @@ class LiveController:
                               max_per_hour=s.live_max_auto_clips_per_hour)
         self.auto = live.auto_clips
         self._ai_review = live.ai_review
+        self.clip_seconds = float(live.clip_duration)
+        from app.live.keywords import KeywordListener, Spotter
+        self.keywords = KeywordListener(Spotter(live.keywords or []), self._keyword_hit,
+                                        lambda f: segment_samples(self.rec_dir / f), self.stop)
+        self.keywords.start()
         use_chat = live.use_chat
         db.close()
         self.rec_dir.mkdir(parents=True, exist_ok=True)
@@ -213,6 +227,8 @@ class LiveController:
                             self.auto = bool(cmd["auto_clips"])
                         if cmd.get("sensitivity"):
                             clipper.sensitivity = cmd["sensitivity"]
+                        if isinstance(cmd.get("keywords"), list) and self.keywords is not None:
+                            self.keywords.spotter.set(cmd["keywords"])
                         if cmd.get("use_chat") is True:
                             self._start_chat(platform, url)
                         elif cmd.get("use_chat") is False:
@@ -299,6 +315,8 @@ class LiveController:
     def _queue_segment(self, seg: Segment) -> None:
         with self.seg_lock:
             self.pending_segments.append(seg)
+        if self.keywords is not None:
+            self.keywords.add_segment(seg.file, seg.start)
 
     def _commands(self) -> list[dict]:
         r = get_redis()

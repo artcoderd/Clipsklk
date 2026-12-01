@@ -68,11 +68,53 @@ PRESETS: dict[str, dict] = {
               "highlight_color": "#FF4FD8", "outline_color": "#18002B", "outline": 6, "shadow": 2,
               "uppercase": True, "words_per_line": 3, "animation": "fade", "position": "bottom"},
 }
-# «Flow»: the «revuelo de letras» look — each line mixes sizes, the key word is
-# big and coloured (sometimes in an elegant italic), and words fade in as said.
-PRESETS["flow"] = {"name": "Flow", "font": "montserrat-extrabold", "size": 76, "text_color": "#FFFFFF",
-                   "highlight_color": "#7EF0D5", "outline_color": "#000000", "outline": 0, "shadow": 3,
-                   "uppercase": True, "words_per_line": 4, "animation": "flow", "position": "middle"}
+# «Flow» family: the «revuelo de letras» look — each line mixes sizes, the key
+# word stands out (colour, box, outline, glow…), and words appear as they're said.
+# Each variant: key/small fonts, how the key word stands out, how words enter.
+VARIANTS: dict[str, dict] = {
+    "flow": {"font": "montserrat-extrabold", "key_font": "montserrat-extrabold", "key": "color", "entry": "fade",
+             "elegant_every": 3, "small_case": "upper"},
+    "fuego": {"font": "montserrat-extrabold", "key_font": "anton", "key": "stroke", "entry": "pop", "elegant_every": 0,
+              "small_case": "upper", "small_stroke": 3, "key_scale": 1.4},
+    "neonflow": {"font": "montserrat-bold", "key_font": "montserrat-black", "key": "glow", "entry": "fade",
+                 "elegant_every": 0, "small_case": "lower"},
+    "caja": {"font": "montserrat-extrabold", "key_font": "montserrat-black", "key": "box", "entry": "pop",
+             "elegant_every": 0, "small_case": "upper", "small_stroke": 3},
+    "elegante": {"font": "montserrat-bold", "key_font": "playfair", "key": "color", "entry": "slow", "elegant_every": 1,
+                 "small_case": "lower"},
+    "una": {"font": "montserrat-black", "key_font": "montserrat-black", "key": "stroke", "entry": "pop", "single": True,
+            "elegant_every": 0, "small_case": "upper"},
+    "contorno": {"font": "montserrat-extrabold", "key_font": "anton", "key": "outline", "entry": "drop",
+                 "elegant_every": 0, "small_case": "upper", "key_scale": 1.45},
+    "dorado": {"font": "archivo-black", "key_font": "playfair", "key": "stroke", "entry": "light", "elegant_every": 1,
+               "small_case": "upper", "small_stroke": 2},
+    "karaoke": {"font": "montserrat-black", "key_font": "montserrat-black", "key": "color", "entry": "light",
+                "elegant_every": 0, "small_case": "upper", "small_stroke": 3},
+    "rebote": {"font": "montserrat-extrabold", "key_font": "luckiest", "key": "stroke", "entry": "drop",
+               "elegant_every": 0, "small_case": "upper", "small_stroke": 3},
+}
+
+
+def _flow_preset(name: str, variant: str, highlight: str, **extra) -> dict:
+    return {"name": name, "font": VARIANTS[variant]["font"], "size": 76, "text_color": "#FFFFFF",
+            "highlight_color": highlight, "outline_color": "#000000", "outline": 0, "shadow": 3, "uppercase": True,
+            "words_per_line": 4, "animation": "flow", "position": "middle", "variant": variant, **extra}
+
+
+PRESETS.update({
+    "flow": _flow_preset("Flow", "flow", "#7EF0D5"),
+    "fuego": _flow_preset("Fuego", "fuego", "#FFB020"),
+    "neonflow": _flow_preset("Neón flow", "neonflow", "#FF4FD8"),
+    "caja": _flow_preset("Caja", "caja", "#FACC15"),
+    "elegante": _flow_preset("Elegante", "elegante", "#FFFFFF"),
+    "una": _flow_preset("Una a una", "una", "#FFE14D"),
+    "contorno": _flow_preset("Contorno", "contorno", "#FFFFFF"),
+    "dorado": _flow_preset("Dorado", "dorado", "#F5C542"),
+    "karaoke": _flow_preset("Karaoke flow", "karaoke", "#38BDF8"),
+    "rebote": _flow_preset("Rebote", "rebote", "#22D3EE"),
+})
+# Older styles that looked weaker: still rendered for projects that use them, not offered any more.
+HIDDEN_PRESETS = {"neon", "bebas", "minimal", "marcador", "pro", "titular", "retro"}
 DEFAULT_STYLE = PRESETS["clasico"]
 
 STOPWORDS = set("""a al algo ante bajo cabe con contra de del desde durante e el en entre era es esa ese eso esta este
@@ -99,20 +141,24 @@ def _key_index(ch: list[dict]) -> int:
     return best
 
 
-def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_words: int = 4) -> list[str]:
-    """Dialogue lines for the «Flow» style (see PRESETS["flow"])."""
-    ow, oh = out_size
-    scale = min(ow, oh) / 1080
-    base = int(max(30, min(140, int(st["size"]))) * scale)
-    big, small = int(base * 1.95), int(base * 0.72)
-    hl = _ass_color(st["highlight_color"])
-    white = _ass_color(st["text_color"])
-    sans, serif = FONTS.get(st["font"], FONTS["montserrat-extrabold"]), FONTS["playfair"]
-    y = int(oh * (0.62 if st.get("position") != "top" else 0.22))
-    out = []
-    # Phrases end at punctuation or a pause, like people read them («VEN,» / «vamos a SACARTE»).
+def _entry(kind: str, d: int, outline_only: bool = False) -> str:
+    """How a word appears at `d` ms into its line."""
+    a = "\\3a" if outline_only else "\\alpha"
+    if kind == "pop":
+        return f"{a}&HFF&\\fscx60\\fscy60\\t({d},{d + 90},{a}&H00&\\fscx118\\fscy118)\\t({d + 90},{d + 170},\\fscx100\\fscy100)"
+    if kind == "drop":
+        return f"{a}&HFF&\\fscy10\\t({d},{d + 110},{a}&H00&\\fscy115)\\t({d + 110},{d + 190},\\fscy100)"
+    if kind == "light":            # already there, dim; lights up when said
+        return f"{a}&HA0&\\t({d},{d + 80},{a}&H00&)"
+    if kind == "slow":
+        return f"{a}&HFF&\\t({d},{d + 260},{a}&H00&)"
+    return f"{a}&HFF&\\fscx88\\fscy88\\t({d},{d + 140},{a}&H00&\\fscx100\\fscy100)"
+
+
+def _phrases(words: list[dict], max_words: int) -> list[list[dict]]:
+    """Phrases end at punctuation or a pause, like people read them («VEN,» / «vamos a SACARTE»)."""
     chunks, cur = [], []
-    for i, w in enumerate(words):
+    for w in words:
         if cur and (len(cur) >= max_words or w["start"] - cur[-1]["end"] > 0.45):
             chunks.append(cur)
             cur = []
@@ -122,51 +168,86 @@ def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_word
             cur = []
     if cur:
         chunks.append(cur)
+    return chunks
+
+
+def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_words: int = 4) -> list[str]:
+    """Dialogue lines for the «Flow» family (see VARIANTS)."""
+    v = VARIANTS.get(st.get("variant") or "flow", VARIANTS["flow"])
+    ow, oh = out_size
+    scale = min(ow, oh) / 1080
+    base = int(max(30, min(140, int(st["size"]))) * scale)
+    big, small = int(base * 1.95), int(base * 0.72)
+    hl, white = _ass_color(st["highlight_color"]), _ass_color(st["text_color"])
+    black = _ass_color("#000000")
+    sans = FONTS.get(v["font"], FONTS["montserrat-extrabold"])
+    keyfont, serif = FONTS.get(v["key_font"], sans), FONTS["playfair"]
+    y = int(oh * (0.62 if st.get("position") != "top" else 0.22))
+    sstroke = v.get("small_stroke", 0) * scale
+    shadow = f"\\shad{max(2, int(st.get('shadow', 3)) * scale):.0f}\\4a&H70&\\blur0.6"
+    out = []
+    chunks = [[w] for w in words] if v.get("single") else _phrases(words, max_words)
     for ci, ch in enumerate(chunks):
         nxt = chunks[ci + 1][0]["start"] if ci + 1 < len(chunks) else None
-        t0, t1 = ch[0]["start"], ch[-1]["end"] + 0.3
+        t0, t1 = ch[0]["start"], ch[-1]["end"] + (0.15 if v.get("single") else 0.3)
         if nxt is not None:
             t1 = min(t1, nxt)
         if t1 <= t0:
             continue
         k = _key_index(ch)
-        if k < 0 and len(ch) > 2:      # nothing stands out: one even line
+        if v.get("single"):
+            k = 0
+        elif k < 0 and len(ch) > 2:      # nothing stands out: one even line
             k = None
-        elegant = k is not None and ci % 3 == 2 and len(_bare(ch[k]["word"])) >= 4   # every third key word in italic serif
-        k = 0 if (k is None and len(ch) <= 2) or (k == -1) else k
+        elif k < 0:
+            k = 0
+        every = v.get("elegant_every", 0)
+        elegant = k is not None and every and ci % every == every - 1 and len(_bare(ch[k]["word"])) >= 4
         lines: list[list[int]] = [list(range(len(ch)))] if (len(ch) <= 2 or k is None) else \
             ([[k], [i for i in range(len(ch)) if i != k]] if k == 0 else
              [list(range(0, k)), list(range(k, len(ch)))])
         parts = []
-        for li, idx in enumerate(lines):
+        for idx in lines:
             spans = []
             for i in idx:
                 w = ch[i]
                 d = int(max(0.0, w["start"] - t0) * 1000)
-                fade = f"\\alpha&HFF&\\fscx88\\fscy88\\t({d},{d + 140},\\alpha&H00&\\fscx100\\fscy100)"
                 raw = _clean(w["word"], False)
-                if i == k and len(ch) > 1:
-                    if elegant:
-                        tags = f"\\fn{serif}\\b1\\i1\\fs{int(big * 1.05)}\\c{hl}"
-                        text = raw.lower()
+                is_key = i == k and (len(ch) > 1 or v.get("single") or len(ch) == 1)
+                outline_only = False
+                if is_key:
+                    font = serif if elegant else keyfont
+                    size = int(big * (1.05 if elegant else v.get("key_scale", 1.0)) * (1.25 if v.get("single") else 1))
+                    text = raw.lower() if elegant else raw.upper()
+                    color = hl if not (v.get("single") and ci % 2) else white
+                    mode = v["key"]
+                    if mode == "box":
+                        look = f"\\c{black}\\3c{hl}\\bord{size * 0.2:.0f}\\shad0"
+                    elif mode == "outline":
+                        look = f"\\1a&HFF&\\3c{hl}\\bord{max(3, 5 * scale):.0f}\\shad0"
+                        outline_only = True
+                    elif mode == "glow":
+                        look = f"\\c{white}\\3c{hl}\\bord{4 * scale:.0f}\\blur{8 * scale:.0f}"
+                    elif mode == "stroke":
+                        look = f"\\c{color}\\3c{black}\\bord{6 * scale:.0f}"
                     else:
-                        tags = f"\\fn{sans}\\fs{big}\\c{hl}"
-                        text = raw.upper()
+                        look = f"\\c{color}\\bord0"
+                    if elegant:
+                        look += "\\b1\\i1"
+                    tags = f"\\fn{font}\\fs{size}{look}"
                 elif len(ch) <= 2:
-                    tags = f"\\fn{sans}\\fs{big}\\c{white}"
-                    text = raw.upper()
-                elif k is None:
-                    tags = f"\\fn{sans}\\fs{base}\\c{white}"
+                    tags = f"\\fn{sans}\\fs{big}\\c{white}\\3c{black}\\bord{sstroke:.0f}"
                     text = raw.upper()
                 else:
-                    tags = f"\\fn{sans}\\fs{small}\\c{white}"
-                    text = raw.upper() if st.get("uppercase") else raw
-                spans.append(f"{{{tags}{fade}}}{text}")
+                    tags = f"\\fn{sans}\\fs{base if k is None else small}\\c{white}\\3c{black}\\bord{sstroke:.0f}"
+                    text = raw.lower() if v.get("small_case") == "lower" and k is not None else raw.upper()
+                # \\r: each word starts clean (no colour/outline/italics leaking from the key word)
+                spans.append(f"{{\\r{shadow}{tags}{_entry(v['entry'], d, outline_only)}}}{text}")
             parts.append(" ".join(spans))
         text = "\\N".join(parts)
-        out.append(f"Dialogue: 0,{_ts(t0)},{_ts(t1)},Default,,0,0,0,,{{\\an5\\pos({ow // 2},{y})\\bord0"
-                   f"\\shad{max(2, int(st.get('shadow', 3)) * scale):.0f}\\4a&H70&\\blur0.6}}{text}")
+        out.append(f"Dialogue: 0,{_ts(t0)},{_ts(t1)},Default,,0,0,0,,{{\\an5\\pos({ow // 2},{y})}}{text}")
     return out
+
 
 # Distance from the bottom edge (fraction of height) that stays clear of app UI.
 SAFE_BOTTOM = {"9:16": 0.27, "4:5": 0.14, "1:1": 0.10, "16:9": 0.08}

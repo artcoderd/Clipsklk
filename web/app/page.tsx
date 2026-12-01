@@ -42,6 +42,7 @@ export default function Home() {
   const [lives, setLives] = useState<Live[]>([]);
   const [autoClips, setAutoClips] = useState(true);
   const [useChat, setUseChat] = useState(true);
+  const [keywords, setKeywords] = useState("");
   const [sensitivity, setSensitivity] = useState<Live["sensitivity"]>("normal");
   const [finalClips, setFinalClips] = useState(5);
   const [url, setUrl] = useState("");
@@ -112,7 +113,8 @@ export default function Home() {
       if (mode === "live") {
         const live = await api<Live>("/lives", {
           method: "POST",
-          json: { url, auto_clips: autoClips, use_chat: useChat, sensitivity, clip_duration: clipDuration, final_clips: finalClips, render: r,
+          json: { url, auto_clips: autoClips, use_chat: useChat,
+                  keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean), sensitivity, clip_duration: clipDuration, final_clips: finalClips, render: r,
                   ai: aiOpts, ai_review: false },
         });
         router.push(`/live/${live.id}`);
@@ -240,6 +242,12 @@ export default function Home() {
                      summary={`${mode === "live" ? "" : `${clipCount} clips · `}${clipDuration} s · ${FORMAT_LABELS[render.format].split(" ")[0]} · ${LAYOUT_LABELS[render.layout]}`}>
               {mode === "live" && (
               <div className="mb-5 space-y-4 rounded-2xl bg-black/20 p-4">
+                <label className="block text-sm">
+                  🔑 Palabras clave <span className="text-xs text-white/50">(separadas por comas)</span>
+                  <input className="input-glass mt-1 !min-h-10 !py-2 text-sm" placeholder="gol, increíble, qué locura"
+                         value={keywords} onChange={(e) => setKeywords(e.target.value)} />
+                  <span className="mt-1 block text-xs text-white/45">Cuando alguien las dice (o el chat las repite) sale un clip solo.</span>
+                </label>
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span>Usar el chat<span className="block text-xs text-white/50">lee el chat de Twitch, Kick o YouTube para encontrar momentos</span></span>
                   <input type="checkbox" checked={useChat} onChange={(e) => setUseChat(e.target.checked)} className="h-6 w-6 accent-fuchsia-500" />

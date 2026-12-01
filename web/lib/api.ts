@@ -49,6 +49,8 @@ export type RenderOptions = {
   style_id: string;
   music_id: string | null;
   music_duck?: "normal" | "flow";
+  video_filter?: "none" | "vivo" | "calido" | "frio" | "bn" | "vintage" | "cine" | "dramatico" | "brillante" | "rosa";
+  mirror?: boolean;
   music_volume: number;
   logo_id: string | null;
   logo_position: "top-left" | "top-right";
@@ -65,7 +67,7 @@ export const DEFAULT_RENDER: RenderOptions = {
   layout: "auto",
   framing: "smooth",
   subtitles: true,
-  style_id: "preset:clasico",
+  style_id: "preset:flow",
   music_id: null,
   music_volume: 0.15,
   logo_id: null,
@@ -86,6 +88,7 @@ export type StyleConfig = {
   words_per_line: number;
   animation: "none" | "highlight" | "pop" | "bounce" | "shake" | "glow" | "box" | "typewriter" | "fade" | "zoom" | "rise" | "flow";
   position: "bottom" | "middle" | "top";
+  variant?: string | null;
 };
 
 export type AIProvider = "anthropic" | "openai" | "gemini";
@@ -218,6 +221,7 @@ export type Live = {
   status: LiveStatus;
   chat_status: "none" | "connected" | "reconnecting" | "unavailable" | "off";
   use_chat?: boolean;
+  keywords?: string[] | null;
   auto_clips: boolean;
   ai_review: boolean;
   sensitivity: "low" | "normal" | "high";

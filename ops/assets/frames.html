@@ -55,8 +55,8 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
 
 <!-- Fuego -->
 <div class="f" id="fuego">
-  <div class="a" style="inset:0;box-shadow:inset 0 0 120px 40px rgba(249,115,22,.85),inset 0 0 260px 60px rgba(239,68,68,.45)"></div>
-  <div class="a" style="left:0;right:0;bottom:0;height:260px;background:linear-gradient(to top,rgba(249,115,22,.75),rgba(239,68,68,.25) 60%,transparent)"></div>
+  <div class="a" style="inset:0;box-shadow:inset 0 0 70px 18px rgba(249,115,22,.75),inset 0 0 160px 30px rgba(239,68,68,.3)"></div>
+  <div class="a" style="left:0;right:0;bottom:0;height:170px;background:linear-gradient(to top,rgba(249,115,22,.55),rgba(239,68,68,.15) 60%,transparent)"></div>
   <div class="a" style="left:0;right:0;top:0;height:120px;background:linear-gradient(to bottom,rgba(249,115,22,.55),transparent)"></div>
 </div>
 
@@ -150,10 +150,61 @@ html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
   <div class="a t" style="right:60px;bottom:90px;display:flex;align-items:center;gap:18px;padding:22px 40px;border-radius:999px;background:#ef4444;color:#fff;font:52px MB;box-shadow:0 14px 34px rgba(0,0,0,.45)">🔔 SÍGUEME</div>
 </div>
 
+<!-- Suave -->
+<div class="f" id="suave">
+  <div class="a" style="inset:34px;border-radius:70px;border:8px solid rgba(255,255,255,.95);box-shadow:0 0 0 2px rgba(0,0,0,.18),0 12px 40px rgba(0,0,0,.35),inset 0 0 40px rgba(255,255,255,.15)"></div>
+</div>
+
+<!-- TikTok -->
+<div class="f" id="tiktok">
+  <div class="a" style="inset:34px;border-radius:40px;border:12px solid #25F4EE;transform:translate(-7px,-7px)"></div>
+  <div class="a" style="inset:34px;border-radius:40px;border:12px solid #FE2C55;transform:translate(7px,7px)"></div>
+  <div class="a" style="inset:34px;border-radius:40px;border:8px solid #fff"></div>
+</div>
+
+<!-- Cinta (washi tape) -->
+<div class="f" id="cinta">
+  <div class="a" style="inset:40px;border:6px solid rgba(255,255,255,.9);border-radius:10px"></div>
+  <div class="a" style="left:-20px;top:40px;width:300px;height:80px;background:rgba(253,186,116,.82);transform:rotate(-32deg)"></div>
+  <div class="a" style="right:-20px;top:40px;width:300px;height:80px;background:rgba(147,197,253,.82);transform:rotate(32deg)"></div>
+  <div class="a" style="left:-20px;bottom:40px;width:300px;height:80px;background:rgba(244,114,182,.8);transform:rotate(32deg)"></div>
+  <div class="a" style="right:-20px;bottom:40px;width:300px;height:80px;background:rgba(134,239,172,.82);transform:rotate(-32deg)"></div>
+</div>
+
+<!-- Brillos -->
+<div class="f" id="brillos">
+  <div class="a" style="inset:30px;border-radius:54px;border:5px solid rgba(255,236,170,.9);box-shadow:0 0 24px rgba(255,214,102,.6)"></div>
+  <svg class="a" width="1080" height="1920" viewBox="0 0 1080 1920" style="filter:drop-shadow(0 0 10px rgba(255,220,120,.9))">
+    <defs><path id="st" d="M0,-60 C6,-14 14,-6 60,0 C14,6 6,14 0,60 C-6,14 -14,6 -60,0 C-14,-6 -6,-14 0,-60Z" fill="#fff6d6"/></defs>
+    <use href="#st" x="70" y="80"/><use href="#st" x="150" y="170" transform="translate(150 170) scale(.5) translate(-150 -170)"/>
+    <use href="#st" x="1010" y="90"/><use href="#st" x="930" y="190" transform="translate(930 190) scale(.45) translate(-930 -190)"/>
+    <use href="#st" x="70" y="1840"/><use href="#st" x="1010" y="1830"/><use href="#st" x="940" y="1730" transform="translate(940 1730) scale(.5) translate(-940 -1730)"/>
+  </svg>
+</div>
+
+<!-- Marquesina -->
+<div class="f" id="marquesina">
+  <div class="a" style="inset:20px;border-radius:30px;border:30px solid rgba(40,24,8,.92)"></div>
+  <div class="a" id="bulbs" style="inset:0"></div>
+</div>
+
+<!-- Redes (handle bar) -->
+<div class="f" id="redes">
+  <div class="a" style="inset:26px;border-radius:56px;border:6px solid rgba(255,255,255,.85)"></div>
+  <div class="a t" style="left:140px;right:140px;bottom:80px;height:110px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font:46px MB;display:flex;align-items:center;justify-content:center">@tu_canal</div>
+</div>
+
+<!-- Parte -->
+<div class="f" id="parte">
+  <div class="a" style="inset:26px;border-radius:50px;border:6px solid rgba(255,255,255,.85)"></div>
+  <div class="a t" style="left:60px;top:70px;padding:16px 34px;border-radius:20px;background:#facc15;color:#111;font:64px Bebas;letter-spacing:3px;transform:rotate(-3deg)">PARTE 1</div>
+</div>
+
 <script>
 const raw=location.hash.slice(1)||'neon';const bare=raw.endsWith('-bare');const key=raw.replace('-bare','');if(bare)document.body.classList.add('bare');
 document.getElementById(key).style.display='block';
 if(key==='corazones'){let h='';const P=[[40,40,1],[930,60,.8],[60,1780,.9],[940,1760,1.1],[30,900,.6],[990,1000,.7],[480,20,.5],[520,1830,.6]];for(const [x,y,sc] of P)h+=`<div class="a" style="left:${x}px;top:${y}px;font-size:${110*sc}px;transform:rotate(${(x%7)-3}deg);filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))">💖</div>`;document.getElementById('hearts').innerHTML=h}
+if(key==='marquesina'){let h='';const pts=[];for(let x=60;x<=1020;x+=80){pts.push([x,35]);pts.push([x,1885])}for(let y=115;y<=1805;y+=80){pts.push([35,y]);pts.push([1045,y])}for(const [x,y] of pts)h+=`<div class="a" style="left:${x-13}px;top:${y-13}px;width:26px;height:26px;border-radius:50%;background:#fff3b0;box-shadow:0 0 14px 6px rgba(255,200,60,.85)"></div>`;document.getElementById('bulbs').innerHTML=h}
 if(key==='pelicula'){let h='';for(let x=24;x<1080;x+=76){h+=`<div class="a" style="left:${x}px;top:52px;width:44px;height:64px;border-radius:10px;background:#f5f5f5;opacity:.92"></div>`;h+=`<div class="a" style="left:${x}px;bottom:52px;width:44px;height:64px;border-radius:10px;background:#f5f5f5;opacity:.92"></div>`}document.getElementById('holes').innerHTML=h}
 </script>
 </body></html>

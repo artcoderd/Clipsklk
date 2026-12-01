@@ -71,6 +71,8 @@ FRAMES: dict[str, str] = {
     "fuego": "Fuego", "dorado": "Dorado", "comic": "Cómic", "podcast": "Podcast", "noticias": "Noticias",
     "minimal": "Esquinas", "glitch": "Glitch", "polaroid": "Polaroid", "azul": "Neón azul",
     "corazones": "Corazones", "retrotv": "TV retro", "historia": "Historia", "sigueme": "Sígueme",
+    "suave": "Suave", "tiktok": "TikTok", "cinta": "Cinta", "brillos": "Brillos", "marquesina": "Marquesina",
+    "redes": "Tus redes", "parte": "Parte 1",
 }
 
 BUILTIN: dict[str, dict[str, str]] = {

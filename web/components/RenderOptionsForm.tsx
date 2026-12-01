@@ -1,5 +1,6 @@
 "use client";
 
+import { VideoLook } from "./VideoLook";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -82,6 +83,8 @@ export function RenderOptionsForm({
           </p>
         )
       )}
+
+      <VideoLook value={value} onChange={onChange} />
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-white/70">Subtítulos palabra por palabra</p>

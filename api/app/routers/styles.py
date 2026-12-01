@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user
-from app.media.subtitles import PRESETS
+from app.media.subtitles import HIDDEN_PRESETS, PRESETS
 from app.models import SubtitleStyle, User
 from app.schemas import StyleConfig, StyleIn, StyleOut
 
@@ -21,8 +21,9 @@ def _out(row: SubtitleStyle) -> StyleOut:
 @router.get("", response_model=list[StyleOut])
 def list_styles(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     presets = [StyleOut(id=f"preset:{k}", name=v["name"], preset=True,
-                        config=StyleConfig(**{f: v[f] for f in StyleConfig.model_fields}))
-               for k, v in PRESETS.items()]
+                        config=StyleConfig(**{f: v[f] for f in StyleConfig.model_fields if f in v}))
+               for k, v in sorted(PRESETS.items(), key=lambda kv: (kv[1].get("animation") != "flow"))
+               if k not in HIDDEN_PRESETS]
     mine = db.scalars(select(SubtitleStyle).where(SubtitleStyle.user_id == user.id)
                       .order_by(SubtitleStyle.created_at)).all()
     return presets + [_out(r) for r in mine]

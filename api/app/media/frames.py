@@ -28,6 +28,7 @@ class Spec:
     fields: tuple[Field, ...] = ()
     color: str | None = None          # default accent colour (None = can't be re-coloured)
     tint: bool = False                # re-colour the frame art itself
+    solid: bool = False               # white art: take the colour fully (no white core)
 
 
 EDITABLE: dict[str, Spec] = {
@@ -41,9 +42,13 @@ EDITABLE: dict[str, Spec] = {
     "polaroid": Spec((Field("text", "Frase", "momentos", 22),), "#1f2937"),
     "gamer": Spec((Field("tag", "Texto", "GG", 14),), "#67e8f9", tint=True),
     "comic": Spec((Field("burst", "Exclamación", "¡WOW!", 9),), "#ef4444"),
+    "redes": Spec((Field("handle", "Tu @ o tus redes", "@tu_canal", 26),), "#000000"),
+    "parte": Spec((Field("label", "Texto", "PARTE 1", 16),), "#facc15"),
+    "suave": Spec((), "#ffffff", tint=True, solid=True),
+    "marquesina": Spec((), "#ffd166", tint=True),
     "neon": Spec((), "#d946ef", tint=True),
     "azul": Spec((), "#06b6d4", tint=True),
-    "minimal": Spec((), "#ffffff", tint=True),
+    "minimal": Spec((), "#ffffff", tint=True, solid=True),
 }
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -89,7 +94,7 @@ def _fit(text: str, name: str, size: int, max_w: int):
     return _font(name, size)
 
 
-def _tint(img, hexcolor: str):
+def _tint(img, hexcolor: str, solid: bool = False):
     """Re-colours the art: dark→colour, bright core→white (keeps the glow look)."""
     import numpy as np
     from PIL import Image
@@ -99,7 +104,7 @@ def _tint(img, hexcolor: str):
     top = max(0.3, float(np.percentile(seen, 90))) if seen.size else 1.0    # the art's own brightest colour
     c = np.array(_rgb(hexcolor), np.float32)
     base = c * np.clip(lum / min(top, 0.8), 0, 1)[..., None]
-    white = np.clip((lum - 0.85) / 0.15, 0, 1)[..., None]
+    white = np.zeros_like(lum)[..., None] if solid else np.clip((lum - 0.85) / 0.15, 0, 1)[..., None]
     rgb = base * (1 - white) + 255 * white
     out = np.concatenate([rgb, a[..., 3:4]], axis=-1).clip(0, 255).astype(np.uint8)
     return Image.fromarray(out, "RGBA")
@@ -131,7 +136,7 @@ def compose(key: str, texts: dict | None = None, color: str | None = None):
     t = clean_texts(key, texts)
     col = clean_color(key, color)
     if spec.tint and col:
-        img = _tint(img, col)
+        img = _tint(img, col, spec.solid)
     d = ImageDraw.Draw(img)
     white = (255, 255, 255, 255)
     if key == "noticias":
@@ -200,6 +205,23 @@ def compose(key: str, texts: dict | None = None, color: str | None = None):
         c = _rgb(col) + (255,)
         d.polygon([(80, 128), (96, 98), (112, 128)], fill=c)
         _shadow_text(img, (126, 114), t["tag"], f, c, anchor="lm", glow=_rgb(col))
+    elif key == "redes" and t["handle"]:
+        f = _fit(t["handle"], "Montserrat-Black.ttf", 48, 700)
+        w = int(f.getlength(t["handle"]))
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rounded_rectangle((W // 2 - w // 2 - 60, H - 190, W // 2 + w // 2 + 60, H - 80), 55,
+                                                fill=_rgb(col) + (165,))
+        img.alpha_composite(layer)
+        ImageDraw.Draw(img).text((W // 2, H - 135), t["handle"], font=f, fill=white, anchor="mm")
+    elif key == "parte" and t["label"]:
+        f = _fit(t["label"], "BebasNeue-Bold.otf", 70, 700)
+        w = int(f.getlength(t["label"]))
+        layer = Image.new("RGBA", (w + 80, 120), (0, 0, 0, 0))
+        dl = ImageDraw.Draw(layer)
+        dl.rounded_rectangle((0, 0, w + 72, 110), 20, fill=_rgb(col) + (255,))
+        light = sum(_rgb(col)) > 380
+        dl.text((36, 57), t["label"], font=f, fill=(17, 17, 17) if light else white, anchor="lm")
+        img.alpha_composite(layer.rotate(3, resample=Image.BICUBIC, expand=True), (56, 62))
     elif key == "comic" and t["burst"]:
         f = _fit(t["burst"], "Bangers-Regular.ttf", 92, 240)
         d.text((875, 186), t["burst"], font=f, fill=_rgb(col) + (255,), anchor="mm", stroke_width=5, stroke_fill=(17, 17, 17))

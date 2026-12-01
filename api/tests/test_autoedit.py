@@ -139,7 +139,7 @@ def test_automatic_mode_reads_the_video():
     assert love["template"] == "romantico" and love["render"]["style_id"] == "preset:flow"   # automatic look
     assert love["render"]["music_duck"] == "flow" and love["options"]["hook_style"] == "flow"
     picked = autoedit.decide(_tr("te amo".split()), quiet, 40.0, [0.0], hint={"force": "romantico"})
-    assert picked["render"]["frame_id"] == "builtin:frame/corazones" and picked["render"]["style_id"] == "preset:minimal"
+    assert picked["render"]["frame_id"] == "builtin:frame/corazones" and picked["render"]["style_id"] == "preset:elegante"
     # a music video without talk keeps its own music
     song = dict(quiet, loudness_db=[-12.0] * n, volume=[0.4] * n)
     mv = autoedit.decide({"segments": []}, song, 40.0, [0.0])

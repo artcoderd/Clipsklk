@@ -590,3 +590,48 @@ def test_clipeo_music_library_shared_by_the_owner(client):
     assert client.post("/library", data={"kind": "music", "shared": "true", "mood": "alegre"},
                        files={"file": ("b.wav", song, "audio/wav")}).status_code == 403
     assert client.delete(f"/library/{sid}").status_code == 404
+
+
+def test_live_keywords_make_clips(client):
+    from app.live.keywords import KeywordListener, Spotter, clean_keywords
+    assert clean_keywords(["Gol", "gol", " qué golazo ", "x", "a" * 50]) == ["Gol", "qué golazo", "a" * 30]
+    sp = Spotter(["golazo", "Increíble", "qué locura"])
+    assert sp.find("¡¡GOLAZO!!") == "golazo" and sp.find("eso fue increible") == "Increíble"
+    assert sp.find("golazos no") is None
+    hits = []
+    kl = KeywordListener(sp, lambda t, k, src: hits.append((t, k, src)), lambda f: None, __import__("threading").Event())
+    kl.scan([(1.0, 1.4, "mira"), (1.5, 2.0, "golazo"), (3.0, 3.5, "golazo")], 100.0)
+    assert hits == [(101.5, "golazo", "voz")]                     # one clip, not two in a row
+    kl.scan([(0.2, 0.5, "qué"), (0.6, 1.0, "locura")], 200.0)
+    assert hits[-1] == (200.2, "qué locura", "voz")
+    for t in (300, 302, 305):                                    # the chat repeating it
+        kl.chat("INCREIBLE 🔥", t)
+    assert hits[-1] == (305, "Increíble", "chat")
+    make_user("kw@x.com")
+    login(client, "kw@x.com")
+    live = client.post("/lives", json={"url": "https://www.twitch.tv/kw", "keywords": ["gol", "GOL", "penal"]}).json()
+    assert live["keywords"] == ["gol", "penal"]
+    upd = client.patch(f"/lives/{live['id']}", json={"keywords": ["victoria"]}).json()
+    assert upd["keywords"] == ["victoria"]
+
+
+def test_filters_mirror_and_flow_styles(tmp_path):
+    import numpy as np
+
+    from app.media.grade import FILTERS, apply
+    from app.media.subtitles import HIDDEN_PRESETS, PRESETS, VARIANTS, build_ass
+    img = np.zeros((40, 60, 3), np.uint8)
+    img[:, :30] = (0, 0, 255)                                    # red on the left
+    flipped = apply(img, None, mirror=True)
+    assert tuple(flipped[0, 59]) == (0, 0, 255) and tuple(flipped[0, 0]) == (0, 0, 0)
+    for k in FILTERS:
+        assert apply(img, k).shape == img.shape
+    gray = apply(img, "bn")
+    assert gray[0, 0, 0] == gray[0, 0, 1] == gray[0, 0, 2]
+    words = [{"start": i * 0.4, "end": i * 0.4 + 0.3, "word": w} for i, w in
+             enumerate("mira esto increíble, vamos a ganar el partido hoy.".split())]
+    for key in VARIANTS:
+        assert key in PRESETS and PRESETS[key]["variant"] == key
+        text = build_ass(words, PRESETS[key], (1080, 1920), "9:16", tmp_path / f"{key}.ass").read_text()
+        assert text.count("Dialogue:") >= 2 and "pos(540," in text
+    assert not HIDDEN_PRESETS & set(VARIANTS)

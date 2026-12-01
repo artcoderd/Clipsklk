@@ -97,7 +97,7 @@ export default function LivePage() {
     }
   }
 
-  async function update(patch: Partial<Pick<Live, "auto_clips" | "sensitivity" | "ai_review" | "use_chat">>) {
+  async function update(patch: Partial<Pick<Live, "auto_clips" | "sensitivity" | "ai_review" | "use_chat" | "keywords">>) {
     try {
       setLive(await api<Live>(`/lives/${id}`, { method: "PATCH", json: patch }));
     } catch (e) {
@@ -181,6 +181,7 @@ export default function LivePage() {
               </div>
             )}
             <div className="space-y-3 rounded-2xl bg-black/20 p-4">
+              <KeywordEditor value={live.keywords ?? []} onSave={(k) => update({ keywords: k })} />
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>Usar el chat <span className="block text-xs text-white/50">muestra los mensajes y ayuda a encontrar momentos</span></span>
                 <input type="checkbox" checked={live.use_chat !== false} onChange={(e) => update({ use_chat: e.target.checked })}
@@ -236,5 +237,25 @@ export default function LivePage() {
                                    onClose={() => setPublishing(null)} onDone={() => setTimeout(social.reload, 300)} />}
       {editing && <ClipEditor clip={editing} jobId={live.job_id} onClose={() => setEditing(null)} onQueued={upsert} />}
     </Shell>
+  );
+}
+
+
+/** Key words: said in the stream (or repeated in chat) -> a clip right away. */
+function KeywordEditor({ value, onSave }: { value: string[]; onSave: (k: string[]) => void }) {
+  const [text, setText] = useState(value.join(", "));
+  const dirty = text.split(",").map((k) => k.trim()).filter(Boolean).join(",") !== value.join(",");
+  return (
+    <div className="text-sm">
+      🔑 Palabras clave <span className="text-xs text-white/50">— cuando se dicen sale un clip</span>
+      <div className="mt-1 flex gap-2">
+        <input className="input-glass !min-h-10 !py-2 text-sm" placeholder="gol, increíble, qué locura" value={text}
+               onChange={(e) => setText(e.target.value)} />
+        {dirty && (
+          <button type="button" onClick={() => onSave(text.split(",").map((k) => k.trim()).filter(Boolean))}
+                  className="accent-gradient shrink-0 rounded-xl px-3 text-sm font-semibold">Guardar</button>
+        )}
+      </div>
+    </div>
   );
 }

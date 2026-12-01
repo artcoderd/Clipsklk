@@ -247,6 +247,7 @@ class LiveSession(Base):
     # none | connected | reconnecting | unavailable | off
     chat_status: Mapped[str] = mapped_column(String(16), default="none")
     use_chat: Mapped[bool] = mapped_column(default=True, server_default=sa_true())   # read the chat (or audio only)
+    keywords: Mapped[list | None] = mapped_column(JSON, nullable=True)   # said (or repeated in chat) -> clip
     auto_clips: Mapped[bool] = mapped_column(default=True)
     ai_review: Mapped[bool] = mapped_column(default=True)   # AI looks at the last minutes periodically
     sensitivity: Mapped[str] = mapped_column(String(8), default="normal")   # low | normal | high

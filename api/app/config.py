@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # Worker / video pipeline
     work_dir: str = "/data/work"         # scratch space on the worker
     max_source_hours: float = 6.0
+    live_keyword_model: str = "base"     # small model that listens to live streams for key words
     whisper_model: str = "auto"          # auto = large-v3 on GPU, small on CPU
     whisper_device: str = "auto"         # auto | cuda | cpu
     whisper_compute_type: str = "auto"   # auto = float16 on GPU, int8 on CPU

@@ -1,5 +1,6 @@
 "use client";
 
+import { VideoLook } from "@/components/VideoLook";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -192,7 +193,10 @@ export default function AutoEditorPage() {
             {opts.auto ? "¡Listo para editar!" : "¿Cómo lo quieres?"}
           </h2>
           {opts.auto ? (
-            <p className="text-sm text-white/65">Sube tus clips y toca el botón. Clipeo hace todo solo y al final te dice qué eligió y por qué. Después puedes retocarlo.</p>
+            <>
+              <p className="text-sm text-white/65">Sube tus clips y toca el botón. Clipeo hace todo solo y al final te dice qué eligió y por qué. Después puedes retocarlo.</p>
+              <VideoLook value={render} onChange={setRender} />
+            </>
           ) : (<>
           <div>
             <p className="mb-2 text-sm text-white/70">Duración del video final</p>
@@ -221,6 +225,7 @@ export default function AutoEditorPage() {
             <Toggle on={opts.zoom} onChange={(v) => set({ zoom: v })} label="Zoom y movimiento de cámara" hint="sigue a quien habla y acerca en los momentos fuertes" />
             <Toggle on={opts.whoosh} onChange={(v) => set({ whoosh: v })} label="Whoosh entre clips" hint="un efecto de sonido en cada cambio de clip" />
           </div>
+          <VideoLook value={render} onChange={setRender} />
           <div>
             <p className="mb-2 text-sm text-white/70">Título al inicio</p>
             <div className="flex flex-wrap gap-2">

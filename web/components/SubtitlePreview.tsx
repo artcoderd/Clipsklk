@@ -35,26 +35,54 @@ export const ANIMATION_LABELS: [StyleConfig["animation"], string][] = [
 
 const STOP = new Set("a al de del el en es la las lo los me mi que se si su te tu un una y yo ya o por para con".split(" "));
 
-/** «Flow»: a big key word in colour (every third one in italic serif), the rest small, fading in as said. */
+/** The «Flow» family looks (same names as the server's subtitles.VARIANTS). */
+const VARIANTS: Record<string, { key: "color" | "box" | "outline" | "glow" | "stroke"; keyFont: string; font: string;
+  elegantEvery: number; single?: boolean; lower?: boolean; keyScale?: number }> = {
+  flow: { key: "color", keyFont: "'Montserrat ExtraBold'", font: "'Montserrat ExtraBold'", elegantEvery: 3 },
+  fuego: { key: "stroke", keyFont: "'Anton'", font: "'Montserrat ExtraBold'", elegantEvery: 0, keyScale: 1.4 },
+  neonflow: { key: "glow", keyFont: "'Montserrat Black'", font: "'Montserrat Bold'", elegantEvery: 0, lower: true },
+  caja: { key: "box", keyFont: "'Montserrat Black'", font: "'Montserrat ExtraBold'", elegantEvery: 0 },
+  elegante: { key: "color", keyFont: "'Playfair Display'", font: "'Montserrat Bold'", elegantEvery: 1, lower: true },
+  una: { key: "stroke", keyFont: "'Montserrat Black'", font: "'Montserrat Black'", elegantEvery: 0, single: true },
+  contorno: { key: "outline", keyFont: "'Anton'", font: "'Montserrat ExtraBold'", elegantEvery: 0, keyScale: 1.45 },
+  dorado: { key: "stroke", keyFont: "'Playfair Display'", font: "'Archivo Black'", elegantEvery: 1 },
+  karaoke: { key: "color", keyFont: "'Montserrat Black'", font: "'Montserrat Black'", elegantEvery: 0 },
+  rebote: { key: "stroke", keyFont: "'Luckiest Guy'", font: "'Montserrat ExtraBold'", elegantEvery: 0 },
+};
+
+/** «Flow» family: a big key word that stands out, the rest small, words appearing as said. */
 function FlowLine({ style, words, k, scale, line }: { style: StyleConfig; words: string[]; k: number; scale: number; line: number }) {
-  const key = words.reduce((best, w, i) => (STOP.has(w.toLowerCase()) ? best : (best < 0 || w.length > words[best].length ? i : best)), -1);
+  const v = VARIANTS[style.variant ?? "flow"] ?? VARIANTS.flow;
+  if (v.single) words = words.slice(Math.max(0, k), Math.max(0, k) + 1);
+  const kk = v.single ? 0 : k;
+  const key = v.single ? 0 : words.reduce((best, w, i) => (STOP.has(w.toLowerCase()) ? best : (best < 0 || w.length > words[best].length ? i : best)), -1);
   const base = style.size * scale;
-  const elegant = line % 3 === 2;
-  const big = (i: number) => words.length <= 2 || i === key;
+  const elegant = v.elegantEvery > 0 && line % v.elegantEvery === v.elegantEvery - 1;
+  const cut = key > 0 ? key : 1;
   return (
     <span className="flex flex-col items-center leading-[1.05]">
-      {[words.slice(0, key > 0 ? key : 1), words.slice(key > 0 ? key : 1)].filter((g) => g.length).map((g, gi) => (
+      {[words.slice(0, cut), words.slice(cut)].filter((g) => g.length).map((g, gi) => (
         <span key={gi}>
-          {g.map((w) => {
-            const i = words.indexOf(w);
-            const isKey = big(i) && i === key && words.length > 2;
+          {g.map((w, j) => {
+            const i = gi === 0 ? j : cut + j;
+            const isKey = i === key && (words.length > 2 || v.single || words.length === 1);
+            const big = words.length <= 2 || isKey;
+            const keyFont = elegant ? "'Playfair Display'" : v.keyFont;
+            const color = v.single && line % 2 ? style.text_color : style.highlight_color;
+            const look: CSSProperties = !isKey ? {} :
+              v.key === "box" ? { background: style.highlight_color, color: "#000", borderRadius: "0.15em", padding: "0 .12em" }
+              : v.key === "outline" ? { color: "transparent", WebkitTextStroke: `${2 * scale * 3}px ${style.highlight_color}` }
+              : v.key === "glow" ? { color: "#fff", textShadow: `0 0 ${12 * scale * 3}px ${style.highlight_color}, 0 0 ${4 * scale * 3}px ${style.highlight_color}` }
+              : v.key === "stroke" ? { color, WebkitTextStroke: `${2 * scale * 3}px #000`, paintOrder: "stroke fill" }
+              : { color };
             return (
               <span key={i} className="mx-[0.12em] inline-block" style={{
-                fontFamily: isKey && elegant ? "'Playfair Display'" : FONT_FAMILY[style.font],
-                fontStyle: isKey && elegant ? "italic" : "normal", fontWeight: isKey && elegant ? 700 : undefined,
-                fontSize: big(i) ? base * 1.95 : base * 0.72, color: isKey ? style.highlight_color : style.text_color,
-                textTransform: isKey && elegant ? "lowercase" : "uppercase", textShadow: "0 3px 6px rgba(0,0,0,.55)",
-                opacity: i <= k ? 1 : 0, animation: i === k ? "flow-in 160ms ease-out" : undefined,
+                fontFamily: isKey ? keyFont : v.font, fontStyle: isKey && keyFont.includes("Playfair") ? "italic" : "normal",
+                fontWeight: isKey && keyFont.includes("Playfair") ? 700 : undefined,
+                fontSize: big ? base * 1.95 * (isKey && !elegant ? v.keyScale ?? 1 : 1) : base * 0.72,
+                color: style.text_color, textTransform: isKey && keyFont.includes("Playfair") ? "lowercase" : !isKey && v.lower ? "lowercase" : "uppercase",
+                textShadow: "0 3px 6px rgba(0,0,0,.55)", opacity: i <= kk ? 1 : 0.0, animation: i === kk ? "flow-in 160ms ease-out" : undefined,
+                ...look,
               }}>{w}</span>
             );
           })}

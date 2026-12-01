@@ -52,6 +52,8 @@ class RenderSettings:
     gameplay: dict | None = None       # {"cam": [x,y,w,h], "game": [x,y,w,h]} normalised
     person: int | None = None           # keep the camera on this person (follow)
     scale: float = 1.0                  # <1: editor preview copy (smaller, faster)
+    video_filter: str | None = None     # colour filter (app/media/grade.py)
+    mirror: bool = False                # flipped left-right (frame, logo and texts stay readable)
 
 
 # ---------------------------------------------------------------------------
@@ -415,6 +417,9 @@ class Composer:
             y = int((oh - fh) * (0.42 if oh > ow else 0.5))
             x = (ow - fw) // 2
             out[y:y + fh, x:x + fw] = fg
+        if self.s.mirror or self.s.video_filter:
+            from app.media.grade import apply
+            out = apply(out, self.s.video_filter, self.s.mirror)
         self._overlay_frame(out)
         self._overlay_logo(out)
         return out

@@ -112,6 +112,9 @@ class RenderOptions(BaseModel):
     music_id: str | None = None              # a library item id or "builtin:music/<key>"
     music_volume: float = Field(default=0.15, ge=0, le=1)
     music_duck: Literal["normal", "flow"] = "normal"   # «flow»: the music plays with the voice
+    video_filter: Literal["none", "vivo", "calido", "frio", "bn", "vintage", "cine", "dramatico", "brillante",
+                          "rosa"] = "none"
+    mirror: bool = False
     logo_id: uuid.UUID | None = None
     logo_position: Literal["top-left", "top-right"] = "top-right"
     frame_id: str | None = None        # transparent PNG over the whole clip (or "builtin:frame/<key>")
@@ -167,6 +170,7 @@ class StyleConfig(BaseModel):
     animation: Literal["none", "highlight", "pop", "bounce", "shake", "glow", "box", "typewriter", "fade", "zoom",
                        "rise", "flow"] = "pop"
     position: Literal["bottom", "middle", "top"] = "bottom"
+    variant: str | None = Field(default=None, max_length=20)   # «Flow» family look (subtitles.VARIANTS)
 
 
 class StyleIn(BaseModel):
@@ -280,6 +284,7 @@ class LiveIn(BaseModel):
     url: str = Field(max_length=2048)
     auto_clips: bool = True
     use_chat: bool = True
+    keywords: list[str] = Field(default_factory=list, max_length=20)
     ai_review: bool = True
     ai: AIOptions = AIOptions()
     sensitivity: Literal["low", "normal", "high"] = "normal"
@@ -291,6 +296,7 @@ class LiveIn(BaseModel):
 class LiveUpdateIn(BaseModel):
     auto_clips: bool | None = None
     use_chat: bool | None = None
+    keywords: list[str] | None = Field(default=None, max_length=20)
     ai_review: bool | None = None
     sensitivity: Literal["low", "normal", "high"] | None = None
 
@@ -307,6 +313,7 @@ class LiveOut(BaseModel):
     status: str
     chat_status: str
     use_chat: bool = True
+    keywords: list[str] | None = None
     auto_clips: bool
     ai_review: bool
     sensitivity: str
