@@ -317,6 +317,7 @@ export const EN: Record<string, string> = {
 
   // --- Admin --------------------------------------------------------------------------------------------------------
   "Panel de administración": "Admin panel", "Usuarios": "Users", "Trabajos activos": "Active jobs", "Trabajos totales": "Total jobs",
+  "🎁 Regalo con la invitación (opcional)": "🎁 Gift with the invitation (optional)", "Sin plan (gratis)": "No plan (free)", "Minutos extra (créditos)": "Extra minutes (credits)", "1 mes": "1 month", "Se activa solo cuando la persona crea su cuenta con el enlace. El plan dura los meses que elijas y luego vuelve a gratis.": "It turns on only when the person creates their account with the link. The plan lasts the months you choose and then goes back to free.",
   "Invitar a alguien": "Invite someone", "Invitar": "Invite", "Rol": "Role", "Usuario": "User", "Administrador": "Admin", "Dueño": "Owner",
   "Actividad reciente": "Recent activity", "Quitar acceso": "Remove access", "Reactivar": "Reactivate", "Revocar": "Revoke",
   "Pendiente": "Pending", "Usada": "Used", "Revocada": "Revoked", "Caducada": "Expired",
@@ -874,4 +875,7 @@ export const EN_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^📅 (\d+) publicaciones programadas esperando su hora\.$/, (m) => `📅 ${m[1]} scheduled posts waiting for their time.`],
   [/^🗑️ Los proyectos terminados se borran solos (al día siguiente|a los (\d+) días) para ahorrar espacio\. Descarga o publica tus clips antes\.$/,
    (m) => `🗑️ Finished projects delete themselves ${m[2] ? `after ${m[2]} days` : "the next day"} to save space. Download or publish your clips first.`],
+  [/^(\d+) meses$/, (m) => `${m[1]} months`],
+  [/^\+(\d+) min$/, (m) => `+${m[1]} min`],
+  [/^🎁 Tu invitación incluye de regalo (.+)\. Se activa al crear tu cuenta\.$/, (m) => `🎁 Your invitation includes a gift: ${m[1].replace(/^el plan /, "the ").replace(/ por (\d+) mes(es)?/, (_x, n) => ` plan for ${n} month${n === "1" ? "" : "s"}`).replace(/ y (\d+) minutos extra/, " and $1 extra minutes").replace(/^(\d+) minutos extra/, "$1 extra minutes")}. It turns on when you create your account.`],
 ];

@@ -91,3 +91,39 @@ def test_2fa_setup_and_enable(client):
     r = client.post("/auth/2fa/enable", json={"code": pyotp.TOTP(secret).now()})
     assert r.json()["totp_enabled"] is True
     assert client.get("/admin/users").status_code == 200
+
+
+def test_invitation_with_gift(client, monkeypatch):
+    sent = {}
+    monkeypatch.setattr("app.mailer.invitation", lambda to, link, days, gift="": sent.update(gift=gift) or True)
+    owner_client(client)
+    r = client.post("/admin/invitations", json={"email": "gift@x.com", "plan_id": "pro", "months": 3, "minutes": 500})
+    assert r.status_code == 201
+    body = r.json()
+    assert (body["gift_plan_id"], body["gift_months"], body["gift_minutes"]) == ("pro", 3, 500)
+    assert "3 meses" in sent["gift"] and "500 minutos" in sent["gift"]
+    assert client.post("/admin/invitations", json={"email": "z@x.com", "plan_id": "nope", "months": 1}).status_code == 404
+    token = body["link"].split("token=")[1]
+    client.post("/auth/logout")
+    client.cookies.clear()
+
+    assert "500 minutos" in client.get(f"/auth/invitations/{token}").json()["gift"]
+    assert client.post("/auth/register", json={"email": "gift@x.com", "password": PASSWORD,
+                                               "invitation_token": token}).status_code == 201
+    me = client.get("/billing/me").json()
+    assert me["plan"]["id"] == "pro" and me["period_end"]
+    from datetime import datetime, timedelta, timezone
+    end = datetime.fromisoformat(me["period_end"].replace("Z", "+00:00"))
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=timezone.utc)
+    assert timedelta(days=89) < end - datetime.now(timezone.utc) <= timedelta(days=90)
+    assert me["left"] >= 500
+
+
+def test_only_owner_gives_gifts(client):
+    make_user("owner@x.com", Role.owner, totp=True)
+    adm = make_user("adm@x.com", Role.admin, totp=True)
+    login(client, adm.email, adm.totp_secret)
+    r = client.post("/admin/invitations", json={"email": "g@x.com", "minutes": 100})
+    assert r.status_code == 403
+    assert client.post("/admin/invitations", json={"email": "g@x.com"}).status_code == 201

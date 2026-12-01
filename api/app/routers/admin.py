@@ -9,7 +9,7 @@ from app import activity, mailer
 from app.config import get_settings
 from app.db import get_db
 from app.deps import require_admin
-from app.models import ActivityLog, AIUsage, Invitation, Job, JobStatus, Role, User
+from app.models import ActivityLog, AIUsage, Invitation, Job, JobStatus, Plan, Role, User
 from app.schemas import (ActivityOut, InvitationCreatedOut, InvitationCreateIn, InvitationOut,
                          UserOut, UserUpdateIn)
 from app.security import new_invitation_token
@@ -68,19 +68,38 @@ def create_invitation(data: InvitationCreateIn, request: Request,
     email = data.email.lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "email_taken")
+    plan_id = data.plan_id if data.plan_id and data.plan_id != "free" and data.months > 0 else None
+    if (plan_id or data.minutes) and admin.role != Role.owner:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "owner_only")   # gifts cost money: owner only
+    if plan_id and db.get(Plan, plan_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "plan_not_found")
 
     s = get_settings()
     raw, token_hash = new_invitation_token()
     inv = Invitation(email=email, role=data.role, token_hash=token_hash, invited_by_id=admin.id,
-                     expires_at=datetime.now(timezone.utc) + timedelta(days=s.invitation_ttl_days))
+                     expires_at=datetime.now(timezone.utc) + timedelta(days=s.invitation_ttl_days),
+                     gift_plan_id=plan_id, gift_months=data.months if plan_id else 0, gift_minutes=data.minutes)
     db.add(inv)
     db.flush()
-    activity.log(db, "invitation_created", admin.id, request, email=email, role=data.role.value)
+    activity.log(db, "invitation_created", admin.id, request, email=email, role=data.role.value,
+                 plan=plan_id, months=inv.gift_months, minutes=inv.gift_minutes)
     db.commit()
     base = s.web_url_es if data.region == "es" and s.web_url_es else s.web_url
     link = f"{base.rstrip('/')}/register?token={raw}"
-    sent = mailer.invitation(email, link, s.invitation_ttl_days) if data.send_email else False
+    gift = _gift_text(db, inv)
+    sent = mailer.invitation(email, link, s.invitation_ttl_days, gift) if data.send_email else False
     return InvitationCreatedOut(**InvitationOut.model_validate(inv).model_dump(), link=link, emailed=sent)
+
+
+def _gift_text(db: Session, inv: Invitation) -> str:
+    parts = []
+    if inv.gift_plan_id:
+        plan = db.get(Plan, inv.gift_plan_id)
+        n = inv.gift_months
+        parts.append(f"el plan {plan.name if plan else inv.gift_plan_id} por {n} {'mes' if n == 1 else 'meses'}")
+    if inv.gift_minutes:
+        parts.append(f"{inv.gift_minutes} minutos extra")
+    return " y ".join(parts)
 
 
 @router.delete("/invitations/{inv_id}", status_code=204)

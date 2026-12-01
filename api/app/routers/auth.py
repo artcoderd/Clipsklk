@@ -58,7 +58,21 @@ def lookup_invitation(token: str, db: Session = Depends(get_db)):
     inv = _valid_invitation(db, token)
     if inv is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "invitation_invalid")
-    return InvitationLookupOut(email=inv.email, expires_at=inv.expires_at)
+    from app.routers.admin import _gift_text
+    return InvitationLookupOut(email=inv.email, expires_at=inv.expires_at, gift=_gift_text(db, inv))
+
+
+def _apply_gift(db: Session, inv: Invitation, user: User) -> None:
+    """The plan and minutes the owner chose when inviting this person."""
+    from app.billing import grant, period_after, subscription
+    from app.models import Plan
+    if inv.gift_plan_id and inv.gift_months > 0 and db.get(Plan, inv.gift_plan_id) is not None:
+        sub = subscription(db, user.id)
+        now = _now()
+        sub.plan_id, sub.source, sub.status = inv.gift_plan_id, "manual", "active"
+        sub.period_start, sub.period_end = now, period_after(now, inv.gift_months)
+    if inv.gift_minutes > 0:
+        grant(db, user.id, inv.gift_minutes, "manual", f"invite:{inv.id}", "Regalo de bienvenida")
 
 
 @router.post("/register", response_model=UserOut, status_code=201)
@@ -84,6 +98,8 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
     if inv is not None:
         inv.used_at = _now()
     db.flush()
+    if inv is not None:
+        _apply_gift(db, inv, user)
     activity.log(db, "register", user.id, request, via="invitation" if inv else "public")
     db.commit()
     _set_session(response, user)

@@ -46,6 +46,7 @@ class TotpCodeIn(BaseModel):
 class InvitationLookupOut(BaseModel):
     email: str
     expires_at: datetime
+    gift: str = ""   # "el plan Pro por 3 meses y 500 minutos extra"
 
 
 class InvitationCreateIn(BaseModel):
@@ -53,6 +54,9 @@ class InvitationCreateIn(BaseModel):
     role: Role = Role.user
     send_email: bool = True
     region: Literal["main", "es"] = "main"   # "es": the link uses the Spain entry (es.clipeo.us)
+    plan_id: str | None = Field(default=None, max_length=32)   # gift: this plan...
+    months: int = Field(default=0, ge=0, le=24)                # ...for this many months
+    minutes: int = Field(default=0, ge=0, le=100000)           # gift: extra minutes (credits)
 
 
 class InvitationOut(BaseModel):
@@ -64,6 +68,9 @@ class InvitationOut(BaseModel):
     used_at: datetime | None
     revoked_at: datetime | None
     created_at: datetime
+    gift_plan_id: str | None = None
+    gift_months: int = 0
+    gift_minutes: int = 0
 
 
 class InvitationCreatedOut(InvitationOut):

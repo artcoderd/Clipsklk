@@ -21,6 +21,9 @@ type Invitation = {
   created_at: string;
   link?: string;
   emailed?: boolean;
+  gift_plan_id?: string | null;
+  gift_months?: number;
+  gift_minutes?: number;
 };
 type Activity = { id: number; user_id: string | null; action: string; detail: Record<string, unknown>; ip: string | null; created_at: string };
 type AIUse = { provider: string; model: string; calls: number; input_tokens: number; output_tokens: number; cached_tokens: number };
@@ -104,6 +107,10 @@ export default function AdminPage() {
   const [role, setRole] = useState<Role>("user");
   const [region, setRegion] = useState<"main" | "es">("main");
   const [esUrl, setEsUrl] = useState<string | null>(null);
+  const [plans, setPlans] = useState<{ id: string; name: string }[]>([]);
+  const [giftPlan, setGiftPlan] = useState("");
+  const [giftMonths, setGiftMonths] = useState(1);
+  const [giftMinutes, setGiftMinutes] = useState(0);
   const [newLink, setNewLink] = useState("");
   const [emailed, setEmailed] = useState(false);
   const [error, setError] = useState("");
@@ -131,14 +138,23 @@ export default function AdminPage() {
     if (user) load();
   }, [user, load]);
 
+  useEffect(() => {
+    if (user?.role !== "owner") return;
+    api<{ plans: { id: string; name: string }[] }>("/admin/plans")
+      .then((r) => setPlans(r.plans.filter((p) => p.id !== "free"))).catch(() => {});
+  }, [user]);
+
   async function invite(e: FormEvent) {
     e.preventDefault();
     setError("");
     try {
-      const inv = await api<Invitation>("/admin/invitations", { method: "POST", json: { email, role, region } });
+      const inv = await api<Invitation>("/admin/invitations", { method: "POST", json: {
+        email, role, region, plan_id: giftPlan || null, months: giftPlan ? giftMonths : 0, minutes: giftMinutes } });
       setNewLink(inv.link ?? "");
       setEmailed(!!inv.emailed);
       setEmail("");
+      setGiftPlan("");
+      setGiftMinutes(0);
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -235,6 +251,42 @@ export default function AdminPage() {
           )}
           <Button type="submit" className="w-full sm:w-auto">Invitar</Button>
         </form>
+        {isOwner && (
+          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+            <p className="text-sm font-semibold">🎁 Regalo con la invitación (opcional)</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block space-y-1.5">
+                <span className="text-sm text-white/70">Plan</span>
+                <select className="input-glass" value={giftPlan} onChange={(e) => setGiftPlan(e.target.value)}>
+                  <option value="">Sin plan (gratis)</option>
+                  {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm text-white/70">Meses</span>
+                <select className="input-glass" value={giftMonths} disabled={!giftPlan}
+                  onChange={(e) => setGiftMonths(Number(e.target.value))}>
+                  {[1, 2, 3, 4, 5, 6, 9, 12, 18, 24].map((m) => <option key={m} value={m}>{m === 1 ? "1 mes" : `${m} meses`}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm text-white/70">Minutos extra (créditos)</span>
+                <input className="input-glass" type="number" min={0} max={100000} step={10} inputMode="numeric"
+                  value={giftMinutes || ""} placeholder="0"
+                  onChange={(e) => setGiftMinutes(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))} />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[60, 120, 300, 600, 1000].map((n) => (
+                <button key={n} type="button" onClick={() => setGiftMinutes(n)}
+                  className={`rounded-full px-3 py-1 text-xs ${giftMinutes === n ? "bg-fuchsia-500 text-white" : "bg-white/10 text-white/70"}`}>
+                  {`+${n} min`}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-white/50">Se activa solo cuando la persona crea su cuenta con el enlace. El plan dura los meses que elijas y luego vuelve a gratis.</p>
+          </div>
+        )}
         {newLink && (
           <div className="space-y-2 rounded-2xl bg-emerald-500/10 p-3">
             <p className="text-sm text-emerald-200">
@@ -255,6 +307,12 @@ export default function AdminPage() {
               <li key={i.id} className="flex items-center justify-between gap-2 py-2">
                 <span className="min-w-0 truncate">
                   {i.email} <span className="text-white/40">· {ROLE_LABEL[i.role]}</span>
+                  {(i.gift_plan_id || !!i.gift_minutes) && (
+                    <span className="block text-xs text-emerald-300/80">
+                      {`🎁 ${[i.gift_plan_id ? `${plans.find((p) => p.id === i.gift_plan_id)?.name ?? i.gift_plan_id} · ${i.gift_months} ${i.gift_months === 1 ? "mes" : "meses"}` : "",
+                        i.gift_minutes ? `+${i.gift_minutes} min` : ""].filter(Boolean).join(" · ")}`}
+                    </span>
+                  )}
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-white/50">
                   {inviteState(i)}

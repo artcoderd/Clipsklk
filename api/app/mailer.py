@@ -42,8 +42,9 @@ def send(to: str, subject: str, text: str) -> bool:
         return False
 
 
-def invitation(to: str, link: str, days: int) -> bool:
-    return send(to, "Te invitaron a Clipeo",
-                f"Hola:\n\nTe invitaron a Clipeo, la app para sacar clips verticales con subtítulos.\n\n"
+def invitation(to: str, link: str, days: int, gift: str = "") -> bool:
+    extra = f"🎁 Tu invitación incluye de regalo {gift}. Se activa solo al crear tu cuenta.\n\n" if gift else ""
+    return send(to, "Te invitaron a Clipeo" + (" (con regalo 🎁)" if gift else ""),
+                f"Hola:\n\nTe invitaron a Clipeo, la app para sacar clips verticales con subtítulos.\n\n{extra}"
                 f"Crea tu cuenta con este enlace (sirve una sola vez y caduca en {days} días):\n{link}\n\n"
                 "Si no esperabas este correo, ignóralo.\n")

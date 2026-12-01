@@ -1,0 +1,145 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(fonts/Anton-Regular.ttf)}
+@font-face{font-family:MB;src:url(fonts/Montserrat-Black.ttf)}
+@font-face{font-family:MBold;src:url(fonts/Montserrat-Bold.ttf)}
+@font-face{font-family:Luckiest;src:url(fonts/LuckiestGuy-Regular.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07060d;color:#fff;font-family:MB,sans-serif}
+#stage{position:absolute;inset:0;overflow:hidden}
+.a{position:absolute}
+.c{left:0;right:0;text-align:center}
+.anton{font-family:Anton;letter-spacing:2px;line-height:.92;text-transform:uppercase}
+#flash{position:absolute;inset:0;background:#fff;pointer-events:none}
+.card{border-radius:28px;overflow:hidden}
+.pill{display:inline-block;border-radius:999px;padding:18px 44px}
+.stroke{-webkit-text-stroke:10px #000;paint-order:stroke fill}
+</style></head><body><div id="stage"></div><div id="flash"></div>
+<script>
+const B=60/128, b=x=>x*B;
+const clamp=(x,a=0,c=1)=>Math.max(a,Math.min(c,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const back=x=>{x=clamp(x);const c=2.2;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const slam=(t,t0,d=.14)=>{const p=clamp((t-t0)/d);return {s:1+2.2*Math.pow(1-p,3),o:clamp((t-t0)/.04)}};
+const rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)};
+const HITS=[[b(0),40],[b(1),40],[b(2),40],[b(3),40],[b(6),60],[b(16),70],[b(32),35],[b(34),35],[b(36),35],[b(40),60],[b(46),40]];
+const FLASH=[[b(0),.5],[b(1),.35],[b(2),.35],[b(3),.35],[b(6),.9],[b(11),.4],[b(16),1],[b(40),1],[b(46),.6]];
+const stage=document.getElementById('stage'),flash=document.getElementById('flash');
+
+function s1(t){ // word slams, 3 horas -> 30 segundos
+  const W=[["DEJA","#07060d","#fff"],["DE","#ff2bd6","#fff"],["EDITAR","#ffe600","#07060d"],["A MANO","#07060d","#ff2bd6"]];
+  if(t<b(4)){const k=Math.min(3,Math.floor(t/B)),[w,bg,fg]=W[k],{s,o}=slam(t,b(k));
+    const size=[380,520,300,280][k];
+    return `<div class="a" style="inset:0;background:${bg}"></div>
+    <div class="a c anton" style="top:${960-size*.5}px;font-size:${size}px;color:${fg};opacity:${o};transform:scale(${s}) rotate(${k%2?3:-3}deg)">${w}</div>
+`;}
+  if(t<b(6)){const p=eo((t-b(5))/ (B*.6)),{s,o}=slam(t,b(4));
+    return `<div class="a" style="inset:0;background:#120f1d"></div>
+    <div class="a c" style="top:420px;font-size:200px;transform:rotate(${Math.sin(t*30)*12}deg)">⏰</div>
+    <div class="a c anton" style="top:720px;font-size:250px;color:${t>b(5)?'#8a85a0':'#fff'};opacity:${o};transform:scale(${s})">3 HORAS</div>
+    <div class="a" style="left:90px;top:860px;width:900px;height:46px;background:#ff1744;border-radius:20px;transform-origin:left;transform:scaleX(${p}) rotate(-6deg);box-shadow:0 0 40px #ff1744"></div>
+    <div class="a c" style="top:1180px;font-family:MBold;font-size:52px;color:#fff;opacity:.7">editando un video…</div>`;}
+  const {s,o}=slam(t,b(6),.16),q=eo((t-b(6.5))/.2);
+  return `<div class="a" style="inset:0;background:#c6ff00"></div>
+  <div class="a c anton" style="top:380px;font-size:640px;color:#07060d;opacity:${o};transform:scale(${s}) rotate(-4deg)">30</div>
+  <div class="a c anton" style="top:1000px;font-size:200px;color:#07060d;opacity:${o};transform:scale(${s})">SEGUNDOS</div>
+  <div class="a c" style="top:1280px;opacity:${q};transform:translateY(${(1-q)*60}px)"><span class="pill" style="background:#07060d;color:#c6ff00;font-size:64px">con Clipeo ⚡</span></div>`;
+}
+
+function phone(inner,scale=1,top=430){
+  return `<div class="a" style="left:230px;top:${top}px;width:620px;height:1240px;border-radius:70px;background:#0e0b18;border:6px solid #2d2640;box-shadow:0 40px 120px rgba(124,58,237,.5),0 0 0 14px #19142a;transform:scale(${scale});overflow:hidden">
+  <div class="a" style="left:235px;top:22px;width:150px;height:34px;border-radius:20px;background:#000"></div>${inner}</div>`;
+}
+const GR=["#ff2bd6,#7c3aed","#ffe600,#ff6d00","#00e5ff,#7c3aed","#c6ff00,#00c853","#ff1744,#ff2bd6","#7c3aed,#00e5ff","#ff6d00,#ff1744","#00c853,#00e5ff","#ff2bd6,#ffe600"];
+function s2(t){
+  const url="youtube.com/live/mi-directo",n=Math.floor(clamp((t-b(8))/b(2.3))*url.length);
+  const press=t>b(10.5)&&t<b(10.8)?.9:1, out=t>b(11);
+  let cards="";
+  if(out){for(let k=0;k<9;k++){const p=back((t-b(11+.12*k))/.3),x=40+(k%3)*180,y=330+Math.floor(k/3)*290;
+    cards+=`<div class="a card" style="left:${x}px;top:${y}px;width:160px;height:270px;background:linear-gradient(160deg,${GR[k]});transform:translate(${(1-p)*(270-x)}px,${(1-p)*(600-y)}px) scale(${p});opacity:${clamp(p*3)}">
+    <div class="a c" style="top:90px;font-size:60px">▶</div>
+    <div class="a" style="left:18px;right:18px;bottom:40px;height:14px;border-radius:7px;background:rgba(255,255,255,.85)"></div>
+    <div class="a" style="left:18px;right:60px;bottom:18px;height:12px;border-radius:7px;background:rgba(0,0,0,.4)"></div></div>`;}}
+  const inner=`<div class="a c" style="top:110px;font-size:40px;font-family:MB;color:#fff">Clipeo</div>
+  <div class="a" style="left:40px;right:40px;top:190px;height:100px;border-radius:24px;background:#1d1830;border:3px solid ${n?'#ff2bd6':'#3a3150'};padding:0 26px;display:flex;align-items:center;font-family:MBold;font-size:30px;color:#fff;overflow:hidden;white-space:nowrap">🔗&nbsp;${url.slice(0,n)}${n<url.length&&Math.floor(t*4)%2?'|':''}</div>
+  ${out?cards:`<div class="a" style="left:40px;right:40px;top:330px;height:110px;border-radius:30px;background:linear-gradient(90deg,#ff2bd6,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:44px;transform:scale(${press})">⚡ Sacar clips</div>`}
+  ${out?`<div class="a c" style="bottom:70px;font-family:MBold;font-size:30px;color:#c6ff00">✓ 10 clips listos</div>`:''}`;
+  const zoom=1+Math.pow(clamp((t-b(14))/b(2)),3)*.9;
+  const sh=t>b(13)?Math.sin(t*90)*6*clamp((t-b(13))/b(3)):0;
+  const head=out?["Y SALEN","10 CLIPS","#c6ff00",slam(t,b(11))]:["PEGA","UN LINK","#fff",slam(t,b(8))];
+  return `<div class="a" style="inset:0;background:radial-gradient(circle at 50% 60%,#3b1a6e,#07060d 70%)"></div>
+  <div class="a c anton" style="top:90px;font-size:150px;color:${head[2]};transform:scale(${head[3].s});opacity:${head[3].o}">${head[0]} <span style="color:#ff2bd6">${head[1]}</span></div>
+  <div class="a" style="inset:0;transform:scale(${zoom}) translateX(${sh}px)">${phone(inner)}</div>`;
+}
+
+function s3(t){
+  const P=[["ESTO","SE","VA","A","PONER","VIRAL"],["Y","TODOS","LO","VAN","A","VER"]],KEY=["VIRAL","TODOS"];
+  const k=Math.floor((t-b(16.5))/b(.5)),ph=k>=6?1:0,words=P[ph],shown=k<0?0:Math.min(6,k-ph*6+1);
+  let html="";
+  for(let i=0;i<shown;i++){const w=words[i],t0=b(16.5+.5*(i+ph*6)),p=back((t-t0)/.18),cur=i===shown-1&&k<12,big=w===KEY[ph];
+    const col=big?'#ff2bd6':cur?'#ffe600':'#fff',fs=big?190:120;
+    html+=`<span class="anton stroke" style="display:inline-block;margin:0 18px;vertical-align:middle;font-size:${fs}px;color:${col};transform:scale(${p*(cur?1.12:1)}) rotate(${cur?(i%2?-6:6):0}deg);opacity:${clamp(p*2)}">${w}</span>`;}
+  const ghost=KEY[ph],gp=t-b(16+ph*3);
+  const lbl=eo((t-b(16.2))/.25);
+  const sway=Math.sin(t*2.2)*14;
+  return `<div class="a" style="inset:0;background:radial-gradient(circle at 50% 30%,#ff9a3c,#ff2b6e 45%,#3a0b3f 85%)"></div>
+  <div class="a c anton" style="top:330px;font-size:420px;color:transparent;-webkit-text-stroke:6px rgba(255,255,255,.35);transform:translateX(${-gp*60}px) scale(${1+gp*.03})">${ghost}</div>
+  <div class="a" style="left:${390+sway}px;top:560px;width:300px;height:300px;border-radius:50%;background:#1a0820;box-shadow:0 0 0 10px rgba(255,230,120,.35)"></div>
+  <div class="a" style="left:${240+sway}px;top:880px;width:600px;height:900px;border-radius:300px 300px 0 0;background:#1a0820;box-shadow:0 0 0 10px rgba(255,230,120,.3)"></div>
+  <div class="a c" style="top:120px;opacity:${lbl};transform:translateY(${(1-lbl)*-60}px)"><span class="pill" style="background:#07060d;font-size:56px;color:#fff">SUBTÍTULOS CON <span style="color:#ffe600">FLOW</span> 🔥</span></div>
+  <div class="a c" style="top:1180px;padding:0 40px;line-height:1.45">${html}</div>
+  <div class="a c" style="bottom:120px;font-family:MBold;font-size:46px;color:#fff;opacity:${eo((t-b(22))/.3)}">Se mueven con tu voz 🎵</div>`;
+}
+
+function s4(t){
+  const F=[["🔴","GRABA TUS<br>EN VIVOS","#ff1744","#fff"],["✂️","CORTA LO<br>MEJOR SOLO","#7c3aed","#fff"],["🎵","MÚSICA<br>QUE PEGA","#ff2bd6","#fff"],["🎨","FILTROS<br>Y MARCOS","#00b8d4","#07060d"],
+           ["🤖","EDITOR<br>AUTOMÁTICO","#ffe600","#07060d"],["🪞","MODO<br>ESPEJO","#00c853","#07060d"],["📲","PUBLICA<br>EN TIKTOK","#111","#00e5ff"],["📸","INSTAGRAM<br>Y FACEBOOK","#ff6d00","#fff"]];
+  const k=Math.min(7,Math.floor((t-b(24))/B)),[e,txt,bg,fg]=F[k],p=eo((t-b(24+k))/.16),dir=k%2?1:-1;
+  const prev=k>0?F[k-1][2]:'#ff2bd6';
+  const bounce=back((t-b(24+k)-.05)/.25);
+  return `<div class="a" style="inset:0;background:${prev}"></div>
+  <div class="a" style="inset:0;background:${bg};transform:translateX(${dir*(1-p)*1150}px) skewX(${dir*(1-p)*-12}deg)">
+    <div class="a c" style="top:120px;font-family:MBold;font-size:44px;color:${fg};opacity:.6">0${k+1} / 08</div>
+    <div class="a c" style="top:430px;font-size:300px;transform:scale(${bounce}) rotate(${(1-bounce)*30}deg)">${e}</div>
+    <div class="a c anton" style="top:900px;font-size:190px;color:${fg}">${txt}</div>
+  </div>`;
+}
+
+function s5(t){
+  const L=[["1 LINK","#fff"],["10 CLIPS","#c6ff00"],["0 ESFUERZO","#ff2bd6"]];
+  const out=clamp((t-b(38))/b(2)),z=1+Math.pow(out,2)*2.5;
+  let html="";
+  L.forEach(([w,c],i)=>{const t0=b(32+2*i);if(t<t0)return;const {s,o}=slam(t,t0);
+    html+=`<div class="anton" style="font-size:220px;color:${c};transform:scale(${s});opacity:${o};margin:0 0 70px">${w}</div>`;});
+  return `<div class="a" style="inset:0;background:#07060d"></div>
+  <div class="a" style="inset:0;background:radial-gradient(circle,rgba(124,58,237,${.25+out*.5}),transparent 60%)"></div>
+  <div class="a c" style="top:430px;transform:scale(${z});opacity:${1-out*.9};filter:blur(${out*10}px)">${html}</div>`;
+}
+
+function s6(t){
+  const rot=t*40,L="CLIPEO".split("");
+  let letters="";
+  const LC=["#ff2bd6","#ff5fa0","#ffe600","#c6ff00","#00e5ff","#7c8bff"];
+  L.forEach((ch,i)=>{const t0=b(40.5+.5*i)-.12,p=back((t-t0)/.3);
+    letters+=`<span style="display:inline-block;color:${LC[i]};transform:translateY(${(1-p)*-500}px) scale(${.4+.6*p});opacity:${clamp(p*3)}">${ch}</span>`;});
+  const u=eo((t-b(43.5))/.3),c=eo((t-b(44.5))/.3),beat=1+.06*Math.pow(1-((t/B)%1),3)*(t>b(44.5));
+  const tag=eo((t-b(42.5))/.3);
+  return `<div class="a" style="inset:0;background:#0b0716"></div>
+  <div class="a" style="left:-460px;top:-0px;width:2000px;height:2000px;background:repeating-conic-gradient(from ${rot}deg,rgba(255,43,214,.13) 0 10deg,transparent 10deg 20deg);top:-40px"></div>
+  <div class="a" style="inset:0;background:radial-gradient(circle at 50% 42%,rgba(124,58,237,.55),transparent 55%)"></div>
+  <div class="a c" style="top:560px;font-family:Luckiest;font-size:250px;letter-spacing:6px;filter:drop-shadow(0 12px 0 #000) drop-shadow(0 0 40px rgba(255,43,214,.6))">${letters}</div>
+  <div class="a c" style="top:880px;font-family:MBold;font-size:54px;color:#fff;opacity:${tag*.85}">Clips virales en segundos</div>
+  <div class="a c" style="top:1030px;font-family:MB;font-size:96px;color:#fff;opacity:${u};transform:scale(${.6+.4*u})">clipeo.us</div>
+  <div class="a c" style="top:1240px;opacity:${c};transform:scale(${(.5+.5*back((t-b(44.5))/.3))*beat})"><span class="pill" style="background:#c6ff00;color:#07060d;font-size:72px;font-family:MB;box-shadow:0 0 60px rgba(198,255,0,.6)">PRUÉBALO HOY ✨</span></div>`;
+}
+
+window.render=function(t){
+  let h;
+  if(t<b(8))h=s1(t);else if(t<b(16))h=s2(t);else if(t<b(24))h=s3(t);else if(t<b(32))h=s4(t);else if(t<b(40))h=s5(t);else h=s6(t);
+  if(t>=b(8)&&t<b(40))h+=`<div class="a" style="right:40px;bottom:40px;font-family:MBold;font-size:34px;color:rgba(255,255,255,.55)">clipeo.us</div>`;
+  let sx=0,sy=0;for(const [t0,a] of HITS){const d=t-t0;if(d>=0&&d<.3){const k=a*(1-d/.3);sx+=(rnd(t*30+1)-.5)*2*k;sy+=(rnd(t*30+7)-.5)*2*k;}}
+  let fo=0;for(const [t0,a] of FLASH){const d=t-t0;if(d>=0&&d<.18)fo=Math.max(fo,a*(1-d/.18));}
+  stage.innerHTML=h;stage.style.transform=`translate(${sx}px,${sy}px)`;flash.style.opacity=fo;
+};
+render(0);
+</script></body></html>

@@ -69,6 +69,10 @@ class Invitation(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # A gift that comes with the invitation: a plan for N months and/or extra minutes.
+    gift_plan_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    gift_months: Mapped[int] = mapped_column(Integer, default=0)
+    gift_minutes: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class MediaAsset(Base):
