@@ -273,7 +273,7 @@ def resolve_settings(db, user_id: uuid.UUID, options: dict, work: Path) -> Rende
     return RenderSettings(
         format=opts.format, layout=opts.layout, framing=opts.framing, subtitles=opts.subtitles,
         style=style, music_path=library_file(opts.music_id, "music"), music_volume=opts.music_volume,
-        music_start=music_start(opts.music_id),
+        music_start=music_start(opts.music_id), music_duck=opts.music_duck,
         logo_path=library_file(opts.logo_id, "logo"), logo_position=opts.logo_position,
         frame_path=frame_file(), intro_sound_path=library_file(opts.intro_sound_id, "sound"),
         gameplay=opts.gameplay.model_dump() if opts.gameplay else None, person=opts.person,

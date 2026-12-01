@@ -199,6 +199,14 @@ export function BrandKit({ value, onChange, lib }: { value: RenderOptions; onCha
               return it ? <FrameFields item={it} value={value} onChange={onChange} /> : null;
             })()}
             {row.kind === "music" && selected && (
+              <label className="flex items-center justify-between gap-3 rounded-xl bg-black/20 px-3 py-2 text-xs">
+                <span>🌊 La música juega con la voz<span className="block text-white/45">baja cuando hablan y sube en las pausas</span></span>
+                <input type="checkbox" checked={value.music_duck === "flow"} className="h-5 w-5 accent-fuchsia-500"
+                       onChange={(e) => onChange({ ...value, music_duck: e.target.checked ? "flow" : "normal",
+                                                   music_volume: e.target.checked ? Math.max(value.music_volume, 0.35) : Math.min(value.music_volume, 0.2) })} />
+              </label>
+            )}
+            {row.kind === "music" && selected && (
               <label className="flex items-center gap-3 text-xs text-white/60">
                 Volumen
                 <input type="range" min={0.05} max={0.6} step={0.05} value={value.music_volume}

@@ -17,20 +17,52 @@ export const FONT_FAMILY: Record<StyleConfig["font"], string> = {
   marker: "'Permanent Marker'",
   bowlby: "'Bowlby One SC'",
   "rubik-mono": "'Rubik Mono One'",
+  playfair: "'Playfair Display'",
 };
 
 export const FONT_LABELS: [StyleConfig["font"], string][] = [
   ["montserrat-black", "Montserrat Black"], ["montserrat-extrabold", "Montserrat ExtraBold"],
   ["montserrat-bold", "Montserrat"], ["bebas", "Bebas Neue"], ["anton", "Anton"], ["bangers", "Bangers"],
   ["luckiest", "Luckiest Guy"], ["poppins-black", "Poppins Black"], ["archivo-black", "Archivo Black"],
-  ["marker", "Permanent Marker"], ["bowlby", "Bowlby One"], ["rubik-mono", "Rubik Mono"],
+  ["marker", "Permanent Marker"], ["bowlby", "Bowlby One"], ["rubik-mono", "Rubik Mono"], ["playfair", "Playfair (cursiva)"],
 ];
 
 export const ANIMATION_LABELS: [StyleConfig["animation"], string][] = [
   ["pop", "Salto"], ["bounce", "Rebote"], ["shake", "Temblor"], ["glow", "Brillo"], ["box", "Caja"],
   ["typewriter", "Máquina de escribir"], ["fade", "Aparecer"], ["zoom", "Zoom"], ["rise", "Ascenso"],
-  ["highlight", "Solo color"], ["none", "Sin animación"],
+  ["highlight", "Solo color"], ["flow", "Flow (revuelo de letras)"], ["none", "Sin animación"],
 ];
+
+const STOP = new Set("a al de del el en es la las lo los me mi que se si su te tu un una y yo ya o por para con".split(" "));
+
+/** «Flow»: a big key word in colour (every third one in italic serif), the rest small, fading in as said. */
+function FlowLine({ style, words, k, scale, line }: { style: StyleConfig; words: string[]; k: number; scale: number; line: number }) {
+  const key = words.reduce((best, w, i) => (STOP.has(w.toLowerCase()) ? best : (best < 0 || w.length > words[best].length ? i : best)), -1);
+  const base = style.size * scale;
+  const elegant = line % 3 === 2;
+  const big = (i: number) => words.length <= 2 || i === key;
+  return (
+    <span className="flex flex-col items-center leading-[1.05]">
+      {[words.slice(0, key > 0 ? key : 1), words.slice(key > 0 ? key : 1)].filter((g) => g.length).map((g, gi) => (
+        <span key={gi}>
+          {g.map((w) => {
+            const i = words.indexOf(w);
+            const isKey = big(i) && i === key && words.length > 2;
+            return (
+              <span key={i} className="mx-[0.12em] inline-block" style={{
+                fontFamily: isKey && elegant ? "'Playfair Display'" : FONT_FAMILY[style.font],
+                fontStyle: isKey && elegant ? "italic" : "normal", fontWeight: isKey && elegant ? 700 : undefined,
+                fontSize: big(i) ? base * 1.95 : base * 0.72, color: isKey ? style.highlight_color : style.text_color,
+                textTransform: isKey && elegant ? "lowercase" : "uppercase", textShadow: "0 3px 6px rgba(0,0,0,.55)",
+                opacity: i <= k ? 1 : 0, animation: i === k ? "flow-in 160ms ease-out" : undefined,
+              }}>{w}</span>
+            );
+          })}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 const SAMPLE = "no lo vas a creer lo que pasó después".split(" ");
 
@@ -87,13 +119,13 @@ export function SubtitlePreview({ style, background, small = false, text }: {
       style={{ background: background ?? "linear-gradient(160deg,#3b2a4d,#1b1424 60%,#0d0a12)" }}
       data-no-translate
     >
-      <div className={`absolute inset-x-[6%] text-center leading-tight ${pos}`}>
-        {words.map((w, i) => (
+      <div className={`absolute inset-x-[6%] text-center leading-tight ${style.animation === "flow" ? "top-[56%] -translate-y-1/2" : pos}`}>
+        {style.animation === "flow" ? <FlowLine style={style} words={words} k={k - start} scale={scale} line={Math.floor(k / per)} /> : (words.map((w, i) => (
           <span key={`${start}-${i}-${k === start + i}`} className="mx-[0.08em]"
                 style={wordStyle(style, scale, start + i === k, start + i <= k, k === start)}>
             {w}
           </span>
-        ))}
+        )))}
       </div>
     </div>
   );

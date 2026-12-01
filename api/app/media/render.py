@@ -44,6 +44,7 @@ class RenderSettings:
     music_path: Path | None = None
     music_volume: float = 0.15
     music_start: float = 0.0               # where the song gets going (Clipeo's songs)
+    music_duck: str = "normal"              # "flow": louder in the pauses, ducks deep under the voice
     logo_path: Path | None = None
     logo_position: str = "top-right"
     frame_path: Path | None = None      # transparent PNG drawn over the whole clip
@@ -432,7 +433,8 @@ class Composer:
 
 def _audio_filter(has_music: bool, volume: float, duration: float,
                   keeps: list[tuple[float, float]] | None = None,
-                  sounds: list[tuple[int, float, float]] | None = None, music_input: int = 2) -> str:
+                  sounds: list[tuple[int, float, float]] | None = None, music_input: int = 2,
+                  duck: str = "normal") -> str:
     """Voice (input 1) -> only the kept pieces, joined; + music that ducks under
     the voice; + sound effects (input index, output time, volume); loudness -14 LUFS."""
     norm = "loudnorm=I=-14:TP=-1.5:LRA=11"   # social-media loudness
@@ -454,8 +456,12 @@ def _audio_filter(has_music: bool, volume: float, duration: float,
         parts.append("[voice0]asplit=2[voice][sc]")
         parts.append(f"[{music_input}:a]aresample=48000,volume={volume:.3f},afade=t=in:d=0.6,"
                      f"afade=t=out:st={fade_out:.2f}:d=1[mus]")
-        # Music ducks automatically while someone talks.
-        parts.append("[mus][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck]")
+        # Music ducks automatically while someone talks. «flow»: it plays with the voice —
+        # deep under every phrase, then swells back in the pauses.
+        if duck == "flow":
+            parts.append("[mus][sc]sidechaincompress=threshold=0.012:ratio=20:attack=12:release=420:knee=4[duck]")
+        else:
+            parts.append("[mus][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck]")
         mix.append("[duck]")
     else:
         parts.append("[voice0]anull[voice]")
@@ -477,13 +483,21 @@ def _text_ass(texts, plan, out_size: tuple[int, int], path: Path) -> Path | None
     ow, oh = out_size
     scale = min(ow, oh) / 1080
     styles, events = [], []
-    looks = {"title": ("montserrat-black", 1), "label": ("montserrat-extrabold", 3), "outline": ("bebas", 1)}
+    looks = {"title": ("montserrat-black", 1), "label": ("montserrat-extrabold", 3), "outline": ("bebas", 1),
+             "ghost": ("bebas", 1)}
     for i, t in enumerate(texts):
         rng = plan.out_range(t.start, t.end)
         if rng is None or not t.text.strip():
             continue
         font_key, border = looks.get(t.style, looks["title"])
         size = int(max(20, min(220, t.size)) * scale)
+        if t.style == "ghost":   # huge see-through outlined word behind everything (the hook's key word)
+            styles.append(f"Style: T{i},{FONTS[font_key]},{size},&HFF000000,&HFF000000,{_ass_color(t.color, 0x98)},"
+                          f"&HFF000000,0,0,0,0,100,100,6,0,1,{3 * scale:.1f},0,5,0,0,0,1")
+            x, y = int(min(1, max(0, t.x)) * ow), int(min(1, max(0, t.y)) * oh)
+            events.append(f"Dialogue: 0,{_ts(rng[0])},{_ts(rng[1])},T{i},,0,0,0,,{{\\pos({x},{y})\\fad(200,300)}}"
+                          f"{_clean(t.text, True)}")
+            continue
         if border == 3:   # opaque box behind the text
             outline, back, width = _ass_color(t.box_color), _ass_color(t.box_color), 12 * scale
         else:
@@ -614,7 +628,7 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
     keeps_rel = [(a - start, b - start) for a, b in edit.keeps] if edit is not None else None
     enc_args = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "30"] if settings.scale < 1
                 else _encoder_args(video_encoder()))
-    cmd += ["-filter_complex", vf + ";" + _audio_filter(bool(music), music_vol, out_dur, keeps_rel, sounds),
+    cmd += ["-filter_complex", vf + ";" + _audio_filter(bool(music), music_vol, out_dur, keeps_rel, sounds, duck=settings.music_duck),
             "-map", "[v]", "-map", "[a]", *enc_args,
             "-c:a", "aac", "-b:a", "128k" if settings.scale < 1 else "192k", "-ar", "48000",
             "-t", f"{out_dur:.3f}", "-movflags", "+faststart", str(out_path)]

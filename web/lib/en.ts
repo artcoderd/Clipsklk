@@ -732,6 +732,11 @@ export const EN: Record<string, string> = {
   "Tecleo": "Typing",
   "Moneda": "Coin",
   "Subida corta": "Short riser",
+  "Flow (revuelo de letras)": "Flow (kinetic letters)",
+  "🌊 La música juega con la voz": "🌊 Music plays with the voice",
+  "baja cuando hablan y sube en las pausas": "goes down when they talk and up in the pauses",
+  "Playfair (cursiva)": "Playfair (italic)",
+  "Flow": "Flow",
 };
 
 

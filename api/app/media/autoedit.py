@@ -269,8 +269,16 @@ def plan(transcript: dict | None, analysis: dict | None, duration: float, starts
             end, acc = ka + take, acc + take
             if acc >= 2.8:
                 break
-        texts.append({"id": "hook", "text": hook[:120], "start": a, "end": round(end, 3), "x": 0.5, "y": 0.2,
-                      "size": 80, "color": "#FFFFFF", "style": "label", "box_color": "#DB2777"})
+        if opts.get("hook_style") == "flow":
+            # «Flow»: the hook's key word huge and see-through behind, the hook itself clean on top
+            key = max(re.findall(r"[\wáéíóúüñÁÉÍÓÚÜÑ]+", hook) or [hook], key=len)
+            texts.append({"id": "ghost", "text": f"{key}  {key}"[:120], "start": a, "end": round(end, 3), "x": 0.5,
+                          "y": 0.13, "size": 210, "color": "#FFFFFF", "style": "ghost", "box_color": "#000000"})
+            texts.append({"id": "hook", "text": hook[:120], "start": a, "end": round(end, 3), "x": 0.5, "y": 0.21,
+                          "size": 72, "color": "#FFFFFF", "style": "title", "box_color": "#000000"})
+        else:
+            texts.append({"id": "hook", "text": hook[:120], "start": a, "end": round(end, 3), "x": 0.5, "y": 0.2,
+                          "size": 80, "color": "#FFFFFF", "style": "label", "box_color": "#DB2777"})
     if opts.get("whoosh", True):
         for i in range(1, len(starts)):
             first = next((k[0] for k in keeps if k[0] >= bounds[i] - 0.01), None)
@@ -287,6 +295,7 @@ def plan(transcript: dict | None, analysis: dict | None, duration: float, starts
 # Templates (same keys as the web's Templates.tsx): subtitle style, frame, start
 # sound, the effects put on big moments, and the moods its music should have.
 TEMPLATES = {
+    "flow": ("Flow", "preset:flow", None, "whoosh", {"laugh": "pop", "scream": "golpe"}, ("urbana", "latina", "alegre")),
     "gamer": ("Gamer", "preset:gamer", "gamer", "glitch", {"scream": "boom", "laugh": "pop"}, ("gamer", "urbana", "epica")),
     "podcast": ("Podcast", "preset:podcast", "podcast", "whoosh", {"laugh": "pop"}, ("relajada",)),
     "noticias": ("Noticias", "preset:titular", "noticias", "impacto", {"scream": "dramatico"}, ("tension",)),
@@ -409,8 +418,13 @@ def decide(transcript: dict | None, analysis: dict | None, duration: float, star
         score[hint["template"]] += 4
         if hint.get("reason"):
             why[hint["template"]].insert(0, hint["reason"])
-    key = hint.get("force") if hint and hint.get("force") in TEMPLATES else max(score, key=score.get)
+    forced = bool(hint and hint.get("force") in TEMPLATES)
+    key = hint["force"] if forced else max(score, key=score.get)
     name, style, frame, sound, moment, _ = TEMPLATES[key]
+    if not forced:
+        # The automatic look: «Flow» captions (mixed sizes, key words in colour, words
+        # fading in as said), a clean picture (no frame) and music that plays with the voice.
+        style, frame = "preset:flow", None
     reasons = why[key] or ["es el estilo que mejor encaja con tu video"]
 
     # Music: none when the video already has music and no talk (we'd clash with it)
@@ -427,12 +441,13 @@ def decide(transcript: dict | None, analysis: dict | None, duration: float, star
     target = None if keep_est <= 70 else (45 if pace == "fast" else 60)
     return {
         "template": key, "name": name, "reasons": reasons,
-        "render": {"style_id": style, "frame_id": f"builtin:frame/{frame}", "frame_texts": {}, "frame_color": None,
-                   "music_id": music.id if music else None, "intro_sound_id": f"builtin:sound/{sound}",
+        "render": {"style_id": style, "frame_id": f"builtin:frame/{frame}" if frame else None, "frame_texts": {},
+                   "frame_color": None, "music_id": music.id if music else None, "intro_sound_id": f"builtin:sound/{sound}",
                    "subtitles": f["speech"] >= 0.05, "framing": FRAMING[pace],
-                   "music_volume": 0.12 if f["speech"] > 0.3 else 0.3},
+                   "music_volume": 0.4 if f["speech"] > 0.3 else 0.5, "music_duck": "flow"},
         "options": {"pace": pace, "target_seconds": target, "remove_silences": not has_music, "hook": "auto",
-                    "whoosh": len(starts) > 1, "zoom": True, "moment_sfx": moment},
+                    "whoosh": len(starts) > 1, "zoom": True, "moment_sfx": moment,
+                    "hook_style": "flow" if (not forced or key == "flow") else "label"},
         "music_options": [{"id": s.id, "name": s.name} for s in ranked[:6]],
         "stats": {"speech": round(f["speech"], 2), "laughs": round(f["laugh"], 3), "screams": round(f["scream"], 3),
                   "energy": round(f["energy"], 2), "words_per_second": round(f["wps"], 2)},

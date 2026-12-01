@@ -11,6 +11,8 @@ export type MyTemplate = { id: string; name: string; data: Partial<RenderOptions
 /** One tap sets the subtitle style, frame, music and start sound together. */
 export const TEMPLATES: { key: string; name: string; emoji: string; style: string; frame: string | null; music: string | null;
   sound: string | null; bg: string }[] = [
+  { key: "flow", name: "Flow", emoji: "🌊", style: "preset:flow", frame: null, music: "reggaeton", sound: "whoosh",
+    bg: "linear-gradient(160deg,#134e4a,#111827 65%)" },
   { key: "gamer", name: "Gamer", emoji: "🎮", style: "preset:gamer", frame: "gamer", music: "gaming", sound: "glitch",
     bg: "linear-gradient(160deg,#0e7490,#111827 65%)" },
   { key: "podcast", name: "Podcast", emoji: "🎙️", style: "preset:podcast", frame: "podcast", music: "lofi", sound: "whoosh",
@@ -44,6 +46,7 @@ export const TEMPLATES: { key: string; name: string; emoji: string; style: strin
 export function applyTemplate(r: RenderOptions, key: string): RenderOptions {
   const t = TEMPLATES.find((x) => x.key === key)!;
   return { ...r, style_id: t.style, subtitles: true, frame_id: t.frame ? `builtin:frame/${t.frame}` : null, frame_texts: {}, frame_color: null,
+           ...(t.key === "flow" ? { music_duck: "flow" as const, music_volume: 0.4 } : {}),
            music_id: t.music ? `builtin:music/${t.music}` : null, intro_sound_id: t.sound ? `builtin:sound/${t.sound}` : null };
 }
 

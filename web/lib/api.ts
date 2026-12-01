@@ -48,6 +48,7 @@ export type RenderOptions = {
   subtitles: boolean;
   style_id: string;
   music_id: string | null;
+  music_duck?: "normal" | "flow";
   music_volume: number;
   logo_id: string | null;
   logo_position: "top-left" | "top-right";
@@ -74,7 +75,7 @@ export const DEFAULT_RENDER: RenderOptions = {
 
 export type StyleConfig = {
   font: "montserrat-black" | "montserrat-extrabold" | "montserrat-bold" | "bebas" | "anton" | "bangers" | "luckiest"
-    | "poppins-black" | "archivo-black" | "marker" | "bowlby" | "rubik-mono";
+    | "poppins-black" | "archivo-black" | "marker" | "bowlby" | "rubik-mono" | "playfair";
   size: number;
   text_color: string;
   highlight_color: string;
@@ -83,7 +84,7 @@ export type StyleConfig = {
   shadow: number;
   uppercase: boolean;
   words_per_line: number;
-  animation: "none" | "highlight" | "pop" | "bounce" | "shake" | "glow" | "box" | "typewriter" | "fade" | "zoom" | "rise";
+  animation: "none" | "highlight" | "pop" | "bounce" | "shake" | "glow" | "box" | "typewriter" | "fade" | "zoom" | "rise" | "flow";
   position: "bottom" | "middle" | "top";
 };
 

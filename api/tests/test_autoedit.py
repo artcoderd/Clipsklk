@@ -136,14 +136,17 @@ def test_automatic_mode_reads_the_video():
     ai = autoedit.decide(_tr("hola a todos".split()), quiet, 40.0, [0.0], hint={"template": "noticias", "reason": "es una noticia"})
     assert ai["template"] == "noticias" and ai["reasons"][0] == "es una noticia"
     love = autoedit.decide(_tr("te amo mi amor eres mi corazón".split()), quiet, 40.0, [0.0])
-    assert love["template"] == "romantico" and love["render"]["frame_id"] == "builtin:frame/corazones"
+    assert love["template"] == "romantico" and love["render"]["style_id"] == "preset:flow"   # automatic look
+    assert love["render"]["music_duck"] == "flow" and love["options"]["hook_style"] == "flow"
+    picked = autoedit.decide(_tr("te amo".split()), quiet, 40.0, [0.0], hint={"force": "romantico"})
+    assert picked["render"]["frame_id"] == "builtin:frame/corazones" and picked["render"]["style_id"] == "preset:minimal"
     # a music video without talk keeps its own music
     song = dict(quiet, loudness_db=[-12.0] * n, volume=[0.4] * n)
     mv = autoedit.decide({"segments": []}, song, 40.0, [0.0])
     assert mv["render"]["music_id"] is None and mv["options"]["remove_silences"] is False
     from app import builtin_assets
     for t in autoedit.TEMPLATES.values():                     # every template points at real files
-        for kind, key in (("frame", t[2]), ("sound", t[3]), *(("sound", v) for v in t[4].values())):
+        for kind, key in ((("frame", t[2]),) if t[2] else ()) + (("sound", t[3]), *(("sound", v) for v in t[4].values())):
             assert builtin_assets.parse(f"builtin:{kind}/{key}"), (kind, key)
         assert all(m in builtin_assets.MOODS for m in t[5])
     for kind in ("music", "sound", "frame"):
@@ -167,7 +170,9 @@ def test_auto_editor_automatic_mode_end_to_end(client, parts, monkeypatch):
     assert job["status"] == "done", job
     ch = job["auto_edit"]["choices"]
     assert ch["template"] == "gamer" and ch["reasons"] and "speech" in ch["stats"]
-    assert job["render"]["frame_id"] == "builtin:frame/gamer" and job["render"]["framing"] == "zoom"
+    # automatic look: «Flow» captions, clean picture, music that plays with the voice
+    assert job["render"]["style_id"] == "preset:flow" and job["render"]["frame_id"] is None
+    assert job["render"]["music_duck"] == "flow" and job["render"]["framing"] == "zoom"
     assert ch["music_options"] and job["render"]["music_id"] == ch["music_options"][0]["id"]
     clip = client.get(f"/jobs/{job['id']}/clips").json()[0]
     assert clip["render_status"] == "ready" and clip["render"]["music_id"] == job["render"]["music_id"]

@@ -111,6 +111,7 @@ class RenderOptions(BaseModel):
     style_id: str = "preset:clasico"      # "preset:<key>" or a saved style's id
     music_id: str | None = None              # a library item id or "builtin:music/<key>"
     music_volume: float = Field(default=0.15, ge=0, le=1)
+    music_duck: Literal["normal", "flow"] = "normal"   # «flow»: the music plays with the voice
     logo_id: uuid.UUID | None = None
     logo_position: Literal["top-left", "top-right"] = "top-right"
     frame_id: str | None = None        # transparent PNG over the whole clip (or "builtin:frame/<key>")
@@ -153,7 +154,8 @@ _HEX = r"^#[0-9a-fA-F]{6}$"
 
 class StyleConfig(BaseModel):
     font: Literal["montserrat-black", "montserrat-extrabold", "montserrat-bold", "bebas", "anton", "bangers",
-                  "luckiest", "poppins-black", "archivo-black", "marker", "bowlby", "rubik-mono"] = "montserrat-black"
+                  "luckiest", "poppins-black", "archivo-black", "marker", "bowlby", "rubik-mono",
+                  "playfair"] = "montserrat-black"
     size: int = Field(default=78, ge=30, le=140)
     text_color: str = Field(default="#FFFFFF", pattern=_HEX)
     highlight_color: str = Field(default="#FFE600", pattern=_HEX)
@@ -163,7 +165,7 @@ class StyleConfig(BaseModel):
     uppercase: bool = True
     words_per_line: int = Field(default=3, ge=1, le=6)
     animation: Literal["none", "highlight", "pop", "bounce", "shake", "glow", "box", "typewriter", "fade", "zoom",
-                       "rise"] = "pop"
+                       "rise", "flow"] = "pop"
     position: Literal["bottom", "middle", "top"] = "bottom"
 
 
@@ -350,7 +352,7 @@ class EditTextIn(BaseModel):
     y: float = Field(ge=0, le=1)
     size: int = Field(default=90, ge=20, le=220)
     color: str = Field(default="#FFFFFF", pattern=_HEX)
-    style: Literal["title", "label", "outline"] = "title"
+    style: Literal["title", "label", "outline", "ghost"] = "title"
     box_color: str = Field(default="#000000", pattern=_HEX)
 
 

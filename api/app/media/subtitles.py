@@ -21,12 +21,14 @@ FONTS = {
     "marker": "Permanent Marker",
     "bowlby": "Bowlby One SC",
     "rubik-mono": "Rubik Mono One",
+    "playfair": "Playfair Display",
 }
 
 # Word animations. "highlight" only recolours the spoken word; the others also
 # move it; "typewriter" reveals words as they are said; "fade"/"zoom"/"rise"
 # animate the whole line in and highlight like "highlight".
-ANIMATIONS = ("none", "highlight", "pop", "bounce", "shake", "glow", "box", "typewriter", "fade", "zoom", "rise")
+ANIMATIONS = ("none", "highlight", "pop", "bounce", "shake", "glow", "box", "typewriter", "fade", "zoom", "rise",
+              "flow")
 
 PRESETS: dict[str, dict] = {
     "clasico": {"name": "Clásico", "font": "montserrat-black", "size": 78, "text_color": "#FFFFFF",
@@ -66,7 +68,105 @@ PRESETS: dict[str, dict] = {
               "highlight_color": "#FF4FD8", "outline_color": "#18002B", "outline": 6, "shadow": 2,
               "uppercase": True, "words_per_line": 3, "animation": "fade", "position": "bottom"},
 }
+# «Flow»: the «revuelo de letras» look — each line mixes sizes, the key word is
+# big and coloured (sometimes in an elegant italic), and words fade in as said.
+PRESETS["flow"] = {"name": "Flow", "font": "montserrat-extrabold", "size": 76, "text_color": "#FFFFFF",
+                   "highlight_color": "#7EF0D5", "outline_color": "#000000", "outline": 0, "shadow": 3,
+                   "uppercase": True, "words_per_line": 4, "animation": "flow", "position": "middle"}
 DEFAULT_STYLE = PRESETS["clasico"]
+
+STOPWORDS = set("""a al algo ante bajo cabe con contra de del desde durante e el en entre era es esa ese eso esta este
+esto fue ha hacia hasta la las le les lo los me mi mis muy nos o para pero por que qué se si sin so sobre su sus te ti
+tu tus un una uno unos unas y ya yo él ella ellos ellas usted ustedes nosotros vos les nada todo toda the and of to
+in is it you i that this was for on are with as be at""".split())
+
+
+def _bare(word: str) -> str:
+    return re.sub(r"[^\wáéíóúüñ]", "", word.lower())
+
+
+def _key_index(ch: list[dict]) -> int:
+    """The word that carries the line: the longest meaningful one (a loud/long
+    word wins ties); a first word ending a sentence («VEN,», «ESO.») counts too."""
+    best, score = -1, -1.0
+    for i, w in enumerate(ch):
+        b = _bare(w["word"])
+        if not b or b in STOPWORDS:
+            continue
+        s = len(b) + (w["end"] - w["start"]) * 2 + (2 if re.search(r"[!?¡¿.,]$", w["word"]) and i == 0 else 0)
+        if s > score:
+            best, score = i, s
+    return best
+
+
+def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_words: int = 4) -> list[str]:
+    """Dialogue lines for the «Flow» style (see PRESETS["flow"])."""
+    ow, oh = out_size
+    scale = min(ow, oh) / 1080
+    base = int(max(30, min(140, int(st["size"]))) * scale)
+    big, small = int(base * 1.95), int(base * 0.72)
+    hl = _ass_color(st["highlight_color"])
+    white = _ass_color(st["text_color"])
+    sans, serif = FONTS.get(st["font"], FONTS["montserrat-extrabold"]), FONTS["playfair"]
+    y = int(oh * (0.62 if st.get("position") != "top" else 0.22))
+    out = []
+    # Phrases end at punctuation or a pause, like people read them («VEN,» / «vamos a SACARTE»).
+    chunks, cur = [], []
+    for i, w in enumerate(words):
+        if cur and (len(cur) >= max_words or w["start"] - cur[-1]["end"] > 0.45):
+            chunks.append(cur)
+            cur = []
+        cur.append(w)
+        if re.search(r"[,.;:!?…]$", w["word"].strip()):
+            chunks.append(cur)
+            cur = []
+    if cur:
+        chunks.append(cur)
+    for ci, ch in enumerate(chunks):
+        nxt = chunks[ci + 1][0]["start"] if ci + 1 < len(chunks) else None
+        t0, t1 = ch[0]["start"], ch[-1]["end"] + 0.3
+        if nxt is not None:
+            t1 = min(t1, nxt)
+        if t1 <= t0:
+            continue
+        k = _key_index(ch)
+        if k < 0 and len(ch) > 2:      # nothing stands out: one even line
+            k = None
+        elegant = k is not None and ci % 3 == 2 and len(_bare(ch[k]["word"])) >= 4   # every third key word in italic serif
+        k = 0 if (k is None and len(ch) <= 2) or (k == -1) else k
+        lines: list[list[int]] = [list(range(len(ch)))] if (len(ch) <= 2 or k is None) else \
+            ([[k], [i for i in range(len(ch)) if i != k]] if k == 0 else
+             [list(range(0, k)), list(range(k, len(ch)))])
+        parts = []
+        for li, idx in enumerate(lines):
+            spans = []
+            for i in idx:
+                w = ch[i]
+                d = int(max(0.0, w["start"] - t0) * 1000)
+                fade = f"\\alpha&HFF&\\fscx88\\fscy88\\t({d},{d + 140},\\alpha&H00&\\fscx100\\fscy100)"
+                raw = _clean(w["word"], False)
+                if i == k and len(ch) > 1:
+                    if elegant:
+                        tags = f"\\fn{serif}\\b1\\i1\\fs{int(big * 1.05)}\\c{hl}"
+                        text = raw.lower()
+                    else:
+                        tags = f"\\fn{sans}\\fs{big}\\c{hl}"
+                        text = raw.upper()
+                elif len(ch) <= 2:
+                    tags = f"\\fn{sans}\\fs{big}\\c{white}"
+                    text = raw.upper()
+                elif k is None:
+                    tags = f"\\fn{sans}\\fs{base}\\c{white}"
+                    text = raw.upper()
+                else:
+                    tags = f"\\fn{sans}\\fs{small}\\c{white}"
+                    text = raw.upper() if st.get("uppercase") else raw
+                spans.append(f"{{{tags}{fade}}}{text}")
+            parts.append(" ".join(spans))
+        text = "\\N".join(parts)
+        out.append(f"Dialogue: 0,{_ts(t0)},{_ts(t1)},Default,,0,0,0,,{{\\an5\\pos({ow // 2},{y})\\bord0"
+                   f"\\shad{max(2, int(st.get('shadow', 3)) * scale):.0f}\\4a&H70&\\blur0.6}}{text}")
+    return out
 
 # Distance from the bottom edge (fraction of height) that stays clear of app UI.
 SAFE_BOTTOM = {"9:16": 0.27, "4:5": 0.14, "1:1": 0.10, "16:9": 0.08}
@@ -154,6 +254,10 @@ def build_ass(words: list[dict], style: dict | None, out_size: tuple[int, int], 
         f"{margin_lr},{margin_lr},{margin_v},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
+    if anim == "flow":
+        lines += flow_events(words, st, out_size, max(2, min(6, int(st.get("words_per_line", 4)))))
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
     chunks = chunk_words(words, max(1, min(8, int(st.get("words_per_line", 3)))))
     for ci, ch in enumerate(chunks):
         next_start = chunks[ci + 1][0]["start"] if ci + 1 < len(chunks) else None
