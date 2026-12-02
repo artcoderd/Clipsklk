@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { api, errorMessage, type LibraryItem, type RenderOptions, type Style } from "@/lib/api";
 import { SubtitlePreview } from "../SubtitlePreview";
-import { frameUrl, itemUrl } from "./BrandKit";
+import { frameUrl, itemUrl, SafeImg } from "./BrandKit";
 
 export type MyTemplate = { id: string; name: string; data: Partial<RenderOptions> };
 
@@ -140,8 +140,8 @@ export function BrandPreview({ value, styles, frames, logos, music, sounds }: {
           <div className="aspect-[9/16] w-full rounded-2xl border border-white/10" style={{ background: bg ?? "linear-gradient(160deg,#3b2a4d,#1b1424 60%)" }} />
         )}
         {frame && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={frameUrl(frame, value.frame_texts, value.frame_color, true)} alt="" className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl object-cover" />
+          <SafeImg srcs={[frameUrl(frame, value.frame_texts, value.frame_color, true), itemUrl(frame, true)]} onFail={() => {}}
+                   className="pointer-events-none absolute inset-0 h-full w-full rounded-2xl object-cover" />
         )}
         {logo && (
           // eslint-disable-next-line @next/next/no-img-element

@@ -98,15 +98,26 @@ export default function PlansPage() {
                     : "Se reinicia cada mes"}
                 </p>
               </div>
-              <ProgressBar value={me.allowance ? Math.min(100, (me.used / me.allowance) * 100) : 100} />
-              <p className="text-sm text-white/70">
-                {Math.round(me.used)} de {me.allowance} minutos del plan usados
-                {me.credits > 0 && <> · <b>{Math.round(me.credits)}</b> minutos extra</>}
-              </p>
-              <p className="text-2xl font-bold">
-                {Math.floor(me.left)} <span className="text-sm font-normal text-white/50">minutos disponibles</span>
-              </p>
-              <p className="text-xs text-white/40">
+              {me.plan.unlimited ? (
+                <>
+                  <p className="text-2xl font-bold">♾️ Ilimitado <span className="text-sm font-normal text-white/50">minutos sin límite</span></p>
+                  <p className="text-sm text-white/70">
+                    Saca todos los clips que quieras, sin preocuparte por los minutos. Este periodo llevas {Math.round(me.used)} minutos de video.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <ProgressBar value={me.allowance ? Math.min(100, (me.used / me.allowance) * 100) : 100} />
+                  <p className="text-sm text-white/70">
+                    {Math.round(me.used)} de {me.allowance} minutos del plan usados
+                    {me.credits > 0 && <> · <b>{Math.round(me.credits)}</b> minutos extra</>}
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {Math.floor(me.left)} <span className="text-sm font-normal text-white/50">minutos disponibles</span>
+                  </p>
+                </>
+              )}
+              <p className={`text-xs text-white/40 ${me.plan.unlimited ? "hidden" : ""}`}>
                 Se descuenta la duración del video original que procesamos (un video de 40 min usa 40 minutos; volver a
                 pedir clips del mismo video no cobra otra vez). En directo, cada minuto grabado cuenta.
               </p>
@@ -125,7 +136,7 @@ export default function PlansPage() {
       <ErrorText>{error}</ErrorText>
 
       <h2 className="mb-3 mt-2 text-lg font-semibold">Planes</h2>
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className={`mb-6 grid gap-3 sm:grid-cols-2 ${plans.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {plans.map((p) => (
           <Card key={p.id} className={`flex flex-col gap-3 ${p.id === current ? "ring-2 ring-fuchsia-400/60" : ""}`}>
             <div>
@@ -134,7 +145,7 @@ export default function PlansPage() {
               {local(p.price_label) && <p className="text-xs text-white/50" data-no-translate>{local(p.price_label)}</p>}
             </div>
             <ul className="flex-1 space-y-1 text-sm text-white/70">
-              <li>{p.monthly_minutes.toLocaleString("es")} minutos al mes</li>
+              <li>{p.unlimited ? <b className="text-fuchsia-200">♾️ Minutos ilimitados</b> : `${p.monthly_minutes.toLocaleString("es")} minutos al mes`}</li>
               <li>{p.live ? "Clips de directos en vivo" : "Sin directos en vivo"}</li>
               <li>{p.ai ? "Selección con IA" : "Selección automática sin IA"}</li>
               <li>{p.max_active_jobs} {p.max_active_jobs === 1 ? "video" : "videos"} a la vez</li>

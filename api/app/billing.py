@@ -23,6 +23,9 @@ DEFAULT_PLANS = [
          ai=True, max_active_jobs=3, sort=1),
     dict(id="pro", name="Pro", price_label="US$49/mes", price_cents=4900, monthly_minutes=2400, live=True, ai=True,
          max_active_jobs=5, sort=2),
+    # Ships hidden: the owner sets its price and turns it on in the panel.
+    dict(id="ilimitado", name="Ilimitado", price_label="US$99/mes", price_cents=9900, monthly_minutes=0, unlimited=True,
+         live=True, ai=True, max_active_jobs=3, active=False, sort=3),
 ]
 DEFAULT_PACKS = [
     dict(id="m60", name="60 minutos", minutes=60, price_label="US$5", price_cents=500),
@@ -83,6 +86,15 @@ class Balance:
     period_end: datetime | None
 
     @property
+    def unlimited(self) -> bool:
+        return bool(self.plan.unlimited)
+
+    @property
+    def can_start(self) -> bool:
+        """At least a minute to start something (always, on an unlimited plan)."""
+        return self.unlimited or self.total_left >= 1
+
+    @property
     def plan_left(self) -> float:
         return max(0.0, self.allowance - self.used)
 
@@ -112,6 +124,14 @@ def charge(db: Session, user: User, minutes: float, ref: str, note: str = "") ->
             (ref, ref + ":credits")))):
         return False
     b = balance(db, user.id)
+    if b.unlimited:     # logged for usage stats only; never blocks and never touches purchased minutes
+        db.add(CreditEntry(user_id=user.id, kind="usage", minutes=-minutes, ref=ref, note=note[:200]))
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            return False
+        return True
     if b.total_left + 1e-6 < minutes:
         raise NoMinutes(f"need {minutes:.1f}, have {b.total_left:.1f}")
     from_plan = min(minutes, b.plan_left)

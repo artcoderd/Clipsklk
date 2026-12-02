@@ -40,7 +40,7 @@ def users_usage(_: User = Depends(require_admin), db: Session = Depends(get_db))
         sub = subscription(db, u.id)
         out.append({
             "user_id": str(u.id), "email": u.email, "name": u.name, "role": u.role.value, "is_active": u.is_active,
-            "unlimited": u.is_admin, "plan_id": b.plan.id, "plan_name": b.plan.name, "source": sub.source,
+            "unlimited": u.is_admin, "plan_id": b.plan.id, "plan_name": b.plan.name, "plan_unlimited": b.unlimited, "source": sub.source,
             "status": sub.status, "period_end": b.period_end, "allowance": b.allowance, "used": round(b.used, 1),
             "credits": round(b.credits, 1), "left": round(b.total_left, 1),
             "minutes_30d": round(float(processed.get(u.id, 0)) / 60, 1), "jobs_30d": jobs.get(u.id, 0),
@@ -123,6 +123,7 @@ class PlanIn(BaseModel):
     price_label: str = Field(default="", max_length=40)
     price_cents: int = Field(default=0, ge=0, le=10_000_000)
     monthly_minutes: int = Field(ge=0, le=1_000_000)
+    unlimited: bool = False
     live: bool = False
     ai: bool = True
     max_active_jobs: int = Field(default=2, ge=1, le=50)

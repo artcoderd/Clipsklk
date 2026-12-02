@@ -179,3 +179,21 @@ def test_plans_editor_owner_only(client):
     assert client.put("/admin/plans/Bad Id", json=body).status_code in (400, 404)
     ids = [p["id"] for p in client.get("/admin/plans").json()["plans"]]
     assert ids[-1] == "agencia"
+
+
+def test_unlimited_plan_never_runs_out(client):
+    u = make_user("u@x.com", plan="ilimitado")
+    db = SessionLocal()
+    user = db.get(User, u.id)
+    from app.billing import grant
+    grant(db, u.id, 10, "purchase", "p1", "x")
+    for i in range(5):
+        assert charge(db, user, 5000, f"asset:{i}") is True     # far beyond any allowance
+    b = balance(db, u.id)
+    assert b.unlimited and b.can_start and b.credits == 10      # purchased minutes untouched
+    db.commit()
+    db.close()
+    login(client, u.email)
+    me = client.get("/billing/me").json()
+    assert me["plan"]["unlimited"] is True and me["used"] == 25000
+    assert all(p["id"] != "ilimitado" for p in client.get("/billing/plans").json()["plans"])  # hidden until turned on

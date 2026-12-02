@@ -57,7 +57,17 @@ def frame_preview(key: str, texts: str = "{}", color: str | None = None, thumb: 
     except ValueError:
         raw = {}
     t = clean_texts(key, raw if isinstance(raw, dict) else {})
-    png = preview_png(key, tuple(sorted(t.items())), clean_color(key, color), thumb)
+    try:
+        png = preview_png(key, tuple(sorted(t.items())), clean_color(key, color), thumb)
+    except Exception:   # never a broken picture: the plain frame instead (and the reason in the log)
+        import logging
+
+        from fastapi.responses import FileResponse
+
+        from app import builtin_assets
+        logging.getLogger(__name__).exception("frame preview failed: %s", key)
+        p = builtin_assets.path("frame", key, thumb=thumb)
+        return FileResponse(p if p.exists() else builtin_assets.path("frame", key), media_type="image/png")
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
@@ -69,6 +79,10 @@ def builtin_file(kind: str, key: str, thumb: bool = False, _: User = Depends(get
     if builtin_assets.parse(f"builtin:{kind}/{key}") is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     p = builtin_assets.path(kind, key, thumb=thumb and kind == "frame")
+    if not p.exists():
+        p = builtin_assets.path(kind, key)
+    if not p.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     return FileResponse(p, media_type=builtin_assets.content_type(kind),
                         headers={"Cache-Control": "private, max-age=86400"})
 

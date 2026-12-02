@@ -18,6 +18,7 @@ type Usage = {
   status: string;
   period_end: string | null;
   allowance: number;
+  plan_unlimited?: boolean;
   used: number;
   credits: number;
   left: number;
@@ -27,7 +28,7 @@ type Usage = {
 };
 type ActiveJob = { id: string; email: string; title: string | null; source: string; status: string; stage: string; progress: number; created_at: string };
 type PlanRow = {
-  id: string; name: string; price_label: string; price_cents: number; monthly_minutes: number; live: boolean; ai: boolean;
+  id: string; name: string; price_label: string; price_cents: number; monthly_minutes: number; unlimited: boolean; live: boolean; ai: boolean;
   max_active_jobs: number; stripe_price_id: string | null; active: boolean; sort: number;
 };
 type PackRow = { id: string; name: string; minutes: number; price_label: string; price_cents: number; stripe_price_id: string | null; active: boolean };
@@ -146,14 +147,15 @@ function PlanEditor({ plan, onSaved }: { plan: PlanRow; onSaved: () => void }) {
         <label className="space-y-1"><span className="text-xs text-white/50">Precio (centavos US$)</span>
           <input type="number" className={input} value={p.price_cents} onChange={(e) => set("price_cents", +e.target.value)} /></label>
         <label className="space-y-1"><span className="text-xs text-white/50">Minutos al mes</span>
-          <input type="number" className={input} value={p.monthly_minutes} onChange={(e) => set("monthly_minutes", +e.target.value)} /></label>
+          <input type="number" className={input} value={p.monthly_minutes} disabled={p.unlimited}
+                 onChange={(e) => set("monthly_minutes", +e.target.value)} /></label>
         <label className="space-y-1"><span className="text-xs text-white/50">Videos a la vez</span>
           <input type="number" min={1} className={input} value={p.max_active_jobs} onChange={(e) => set("max_active_jobs", +e.target.value)} /></label>
         <label className="space-y-1"><span className="text-xs text-white/50">Stripe price id</span>
           <input className={`${input} font-mono`} placeholder="price_…" value={p.stripe_price_id ?? ""} onChange={(e) => set("stripe_price_id", e.target.value || null)} /></label>
       </div>
       <div className="flex flex-wrap gap-4">
-        {([["live", "Directos"], ["ai", "IA"], ["active", "Visible"]] as const).map(([k, label]) => (
+        {([["unlimited", "♾️ Minutos ilimitados"], ["live", "Directos"], ["ai", "IA"], ["active", "Visible"]] as const).map(([k, label]) => (
           <label key={k} className="flex items-center gap-2">
             <input type="checkbox" checked={p[k]} onChange={(e) => set(k, e.target.checked)} /> {label}
           </label>
@@ -397,7 +399,7 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
                     {u.unlimited ? "Sin límites (administración)" : (
                       <>
                         {u.plan_name} ({SOURCE[u.source]}{u.period_end ? ` hasta ${date(u.period_end)}` : ""}) ·{" "}
-                        {Math.round(u.used)}/{u.allowance} min{u.credits > 0 && ` + ${Math.round(u.credits)} extra`}
+                        {u.plan_unlimited ? `♾️ ilimitado (${Math.round(u.used)} min usados)` : <>{Math.round(u.used)}/{u.allowance} min</>}{u.credits > 0 && ` + ${Math.round(u.credits)} extra`}
                       </>
                     )}{" "}
                     · {u.minutes_30d} min procesados y {u.jobs_30d} videos en 30 días

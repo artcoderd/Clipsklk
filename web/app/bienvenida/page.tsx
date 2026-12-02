@@ -3,14 +3,17 @@ import Link from "next/link";
 
 import { Icon3D, type IconKind } from "@/components/brand/Icon3D";
 import { Brand } from "@/components/brand/LogoMark";
+import { FloatingWhatsApp } from "@/components/landing/FloatingWhatsApp";
 import { FlowShowcase } from "@/components/landing/FlowShowcase";
+import { LazyVideo } from "@/components/landing/LazyVideo";
 import { LiveHero } from "@/components/landing/LiveHero";
 import { LangToggle } from "@/lib/i18n";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { waLink, WhatsAppIcon } from "@/lib/whatsapp";
 
-// Rendered per request (cheap) so the plans are right from the first deploy; the plans fetch itself is cached 5 min.
-export const dynamic = "force-dynamic";
+// Rebuilt in the background at most once a minute (fast for visitors); plans and
+// contact details come from the API, so changes in the panel show up within a minute.
+export const revalidate = 60;
 
 const TITLE = "Clipeo — convierte videos y directos en clips verticales con subtítulos";
 const DESCRIPTION =
@@ -21,11 +24,12 @@ export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: { type: "website", url: "/", title: TITLE, description: DESCRIPTION, siteName: SITE_NAME, locale: "es_ES" },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+  openGraph: { type: "website", url: "/", title: TITLE, description: DESCRIPTION, siteName: SITE_NAME, locale: "es_ES",
+               images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Clipeo — clips verticales con subtítulos" }] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/opengraph-image"] },
 };
 
-type Plan = { id: string; name: string; price_label: string; monthly_minutes: number; live: boolean; ai: boolean; max_active_jobs: number };
+type Plan = { id: string; name: string; price_label: string; monthly_minutes: number; unlimited?: boolean; live: boolean; ai: boolean; max_active_jobs: number };
 
 type Info = { plans: Plan[]; whatsapp: string | null; card: boolean; hero_video: string };
 
@@ -79,7 +83,7 @@ export default async function Landing() {
       description: DESCRIPTION,
       inLanguage: "es",
       ...(plans.length && {
-        offers: plans.map((p) => ({ "@type": "Offer", name: p.name, description: `${p.monthly_minutes} minutos al mes`,
+        offers: plans.map((p) => ({ "@type": "Offer", name: p.name, description: p.unlimited ? "Minutos ilimitados" : `${p.monthly_minutes} minutos al mes`,
           priceCurrency: "USD", price: (p.price_label.match(/[\d.]+/)?.[0] ?? "0") })),
       }),
     },
@@ -145,6 +149,18 @@ export default async function Landing() {
           <div className="order-first lg:order-none"><LiveHero video={hero_video || undefined} /></div>
         </section>
 
+        <section aria-labelledby="dentro-h" className="grid items-center gap-8 py-10 lg:grid-cols-[auto_1fr]">
+          <LazyVideo src="/recorrido.mp4" poster="/recorrido-poster.jpg" label="Recorrido por Clipeo" />
+          <div>
+            <p className="mb-2 inline-block rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-200">● Grabación real de la app</p>
+            <h2 id="dentro-h" className="mb-3 text-3xl font-black sm:text-4xl">Míralo por dentro en 30 segundos</h2>
+            <p className="max-w-xl text-white/70">
+              Así se ve Clipeo en el móvil: subes un video, Clipeo encuentra los mejores momentos y en minutos tienes tus
+              clips con subtítulos, listos para publicar. Dale play con sonido 🔊
+            </p>
+          </div>
+        </section>
+
         <section aria-labelledby="auto-h" className="grid items-center gap-8 py-10 lg:grid-cols-[1fr_auto]">
           <div>
             <p className="mb-2 inline-block rounded-full bg-fuchsia-500/20 px-3 py-1 text-xs font-bold text-fuchsia-200">✨ Nuevo</p>
@@ -162,8 +178,7 @@ export default async function Landing() {
             <h3 className="mb-3 text-sm font-semibold text-white/70">10 estilos de subtítulos Flow</h3>
             <FlowShowcase />
           </div>
-          <video src="/promo.mp4" autoPlay muted loop playsInline preload="metadata"
-                 className="mx-auto w-full max-w-[300px] rounded-[2rem] border border-white/10 shadow-2xl shadow-fuchsia-500/20" />
+          <LazyVideo src="/promo.mp4" poster="/promo-poster.jpg" loop label="Subtítulos Flow y editor automático" />
         </section>
 
         <section id="como-funciona" aria-labelledby="como-h" className="py-10">
@@ -199,13 +214,13 @@ export default async function Landing() {
               {whatsapp && !card ? "Escríbenos por WhatsApp con el plan que quieres y te damos acceso en cuanto se confirme el pago."
                 : whatsapp ? "Paga con tarjeta o por WhatsApp. Cancela cuando quieras." : "Cancela cuando quieras."}
             </p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className={`grid gap-3 sm:grid-cols-2 ${plans.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
               {plans.map((p) => (
                 <article key={p.id} className="glass flex flex-col rounded-3xl p-6">
                   <h3 className="text-lg font-semibold">{p.name}</h3>
                   <p className="my-2 text-3xl font-black">{p.price_label}</p>
                   <ul className="flex-1 space-y-1.5 text-sm text-white/70">
-                    <li>{p.monthly_minutes.toLocaleString("es")} minutos de video al mes</li>
+                    <li>{p.unlimited ? <b className="text-fuchsia-200">♾️ Minutos ilimitados: saca todos los clips que quieras</b> : `${p.monthly_minutes.toLocaleString("es")} minutos de video al mes`}</li>
                     <li>{p.live ? "Clips de directos en vivo" : "Videos grabados"}</li>
                     <li>{p.ai ? "Selección de momentos con IA" : "Selección automática"}</li>
                     <li>{p.max_active_jobs} {p.max_active_jobs === 1 ? "video" : "videos"} a la vez</li>
@@ -236,12 +251,7 @@ export default async function Landing() {
         </section>
       </main>
 
-      {whatsapp && (
-        <a href={buy("acceso")} {...ext} aria-label="Escríbenos por WhatsApp"
-          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-emerald-500 text-white shadow-xl shadow-emerald-500/30 hover:bg-emerald-400">
-          <WhatsAppIcon className="h-7 w-7" />
-        </a>
-      )}
+      {whatsapp && <FloatingWhatsApp href={buy("acceso")} external />}
 
       <footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-white/10 pt-6 text-sm text-white/50">
         <p>© {new Date().getFullYear()} Clipeo. Todos los derechos reservados.</p>

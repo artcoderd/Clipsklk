@@ -73,13 +73,36 @@ export function FrameFields({ item, value, onChange }: { item: LibraryItem; valu
   );
 }
 
+/** A picture that never shows the browser's broken-image "?": it tries each
+ *  address in turn (the customised frame, then the plain one) and, if none
+ *  loads, shows the item's name instead. */
+export function SafeImg({ srcs, name, className, onFail }: { srcs: string[]; name?: string; className?: string; onFail?: () => void }) {
+  const [i, setI] = useState(0);
+  const key = srcs.join("|");
+  const [seen, setSeen] = useState(key);
+  if (seen !== key) { setSeen(key); setI(0); }
+  if (i >= srcs.length) {
+    return onFail ? null : (
+      <span className="grid h-full w-full place-items-center rounded-lg bg-[linear-gradient(160deg,#3b2a4d,#1b1424)] px-1 text-center text-[10px] leading-tight text-white/70">
+        {name || "🖼️"}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={srcs[i]} alt={name ?? ""} loading="lazy" className={className}
+         onError={() => { const n = i + 1; setI(n); if (n >= srcs.length) onFail?.(); }} />
+  );
+}
+
 function Thumb({ item, value }: { item: LibraryItem; value?: RenderOptions }) {
   if (item.kind === "logo" || item.kind === "frame" || item.kind === "image") {
     const mine = item.kind === "frame" && value?.frame_id === item.id;
+    const first = item.kind === "frame" ? frameUrl(item, mine ? value?.frame_texts : undefined, mine ? value?.frame_color : undefined) : itemUrl(item, true);
+    const plain = itemUrl(item, true);
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={item.kind === "frame" ? frameUrl(item, mine ? value?.frame_texts : undefined, mine ? value?.frame_color : undefined) : itemUrl(item, true)} alt="" loading="lazy"
-           className={`h-full w-full object-contain ${item.builtin && item.kind === "frame" ? "rounded-lg bg-[linear-gradient(160deg,#3b2a4d,#1b1424)]" : ""}`} />
+      <SafeImg srcs={first === plain ? [first] : [first, plain]} name={item.name}
+               className={`h-full w-full object-contain ${item.builtin && item.kind === "frame" ? "rounded-lg bg-[linear-gradient(160deg,#3b2a4d,#1b1424)]" : ""}`} />
     );
   }
   return <span className="text-lg">{item.kind === "music" ? "♫" : item.builtin ? "💥" : "🔊"}</span>;

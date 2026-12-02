@@ -362,6 +362,7 @@ export type PlanInfo = {
   name: string;
   price_label: string;
   monthly_minutes: number;
+  unlimited?: boolean;
   live: boolean;
   ai: boolean;
   max_active_jobs: number;

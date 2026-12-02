@@ -379,6 +379,7 @@ class Plan(Base):
     price_label: Mapped[str] = mapped_column(String(40), default="")   # shown as is: "US$19/mes"
     price_cents: Mapped[int] = mapped_column(Integer, default=0)       # for revenue estimates
     monthly_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    unlimited: Mapped[bool] = mapped_column(default=False)             # no minute limit (fair use: max_active_jobs)
     live: Mapped[bool] = mapped_column(default=False)
     ai: Mapped[bool] = mapped_column(default=True)
     max_active_jobs: Mapped[int] = mapped_column(Integer, default=2)

@@ -18,6 +18,7 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 
 def _plan(p: Plan) -> dict:
     return {"id": p.id, "name": p.name, "price_label": p.price_label, "monthly_minutes": p.monthly_minutes,
+            "unlimited": bool(p.unlimited),
             "live": p.live, "ai": p.ai, "max_active_jobs": p.max_active_jobs, "buyable": bool(p.stripe_price_id)}
 
 

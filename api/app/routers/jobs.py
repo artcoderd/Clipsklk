@@ -38,7 +38,7 @@ def _check_quota(db: Session, user: User, new_video: bool = True) -> None:
     limit = get_settings().max_active_jobs_per_user if unlimited(user) else plan_of(db, user.id).max_active_jobs
     if active >= limit:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too_many_active_jobs")
-    if new_video and not unlimited(user) and balance(db, user.id).total_left < 1:
+    if new_video and not unlimited(user) and not balance(db, user.id).can_start:
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "no_minutes")
 
 

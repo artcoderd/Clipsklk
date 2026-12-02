@@ -70,7 +70,7 @@ def start_live(data: LiveIn, request: Request, user: User = Depends(get_current_
     if not unlimited(user):
         if not plan_of(db, user.id).live:
             raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "plan_no_live")
-        if balance(db, user.id).total_left < 1:
+        if not balance(db, user.id).can_start:
             raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "no_minutes")
     active = db.scalar(select(func.count()).select_from(LiveSession).where(
         LiveSession.user_id == user.id, LiveSession.status.in_(ACTIVE)))
