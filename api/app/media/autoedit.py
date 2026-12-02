@@ -303,12 +303,12 @@ TEMPLATES = {
     "noticias": ("Noticias", "preset:caja", "noticias", "impacto", {"scream": "dramatico"}, ("tension",)),
     "epico": ("Épico", "preset:impacto", "fuego", "boom", {"scream": "boom", "laugh": "pop"}, ("epica", "motivacion")),
     "divertido": ("Divertido", "preset:comic", "comic", "ding", {"laugh": "boing", "scream": "bocina"}, ("divertida", "alegre")),
-    "fiesta": ("Fiesta", "preset:fuego", "glitch", "bocina", {"scream": "bocina", "laugh": "pop"}, ("fiesta", "latina")),
+    "fiesta": ("Fiesta", "preset:cromatico", "glitch", "bocina", {"scream": "bocina", "laugh": "pop"}, ("fiesta", "latina")),
     "motivacion": ("Motivación", "preset:impacto", "dorado", "riser", {"scream": "impacto"}, ("motivacion", "epica")),
     "romantico": ("Romántico", "preset:elegante", "corazones", "campana", {}, ("romantica",)),
     "emotivo": ("Emotivo", "preset:elegante", "polaroid", "campana", {}, ("triste", "romantica")),
-    "retro": ("Retro", "preset:neonflow", "retrotv", "scratch", {"laugh": "boing"}, ("retro",)),
-    "hiphop": ("Hip hop", "preset:contorno", "glitch", "scratch", {"scream": "golpe"}, ("urbana",)),
+    "retro": ("Retro", "preset:tuboneon", "retrotv", "scratch", {"laugh": "boing"}, ("retro",)),
+    "hiphop": ("Hip hop", "preset:inclinado", "glitch", "scratch", {"scream": "golpe"}, ("urbana",)),
     "historia": ("Historia", "preset:clasico", "historia", "pop", {"laugh": "pop"}, ("alegre", "relajada")),
 }
 KEYWORDS = {

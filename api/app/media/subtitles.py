@@ -92,6 +92,24 @@ VARIANTS: dict[str, dict] = {
                 "elegant_every": 0, "small_case": "upper", "small_stroke": 3},
     "rebote": {"font": "montserrat-extrabold", "key_font": "luckiest", "key": "stroke", "entry": "drop",
                "elegant_every": 0, "small_case": "upper", "small_stroke": 3},
+    # Title-style effects (eco, reflejo, aberración, neón, 3D, contorno apilado, inclinado, desenfoque):
+    # `fx` draws extra layers behind/around the line; `flat` keeps the phrase on one line.
+    "eco": {"font": "anton", "key_font": "anton", "key": "color", "entry": "pop", "elegant_every": 0,
+            "small_case": "upper", "fx": "eco", "flat": True, "max_words": 2},
+    "reflejo": {"font": "bebas", "key_font": "bebas", "key": "color", "entry": "fade", "elegant_every": 0,
+                "small_case": "upper", "fx": "reflejo", "flat": True, "max_words": 3},
+    "cromatico": {"font": "montserrat-black", "key_font": "montserrat-black", "key": "color", "entry": "blur",
+                  "elegant_every": 0, "small_case": "upper", "fx": "cromatico"},
+    "tuboneon": {"font": "montserrat-extrabold", "key_font": "montserrat-black", "key": "color", "entry": "light",
+                 "elegant_every": 0, "small_case": "upper", "fx": "neon"},
+    "tresd": {"font": "luckiest", "key_font": "luckiest", "key": "color", "entry": "pop", "elegant_every": 0,
+              "small_case": "upper", "fx": "3d", "small_stroke": 3},
+    "apilado": {"font": "archivo-black", "key_font": "archivo-black", "key": "color", "entry": "drop",
+                "elegant_every": 0, "small_case": "upper", "fx": "apilado", "flat": True, "max_words": 2},
+    "inclinado": {"font": "archivo-black", "key_font": "archivo-black", "key": "stroke", "entry": "pop",
+                  "elegant_every": 0, "small_case": "upper", "fx": "inclinado", "small_stroke": 3},
+    "desenfoque": {"font": "montserrat-black", "key_font": "montserrat-black", "key": "color", "entry": "blur",
+                   "elegant_every": 0, "small_case": "upper"},
 }
 
 
@@ -112,6 +130,14 @@ PRESETS.update({
     "dorado": _flow_preset("Dorado", "dorado", "#F5C542"),
     "karaoke": _flow_preset("Karaoke flow", "karaoke", "#38BDF8"),
     "rebote": _flow_preset("Rebote", "rebote", "#22D3EE"),
+    "eco": _flow_preset("Eco", "eco", "#FFFFFF"),
+    "reflejo": _flow_preset("Reflejo", "reflejo", "#FFFFFF", size=84),
+    "cromatico": _flow_preset("Cromático", "cromatico", "#FFFFFF"),
+    "tuboneon": _flow_preset("Tubo neón", "tuboneon", "#FF3DCB"),
+    "tresd": _flow_preset("3D", "tresd", "#3B82F6"),
+    "apilado": _flow_preset("Apilado", "apilado", "#F43F5E"),
+    "inclinado": _flow_preset("Inclinado", "inclinado", "#2EF2A6"),
+    "desenfoque": _flow_preset("Desenfoque", "desenfoque", "#A78BFA"),
 })
 # Older styles that looked weaker: still rendered for projects that use them, not offered any more.
 HIDDEN_PRESETS = {"neon", "bebas", "minimal", "marcador", "pro", "titular", "retro"}
@@ -141,18 +167,22 @@ def _key_index(ch: list[dict]) -> int:
     return best
 
 
-def _entry(kind: str, d: int, outline_only: bool = False) -> str:
-    """How a word appears at `d` ms into its line."""
+def _entry(kind: str, d: int, outline_only: bool = False, to: str = "00", blur: float = 0) -> str:
+    """How a word appears at `d` ms into its line (ending at alpha `to`; `blur`: the layer's own blur)."""
     a = "\\3a" if outline_only else "\\alpha"
+    o = f"{a}&H{to}&"
     if kind == "pop":
-        return f"{a}&HFF&\\fscx60\\fscy60\\t({d},{d + 90},{a}&H00&\\fscx118\\fscy118)\\t({d + 90},{d + 170},\\fscx100\\fscy100)"
+        return f"{a}&HFF&\\fscx60\\fscy60\\t({d},{d + 90},{o}\\fscx118\\fscy118)\\t({d + 90},{d + 170},\\fscx100\\fscy100)"
     if kind == "drop":
-        return f"{a}&HFF&\\fscy10\\t({d},{d + 110},{a}&H00&\\fscy115)\\t({d + 110},{d + 190},\\fscy100)"
+        return f"{a}&HFF&\\fscy10\\t({d},{d + 110},{o}\\fscy115)\\t({d + 110},{d + 190},\\fscy100)"
     if kind == "light":            # already there, dim; lights up when said
-        return f"{a}&HA0&\\t({d},{d + 80},{a}&H00&)"
+        dim = max(int(to, 16), 0xB8)
+        return f"{a}&H{dim:02X}&\\t({d},{d + 80},{o})"
     if kind == "slow":
-        return f"{a}&HFF&\\t({d},{d + 260},{a}&H00&)"
-    return f"{a}&HFF&\\fscx88\\fscy88\\t({d},{d + 140},{a}&H00&\\fscx100\\fscy100)"
+        return f"{a}&HFF&\\t({d},{d + 260},{o})"
+    if kind == "blur":             # comes into focus
+        return f"{a}&HFF&\\blur22\\fscx112\\fscy112\\t({d},{d + 240},{o}\\blur{blur:g}\\fscx100\\fscy100)"
+    return f"{a}&HFF&\\fscx88\\fscy88\\t({d},{d + 140},{o}\\fscx100\\fscy100)"
 
 
 def _phrases(words: list[dict], max_words: int) -> list[list[dict]]:
@@ -186,7 +216,7 @@ def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_word
     sstroke = v.get("small_stroke", 0) * scale
     shadow = f"\\shad{max(2, int(st.get('shadow', 3)) * scale):.0f}\\4a&H70&\\blur0.6"
     out = []
-    chunks = [[w] for w in words] if v.get("single") else _phrases(words, max_words)
+    chunks = [[w] for w in words] if v.get("single") else _phrases(words, min(max_words, v.get("max_words", 6)))
     for ci, ch in enumerate(chunks):
         nxt = chunks[ci + 1][0]["start"] if ci + 1 < len(chunks) else None
         t0, t1 = ch[0]["start"], ch[-1]["end"] + (0.15 if v.get("single") else 0.3)
@@ -203,10 +233,10 @@ def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_word
             k = 0
         every = v.get("elegant_every", 0)
         elegant = k is not None and every and ci % every == every - 1 and len(_bare(ch[k]["word"])) >= 4
-        lines: list[list[int]] = [list(range(len(ch)))] if (len(ch) <= 2 or k is None) else \
+        lines: list[list[int]] = [list(range(len(ch)))] if (len(ch) <= 2 or k is None or v.get("flat")) else \
             ([[k], [i for i in range(len(ch)) if i != k]] if k == 0 else
              [list(range(0, k)), list(range(k, len(ch)))])
-        parts = []
+        spans_by_line: list[list[tuple[str, str, int, bool]]] = []
         for idx in lines:
             spans = []
             for i in idx:
@@ -241,11 +271,63 @@ def flow_events(words: list[dict], st: dict, out_size: tuple[int, int], max_word
                 else:
                     tags = f"\\fn{sans}\\fs{base if k is None else small}\\c{white}\\3c{black}\\bord{sstroke:.0f}"
                     text = raw.lower() if v.get("small_case") == "lower" and k is not None else raw.upper()
-                # \\r: each word starts clean (no colour/outline/italics leaking from the key word)
-                spans.append(f"{{\\r{shadow}{tags}{_entry(v['entry'], d, outline_only)}}}{text}")
-            parts.append(" ".join(spans))
-        text = "\\N".join(parts)
-        out.append(f"Dialogue: 0,{_ts(t0)},{_ts(t1)},Default,,0,0,0,,{{\\an5\\pos({ow // 2},{y})}}{text}")
+                if v.get("flat") and not is_key:     # one even line: every word big, like a title
+                    tags = f"\\fn{sans}\\fs{big}\\c{white}\\3c{black}\\bord{sstroke:.0f}"
+                    text = raw.upper()
+                spans.append((tags, text, d, outline_only))
+            spans_by_line.append(spans)
+        rows = len(spans_by_line)
+        line_h = big * 0.86 if (len(ch) <= 2 or v.get("flat") or k is None) else big * 0.62 + small * 0.9
+
+        def compose(extra: str = "", to: str = "00", outline_layer: bool = False, blur: float = 0) -> str:
+            """The phrase, each word in its own look (\\r: nothing leaks from the key word), plus `extra`
+            tags for an effect layer (its colour, transparency `to`, offset…)."""
+            return "\\N".join(" ".join(
+                f"{{\\r{shadow}{tags}{extra}{_entry(v['entry'], d, oo or outline_layer, to, blur)}}}{text}"
+                for tags, text, d, oo in spans) for spans in spans_by_line)
+
+        cx = ow // 2
+        layers: list[tuple[int, str]] = []        # (layer, first tags + text)
+        fx = v.get("fx")
+        if fx == "eco":            # ghost copies above and below
+            ghost = "\\c&H5A5A5A&\\3c&H5A5A5A&\\bord0\\shad0"
+            for dy in (-line_h, line_h):
+                layers.append((0, f"{{\\an5\\pos({cx},{y + dy:.0f})}}" + compose(ghost, "50")))
+            layers.append((1, f"{{\\an5\\pos({cx},{y})}}" + compose()))
+        elif fx == "apilado":      # outline copies stacked below, fading
+            hollow = f"\\1a&HFF&\\3c{hl}\\bord{max(2, 3 * scale):.0f}\\shad0"
+            for n, to in ((1, "30"), (2, "90")):
+                layers.append((0, f"{{\\an5\\pos({cx},{y + n * line_h * 0.92:.0f})}}" + compose(hollow, to, True)))
+            layers.append((1, f"{{\\an5\\pos({cx},{y})}}" + compose()))
+        elif fx == "reflejo":      # mirrored under a floor line
+            yb = int(y + line_h * rows * 0.5)
+            mirror = "\\frx180\\blur3\\shad0\\bord0"
+            layers.append((0, f"{{\\an2\\pos({cx},{yb})\\org({cx},{yb})}}" + compose(mirror, "B4")))
+            layers.append((1, f"{{\\an2\\pos({cx},{yb})}}" + compose()))
+        elif fx == "cromatico":    # red and cyan copies a little apart
+            o = max(4, 7 * scale)
+            for dx, col in ((-o, "&H3A2BFF&"), (o, "&HFFF000&")):
+                layers.append((0, f"{{\\an5\\pos({cx + dx:.0f},{y})}}" + compose(f"\\c{col}\\3c{col}\\bord0\\shad0\\blur2", "28", blur=2)))
+            layers.append((1, f"{{\\an5\\pos({cx},{y})}}" + compose()))
+        elif fx == "neon":         # coloured haze, then a white core with a thin coloured tube
+            layers.append((0, f"{{\\an5\\pos({cx},{y})}}" + compose(
+                f"\\c{hl}\\3c{hl}\\bord{7 * scale:.0f}\\blur{16 * scale:.0f}\\shad0", "20", blur=16 * scale)))
+            layers.append((1, f"{{\\an5\\pos({cx},{y})}}" + compose(
+                f"\\c{white}\\3c{hl}\\bord{2.5 * scale:.1f}\\blur1\\shad0", blur=1)))
+        elif fx == "3d":           # a solid block of darker copies going down-right
+            h = st["highlight_color"].lstrip("#")
+            dark = _ass_color("#%02x%02x%02x" % tuple(int(int(h[i:i + 2], 16) * 0.28) for i in (0, 2, 4)))
+            depth = max(4, int(8 * scale))
+            for n in range(depth, 0, -1):
+                off = n * 1.5 * scale
+                layers.append((0, f"{{\\an5\\pos({cx + off:.1f},{y + off:.1f})}}"
+                               + compose(f"\\c{dark}\\3c{dark}\\shad0", "00")))
+            layers.append((1, f"{{\\an5\\pos({cx},{y})}}" + compose("\\shad0")))
+        elif fx == "inclinado":    # the whole phrase tilted up, like a sticker
+            layers.append((0, f"{{\\an5\\pos({cx},{y})\\org({cx},{y})}}" + compose("\\frz7")))
+        else:
+            layers.append((0, f"{{\\an5\\pos({cx},{y})}}" + compose()))
+        out += [f"Dialogue: {layer},{_ts(t0)},{_ts(t1)},Default,,0,0,0,,{text}" for layer, text in layers]
     return out
 
 

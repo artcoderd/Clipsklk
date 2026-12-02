@@ -37,7 +37,8 @@ const STOP = new Set("a al de del el en es la las lo los me mi que se si su te t
 
 /** The «Flow» family looks (same names as the server's subtitles.VARIANTS). */
 const VARIANTS: Record<string, { key: "color" | "box" | "outline" | "glow" | "stroke"; keyFont: string; font: string;
-  elegantEvery: number; single?: boolean; lower?: boolean; keyScale?: number }> = {
+  elegantEvery: number; single?: boolean; lower?: boolean; keyScale?: number; flat?: boolean; maxWords?: number;
+  fx?: "eco" | "reflejo" | "cromatico" | "neon" | "3d" | "apilado" | "inclinado" | "blur" }> = {
   flow: { key: "color", keyFont: "'Montserrat ExtraBold'", font: "'Montserrat ExtraBold'", elegantEvery: 3 },
   fuego: { key: "stroke", keyFont: "'Anton'", font: "'Montserrat ExtraBold'", elegantEvery: 0, keyScale: 1.4 },
   neonflow: { key: "glow", keyFont: "'Montserrat Black'", font: "'Montserrat Bold'", elegantEvery: 0, lower: true },
@@ -48,25 +49,47 @@ const VARIANTS: Record<string, { key: "color" | "box" | "outline" | "glow" | "st
   dorado: { key: "stroke", keyFont: "'Playfair Display'", font: "'Archivo Black'", elegantEvery: 1 },
   karaoke: { key: "color", keyFont: "'Montserrat Black'", font: "'Montserrat Black'", elegantEvery: 0 },
   rebote: { key: "stroke", keyFont: "'Luckiest Guy'", font: "'Montserrat ExtraBold'", elegantEvery: 0 },
+  eco: { key: "color", keyFont: "'Anton'", font: "'Anton'", elegantEvery: 0, flat: true, maxWords: 2, fx: "eco" },
+  reflejo: { key: "color", keyFont: "'Bebas Neue'", font: "'Bebas Neue'", elegantEvery: 0, flat: true, maxWords: 3, fx: "reflejo" },
+  cromatico: { key: "color", keyFont: "'Montserrat Black'", font: "'Montserrat Black'", elegantEvery: 0, fx: "cromatico" },
+  tuboneon: { key: "color", keyFont: "'Montserrat Black'", font: "'Montserrat ExtraBold'", elegantEvery: 0, fx: "neon" },
+  tresd: { key: "color", keyFont: "'Luckiest Guy'", font: "'Luckiest Guy'", elegantEvery: 0, fx: "3d" },
+  apilado: { key: "color", keyFont: "'Archivo Black'", font: "'Archivo Black'", elegantEvery: 0, flat: true, maxWords: 2, fx: "apilado" },
+  inclinado: { key: "stroke", keyFont: "'Archivo Black'", font: "'Archivo Black'", elegantEvery: 0, fx: "inclinado" },
+  desenfoque: { key: "color", keyFont: "'Montserrat Black'", font: "'Montserrat Black'", elegantEvery: 0, fx: "blur" },
 };
+
+/** Extra look for the title-effect styles (same idea as the server's layers). */
+function fxWord(fx: string | undefined, hl: string, px: number): CSSProperties {
+  const d = (n: number) => `${(n * px).toFixed(1)}px`;
+  if (fx === "cromatico") return { textShadow: `${d(-3)} 0 rgba(255,43,58,.75), ${d(3)} 0 rgba(0,240,255,.75)` };
+  if (fx === "neon") return { color: "#fff", textShadow: `0 0 ${d(2)} ${hl}, 0 0 ${d(8)} ${hl}, 0 0 ${d(16)} ${hl}` };
+  if (fx === "3d") {
+    const dark = `color-mix(in srgb, ${hl} 28%, black)`;
+    return { textShadow: [1, 2, 3, 4, 5, 6].map((n) => `${d(n * 0.7)} ${d(n * 0.7)} 0 ${dark}`).join(", ") };
+  }
+  return {};
+}
 
 /** «Flow» family: a big key word that stands out, the rest small, words appearing as said. */
 function FlowLine({ style, words, k, scale, line }: { style: StyleConfig; words: string[]; k: number; scale: number; line: number }) {
   const v = VARIANTS[style.variant ?? "flow"] ?? VARIANTS.flow;
   if (v.single) words = words.slice(Math.max(0, k), Math.max(0, k) + 1);
+  if (v.maxWords && words.length > v.maxWords) words = words.slice(words.length - v.maxWords);
   const kk = v.single ? 0 : k;
   const key = v.single ? 0 : words.reduce((best, w, i) => (STOP.has(w.toLowerCase()) ? best : (best < 0 || w.length > words[best].length ? i : best)), -1);
   const base = style.size * scale;
   const elegant = v.elegantEvery > 0 && line % v.elegantEvery === v.elegantEvery - 1;
-  const cut = key > 0 ? key : 1;
-  return (
-    <span className="flex flex-col items-center leading-[1.05]">
+  const cut = v.flat ? words.length : key > 0 ? key : 1;
+  const px = scale * 3;
+  const body = (
+    <span className={`flex flex-col items-center leading-[1.05] ${v.fx === "inclinado" ? "-rotate-[7deg]" : ""}`}>
       {[words.slice(0, cut), words.slice(cut)].filter((g) => g.length).map((g, gi) => (
-        <span key={gi}>
+        <span key={gi} className={v.flat ? "whitespace-nowrap" : undefined}>
           {g.map((w, j) => {
             const i = gi === 0 ? j : cut + j;
             const isKey = i === key && (words.length > 2 || v.single || words.length === 1);
-            const big = words.length <= 2 || isKey;
+            const big = words.length <= 2 || isKey || !!v.flat;
             const keyFont = elegant ? "'Playfair Display'" : v.keyFont;
             const color = v.single && line % 2 ? style.text_color : style.highlight_color;
             const look: CSSProperties = !isKey ? {} :
@@ -79,10 +102,11 @@ function FlowLine({ style, words, k, scale, line }: { style: StyleConfig; words:
               <span key={i} className="mx-[0.12em] inline-block" style={{
                 fontFamily: isKey ? keyFont : v.font, fontStyle: isKey && keyFont.includes("Playfair") ? "italic" : "normal",
                 fontWeight: isKey && keyFont.includes("Playfair") ? 700 : undefined,
-                fontSize: big ? base * 1.95 * (isKey && !elegant ? v.keyScale ?? 1 : 1) : base * 0.72,
+                fontSize: big ? base * (v.flat ? 1.3 : 1.95) * (isKey && !elegant ? v.keyScale ?? 1 : 1) : base * 0.72,
                 color: style.text_color, textTransform: isKey && keyFont.includes("Playfair") ? "lowercase" : !isKey && v.lower ? "lowercase" : "uppercase",
-                textShadow: "0 3px 6px rgba(0,0,0,.55)", opacity: i <= kk ? 1 : 0.0, animation: i === kk ? "flow-in 160ms ease-out" : undefined,
-                ...look,
+                textShadow: "0 3px 6px rgba(0,0,0,.55)", opacity: i <= kk ? 1 : 0.0,
+                animation: i === kk ? (v.fx === "blur" ? "blur-in 240ms ease-out" : "flow-in 160ms ease-out") : undefined,
+                ...look, ...fxWord(v.fx, style.highlight_color, px),
               }}>{w}</span>
             );
           })}
@@ -90,6 +114,23 @@ function FlowLine({ style, words, k, scale, line }: { style: StyleConfig; words:
       ))}
     </span>
   );
+  if (v.fx === "eco" || v.fx === "apilado" || v.fx === "reflejo") {
+    const copy = (cls: string, extra: CSSProperties, n: number) => (
+      <span aria-hidden key={n} className={`pointer-events-none absolute inset-x-0 ${cls}`} style={extra}>{body}</span>
+    );
+    const ghost: CSSProperties = { opacity: 0.32, filter: "grayscale(1) brightness(.6)" };
+    return (
+      <span className="relative inline-flex flex-col items-center">
+        {v.fx === "eco" && copy("bottom-full", ghost, 1)}
+        {body}
+        {v.fx === "eco" && copy("top-full", ghost, 2)}
+        {v.fx === "apilado" && <span className="opacity-70 [&_*]:!text-transparent" style={{ WebkitTextStroke: `${px * 0.7}px ${style.highlight_color}` }} aria-hidden>{body}</span>}
+        {v.fx === "apilado" && <span className="opacity-30 [&_*]:!text-transparent" style={{ WebkitTextStroke: `${px * 0.7}px ${style.highlight_color}` }} aria-hidden>{body}</span>}
+        {v.fx === "reflejo" && <span aria-hidden className="pointer-events-none -scale-y-100 opacity-25 blur-[1px]">{body}</span>}
+      </span>
+    );
+  }
+  return body;
 }
 
 const SAMPLE = "no lo vas a creer lo que pasó después".split(" ");

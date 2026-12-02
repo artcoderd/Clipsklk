@@ -223,3 +223,17 @@ def test_person_focus_keeps_camera_on_them():
     comp = Composer(RenderSettings(person=0), 1920, 1080, 30, 0, 20, s, who, True)
     assert comp.layout == "follow"
     assert np.all(np.abs(comp.path.cx - 0.25) < 0.03)   # even while person 1 talks
+
+
+def test_title_effect_styles_draw_their_layers(tmp_path):
+    """Eco, reflejo, cromático, neón, 3D, apilado, inclinado y desenfoque: valid ASS with their extra layers."""
+    from app.media.subtitles import PRESETS, build_ass
+    words = [{"start": i * 0.4, "end": i * 0.4 + 0.3, "word": w} for i, w in enumerate("esto te va a cambiar la vida".split())]
+    expect = {"eco": "&H5A5A5A&", "reflejo": "\\frx180", "cromatico": "&H3A2BFF&", "tuboneon": "\\blur16",
+              "tresd": "Dialogue: 0", "apilado": "\\1a&HFF&", "inclinado": "\\frz7", "desenfoque": "\\blur22"}
+    for key, needle in expect.items():
+        text = build_ass(words, PRESETS[key], (1080, 1920), "9:16", tmp_path / f"{key}.ass").read_text()
+        events = [l for l in text.splitlines() if l.startswith("Dialogue:")]
+        assert events and needle in text, key
+        if key in ("eco", "reflejo", "cromatico", "tuboneon", "tresd", "apilado"):
+            assert any(l.startswith("Dialogue: 1,") for l in events), key       # main text above the effect
