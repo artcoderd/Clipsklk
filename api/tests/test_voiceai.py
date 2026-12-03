@@ -193,3 +193,14 @@ def test_emoji_track_draws_and_fades():
     late = np.zeros_like(frame)
     track.draw(late, 0.5 + emojis.SHOW + 0.1)
     assert late.sum() == 0
+
+
+def test_app_only_uses_the_http_client_installed_in_production():
+    """The servers install requirements.txt, where the HTTP client is `httpx2`; plain
+    `httpx` only exists in the dev tools, so importing it in app code breaks the API."""
+    import re
+    root = Path(__file__).resolve().parents[1]
+    bad = [str(p.relative_to(root)) for p in (root / "app").rglob("*.py")
+           if re.search(r"^\s*(import httpx\b(?!2)|from httpx\b(?!2))", p.read_text(), re.M)]
+    assert bad == []
+    assert "httpx2" in (root / "requirements.txt").read_text()

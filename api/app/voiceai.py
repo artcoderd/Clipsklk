@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-import httpx
+import httpx2
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -48,8 +48,8 @@ def _headers() -> dict:
     return {"xi-api-key": get_settings().elevenlabs_api_key or ""}
 
 
-def _client(timeout: float = 120) -> httpx.Client:
-    return httpx.Client(timeout=timeout)
+def _client(timeout: float = 120) -> httpx2.Client:
+    return httpx2.Client(timeout=timeout)
 
 
 _voices_cache: tuple[float, list[dict]] = (0.0, [])

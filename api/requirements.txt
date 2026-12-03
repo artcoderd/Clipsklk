@@ -23,3 +23,5 @@ stripe==17.1.0
 anthropic==2.14.0
 openai==3.59.0
 google-genai==3.6.1
+# HTTP client (Voz IA, redes sociales); the AI SDKs above use it too
+httpx2==2.16.2
