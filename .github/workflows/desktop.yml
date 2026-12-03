@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, script: "dist:mac", files: "desktop/dist/Clipeo-Mac.dmg" }
+          - { os: macos-15-intel, script: "dist:mac", files: "desktop/dist/Clipeo-Mac.dmg" }
           - { os: windows-latest, script: "dist:win", files: "desktop/dist/Clipeo-Windows-*.exe" }
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: desktop } }
@@ -54,6 +54,7 @@ jobs:
 
   release:
     needs: build
+    if: ${{ !cancelled() }}         # publish what was built even if one system failed
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -64,6 +65,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           ls -la out
+          [ -n "$(ls -A out 2>/dev/null)" ] || { echo "Nothing was built"; exit 1; }
           V=$(node -p "require('./desktop/package.json').version")
           TAG="desktop-v$V"
           if gh release view "$TAG" >/dev/null 2>&1; then
