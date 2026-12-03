@@ -1,0 +1,75 @@
+name: App de escritorio
+
+# Builds the Clipeo desktop installers and publishes them as a GitHub release
+# ("desktop-v<version>"), which clipeo.us/descargar links to:
+#   Clipeo-Mac.dmg              one file for Intel and Apple M1/M2/M3/M4
+#   Clipeo-Windows-x64.exe      Windows 10/11 (most PCs)
+#   Clipeo-Windows-arm64.exe    Windows on ARM (Surface Pro X, Snapdragon laptops)
+# To ship a new version: change "version" in desktop/package.json and push.
+on:
+  push:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-14, script: "dist:mac", files: "desktop/dist/Clipeo-Mac.dmg" }
+          - { os: windows-latest, script: "dist:win", files: "desktop/dist/Clipeo-Windows-*.exe" }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+        env:
+          # Optional signing (see desktop/README.md). Without them the Mac app is signed ad hoc.
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - if: runner.os == 'macOS'
+        name: Check the Mac app runs on Intel and Apple chips
+        run: |
+          hdiutil attach dist/Clipeo-Mac.dmg -mountpoint /tmp/clipeo -nobrowse
+          A=$(lipo -archs "/tmp/clipeo/Clipeo.app/Contents/MacOS/Clipeo"); echo "$A"
+          echo "$A" | grep -q x86_64 && echo "$A" | grep -q arm64
+          codesign --verify --deep "/tmp/clipeo/Clipeo.app"
+          hdiutil detach /tmp/clipeo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipeo-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Publish the release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ls -la out
+          V=$(node -p "require('./desktop/package.json').version")
+          TAG="desktop-v$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
+              --title "Clipeo para PC y Mac $V" \
+              --notes "Descarga la app en https://clipeo.us/descargar · Mac: Clipeo-Mac.dmg (Intel y Apple M1/M2/M3/M4) · Windows: Clipeo-Windows-x64.exe"
+          fi
