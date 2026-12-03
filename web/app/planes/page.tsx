@@ -7,6 +7,8 @@ import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
 import { api, errorMessage, type MyBilling, type PackInfo, type PlanInfo } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
+import { DesktopOfferCard } from "@/components/desktop/DesktopOfferCard";
+import type { DesktopOffer } from "@/lib/desktop";
 
 type History = { kind: string; minutes: number; note: string; created_at: string };
 
@@ -26,6 +28,7 @@ export default function PlansPage() {
   const [me, setMe] = useState<MyBilling | null>(null);
   const [plans, setPlans] = useState<PlanInfo[]>([]);
   const [packs, setPacks] = useState<PackInfo[]>([]);
+  const [desktop, setDesktop] = useState<DesktopOffer | null>(null);
   const [history, setHistory] = useState<History[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -33,10 +36,11 @@ export default function PlansPage() {
 
   const load = useCallback(() => {
     api<MyBilling>("/billing/me").then(setMe).catch(() => {});
-    api<{ plans: PlanInfo[]; packs: PackInfo[] }>("/billing/plans")
+    api<{ plans: PlanInfo[]; packs: PackInfo[]; desktop?: DesktopOffer }>("/billing/plans")
       .then((r) => {
         setPlans(r.plans);
         setPacks(r.packs);
+        setDesktop(r.desktop ?? null);
       })
       .catch(() => {});
     api<History[]>("/billing/history").then(setHistory).catch(() => {});
@@ -45,6 +49,7 @@ export default function PlansPage() {
   useEffect(() => {
     if (!user) return;
     load();
+    if (location.hash === "#pc") setTimeout(() => document.getElementById("pc")?.scrollIntoView({ behavior: "smooth" }), 600);
     const q = new URLSearchParams(location.search).get("pago");
     if (q === "ok") setNotice("¡Pago recibido! Tu plan o tus minutos se activan en unos segundos.");
     if (q === "cancelado") setNotice("Cancelaste el pago. No se cobró nada.");
@@ -172,6 +177,11 @@ export default function PlansPage() {
           </Card>
         ))}
       </div>
+
+      {desktop && (
+        <DesktopOfferCard offer={desktop} className="mb-6"
+          buy={whatsapp("Clipeo para PC y Mac") ?? <p className="text-sm text-white/60">Escríbenos en Soporte para comprarlo.</p>} />
+      )}
 
       {packs.length > 0 && (
         <>

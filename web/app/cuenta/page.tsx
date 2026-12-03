@@ -8,6 +8,7 @@ import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
+import { VoiceKeyCard } from "@/components/VoiceKeyCard";
 
 type KeyInfo = { saved: boolean; hint: string | null; label: string; model: string };
 type Prefs = { use_ai: boolean; provider: string | null; rules: string; hashtags: number };
@@ -131,13 +132,15 @@ export default function AccountPage() {
           </div>
         )}
         <p className="text-xs text-white/40">
-          Tu clave se guarda cifrada en el servidor y solo se usa para tus propios videos. Puedes quitarla cuando quieras.
+          {user.local ? "Tu clave se guarda cifrada en esta computadora y solo se usa para tus videos." : "Tu clave se guarda cifrada en el servidor y solo se usa para tus propios videos."} Puedes quitarla cuando quieras.
           Cada proveedor te cobra según su uso (normalmente unos céntimos por video).
         </p>
         <ErrorText>{error}</ErrorText>
       </Card>
 
-      <Card className="mb-6 space-y-3">
+      {user.local && <VoiceKeyCard />}
+
+      <Card className={`mb-6 space-y-3 ${user.local ? "hidden" : ""}`}>
         <h2 className="text-lg font-bold">🛍️ Mis pedidos</h2>
         {orders.length === 0 ? (
           <p className="text-sm text-white/55">Todavía no hiciste pedidos. <Link href="/tienda" className="underline">Ver la tienda</Link></p>

@@ -1,32 +1,45 @@
-// Installers: Mac (one file for Intel and Apple M1/M2/M3/M4) and Windows (x64 and ARM).
-// Without Apple/Windows signing certificates the app is still signed "ad hoc" on Mac
-// (required on Apple chips); add the certificates as GitHub secrets to sign for real
-// (see desktop/README.md).
+// Installers of Clipeo para PC y Mac. Clipeo runs entirely on the customer's computer,
+// so each installer carries the engine for its processor (built by PyInstaller, see
+// api/clipeo-engine.spec), the website (Next.js standalone) and ffmpeg, all prepared
+// in build/local/ by .github/workflows/desktop.yml:
+//   Clipeo-Mac-Apple.dmg   Mac with Apple M1/M2/M3/M4
+//   Clipeo-Mac-Intel.dmg   Mac with Intel
+//   Clipeo-Windows.exe     Windows 10/11 (64 bits)
+// Without Apple/Windows certificates the Mac app is signed "ad hoc" (required on Apple
+// chips); add the certificates as GitHub secrets to sign for real (desktop/README.md).
 const signing = Boolean(process.env.CSC_LINK);
+const macName = process.argv.includes("--x64") ? "Clipeo-Mac-Intel.${ext}" : "Clipeo-Mac-Apple.${ext}";
 
 module.exports = {
   appId: "us.clipeo.desktop",
   productName: "Clipeo",
   copyright: "Clipeo",
   directories: { output: "dist", buildResources: "build" },
-  files: ["main.js", "preload.js", "offline.html", "activate.html", "package.json"],
+  files: ["main.js", "engine.js", "preload.js", "offline.html", "starting.html", "activate.html", "package.json"],
+  afterPack: "./scripts/after-pack.js",
+  extraResources: [
+    { from: "build/local/engine", to: "engine", filter: ["**/*"] },
+    { from: "build/local/web", to: "web", filter: ["**/*"] },   // + node_modules: scripts/after-pack.js
+    { from: "build/local/ffmpeg", to: "ffmpeg", filter: ["**/*"] },
+  ],
   mac: {
-    target: [{ target: "dmg", arch: ["universal"] }],
+    target: ["dmg"],
     icon: "build/icon.png",
     category: "public.app-category.video",
-    artifactName: "Clipeo-Mac.${ext}",
+    artifactName: macName,
     identity: signing ? undefined : "-",
     hardenedRuntime: signing,
     notarize: signing && Boolean(process.env.APPLE_ID),
+    minimumSystemVersion: "12.0",
   },
-  dmg: { title: "Clipeo", artifactName: "Clipeo-Mac.${ext}" },
+  dmg: { title: "Clipeo", artifactName: macName },
   win: {
     target: ["nsis"],
     icon: "build/icon-win.png",
-    artifactName: "Clipeo-Windows-${arch}.${ext}",
+    artifactName: "Clipeo-Windows.${ext}",
   },
   nsis: {
-    artifactName: "Clipeo-Windows-${arch}.${ext}",
+    artifactName: "Clipeo-Windows.${ext}",
     oneClick: true,
     perMachine: false,
     createDesktopShortcut: true,

@@ -125,3 +125,34 @@ def voice_ai(user: User = Depends(get_current_user), db: Session = Depends(get_d
     from app import voiceai
     st = voiceai.status(db, user)
     return {**st, "voices": voiceai.voices() if st["included"] and st["ready"] else []}
+
+
+class VoiceKeyIn(BaseModel):
+    key: str = Field(min_length=20, max_length=200)
+
+
+@router.put("/voice-ai/key")
+def save_voice_key(data: VoiceKeyIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """PC/Mac app: the customer's own ElevenLabs key (stored encrypted on their computer)."""
+    from app.models import AIPrefs
+    from app.social.crypto import encrypt
+    if not get_settings().local_mode:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    key = data.key.strip()
+    if any(c.isspace() for c in key):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "bad_voice_key")
+    prefs = db.get(AIPrefs, user.id) or AIPrefs(user_id=user.id, use_ai=True, rules="", hashtags=5)
+    prefs.keys_enc = {**(prefs.keys_enc or {}), "elevenlabs": encrypt(key)}
+    db.add(prefs)
+    db.commit()
+    return voice_ai(user, db)
+
+
+@router.delete("/voice-ai/key")
+def delete_voice_key(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import AIPrefs
+    prefs = db.get(AIPrefs, user.id)
+    if prefs and prefs.keys_enc and "elevenlabs" in prefs.keys_enc:
+        prefs.keys_enc = {k: v for k, v in prefs.keys_enc.items() if k != "elevenlabs"}
+        db.commit()
+    return voice_ai(user, db)

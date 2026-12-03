@@ -9,6 +9,7 @@ export type User = {
   totp_enabled: boolean;
   created_at: string;
   last_login_at: string | null;
+  local?: boolean;            // Clipeo para PC y Mac: everything runs on this computer
 };
 
 export type JobStatus = "queued" | "running" | "done" | "failed" | "canceled";
@@ -455,6 +456,7 @@ export type AutoEditOptions = {
 export type VoiceOption = { id: string; name: string; description: string; preview_url: string | null };
 export type VoiceAIStatus = {
   included: boolean; ready: boolean; allowance: number; used: number; left: number | null; voices: VoiceOption[];
+  own_key?: boolean;          // PC/Mac app: the customer's own ElevenLabs key
 };
 
 /** Automatic editor: uploads the clips (in order) with the options. */

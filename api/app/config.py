@@ -115,6 +115,11 @@ class Settings(BaseSettings):
     vapid_private_key: str | None = None
     vapid_subject: str = "mailto:admin@example.com"
 
+    # Clipeo para PC y Mac: everything runs on the customer's computer (desktop/). One
+    # local user, no limits, no Redis/Celery/Postgres; set by the desktop app.
+    local_mode: bool = False
+    local_secret: str | None = None       # the desktop app proves it started this engine
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

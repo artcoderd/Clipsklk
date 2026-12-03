@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { BillingAdmin } from "@/components/admin/BillingAdmin";
+import { DesktopAdmin } from "@/components/admin/DesktopAdmin";
 import { StoreAdmin } from "@/components/admin/StoreAdmin";
 import { OrdersAdmin } from "@/components/admin/OrdersAdmin";
 import { SharedMusicAdmin } from "@/components/admin/SharedMusicAdmin";
@@ -361,6 +362,7 @@ export default function AdminPage() {
       </Card>
 
       <Fold title="💳 Planes, ventas y ajustes"><BillingAdmin isOwner={isOwner} /></Fold>
+      <Fold title="💻 Clipeo para PC y Mac (códigos)"><DesktopAdmin isOwner={isOwner} /></Fold>
       <Fold title={`🛒 Pedidos de la tienda${stats?.pending_orders ? ` (${stats.pending_orders} pendientes)` : ""}`} open={!!stats?.pending_orders}><OrdersAdmin /></Fold>
       <Fold title="🛍️ Tienda"><StoreAdmin isOwner={isOwner} /></Fold>
       <Fold title="🎵 Música y sonidos de Clipeo"><SharedMusicAdmin isOwner={isOwner} /></Fold>

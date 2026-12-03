@@ -2,6 +2,7 @@
 
 import { VideoLook } from "@/components/VideoLook";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Icon3D } from "@/components/brand/Icon3D";
@@ -73,7 +74,8 @@ function Extras({ opts, set, voiceAI, admin }: {
           </a>
         ) : !st?.ready ? (
           <p className="mt-2 text-xs text-white/45">
-            {admin ? "Falta conectar ElevenLabs: pon ELEVENLABS_API_KEY en el archivo .env y reinicia Clipeo." : "La Voz IA no está disponible en este momento."}
+            {st?.own_key ? <>Conecta tu clave de ElevenLabs en <Link href="/cuenta" className="underline">Mi cuenta</Link> para usar la Voz IA.</>
+              : admin ? "Falta conectar ElevenLabs: pon ELEVENLABS_API_KEY en el archivo .env y reinicia Clipeo." : "La Voz IA no está disponible en este momento."}
           </p>
         ) : !usable ? (
           <p className="mt-2 text-xs text-white/45">Ya usaste la Voz IA de este mes. Vuelve el próximo mes.</p>

@@ -1,15 +1,23 @@
-// Clipeo para PC y Mac: la web de Clipeo en su propia ventana.
-// Los videos se procesan en el servidor de Clipeo, así que la app es liviana y
-// funciona igual en cualquier computadora (Windows, Mac Intel y Apple M1/M2/M3/M4).
+// Clipeo para PC y Mac: Clipeo completo en la computadora del cliente.
+// Todo (videos, clips, base de datos) se guarda y se procesa aquí, sin minutos ni
+// créditos y sin usar el servidor de Clipeo. clipeo.us solo se usa para el código
+// de activación y para avisar de versiones nuevas.
 const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, net, session, shell } = require("electron");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const START = (process.env.CLIPEO_URL || "https://clipeo.us").replace(/\/$/, "");
-const HOME = new URL(START);
+const { Local, SESSION_COOKIE } = require("./engine");
+
+// Activation codes and updates. CLIPEO_URL (development) opens that Clipeo instead of
+// starting one on this computer.
+const SITE = (process.env.CLIPEO_ACTIVATION_URL || "https://clipeo.us").replace(/\/$/, "");
+const REMOTE = (process.env.CLIPEO_URL || "").replace(/\/$/, "");
+let START = REMOTE;                 // the local Clipeo once started: http://127.0.0.1:<port>
+let HOME = REMOTE ? new URL(REMOTE) : null;
+let local = null;
 const RELEASES = "https://api.github.com/repos/artcoderd/Clipsklk/releases?per_page=20";
-const DOWNLOAD_PAGE = `${START}/descargar`;
+const DOWNLOAD_PAGE = `${SITE}/descargar`;
 
 // Sites that must open inside the app so the login/payment comes back to it
 // (connecting Facebook/Instagram/TikTok, Google sign-in, Stripe checkout).
@@ -20,10 +28,7 @@ const IN_APP_HOSTS = [
 
 function isOurs(url) {
   try {
-    const u = new URL(url);
-    if (u.origin === HOME.origin) return true;
-    const base = HOME.hostname.replace(/^www\./, "");
-    return u.protocol === "https:" && (u.hostname === base || u.hostname.endsWith(`.${base}`));
+    return Boolean(HOME) && new URL(url).origin === HOME.origin;
   } catch {
     return false;
   }
@@ -62,7 +67,43 @@ let win = null;
 let activated = false;      // the menu only opens Clipeo pages once the code was accepted
 
 function offline(target) {
+  if (!REMOTE) return void win.loadFile(path.join(__dirname, "starting.html"), { query: { error: "1" } });
   win.loadFile(path.join(__dirname, "offline.html"), { query: { to: target || START } });
+}
+
+// ------------------------------------------------------------- Clipeo on this computer
+function logLine(msg) {
+  try { fs.appendFileSync(path.join(app.getPath("userData"), "clipeo.log"), `${new Date().toISOString()} ${msg}\n`); } catch { /* ignore */ }
+}
+
+async function openClipeo() {
+  if (REMOTE) return void win.loadURL(START);
+  if (!local) {
+    win.loadFile(path.join(__dirname, "starting.html"));
+    local = new Local(app, logLine);
+    local.onCrash = (name) => {
+      logLine(`${name} stopped unexpectedly`);
+      if (win && !win.isDestroyed()) offline();
+    };
+    try {
+      START = await local.start();
+      HOME = new URL(START);
+      const token = await local.signIn();
+      await session.defaultSession.cookies.set({ url: START, name: SESSION_COOKIE, value: token, httpOnly: true, sameSite: "lax" });
+    } catch (e) {
+      logLine(`start failed: ${e && e.stack ? e.stack : e} ${local.lastError}`);
+      local.stop();
+      local = null;
+      return void offline();
+    }
+  }
+  win.loadURL(START);
+}
+
+function restartClipeo() {
+  if (local) local.stop();
+  local = null;
+  if (activated) openClipeo();
 }
 
 // ------------------------------------------------------------- activation code
@@ -83,7 +124,7 @@ function saveLicense(lic) {
 }
 
 async function callApi(pathname, body) {
-  const r = await net.fetch(`${START}/api${pathname}`, {
+  const r = await net.fetch(`${SITE}/api${pathname}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
   let data = null;
@@ -117,7 +158,7 @@ async function start() {
   const state = await checkActivation();
   const lic = loadLicense();
   activated = state === "ok" || (state === "offline" && Boolean(lic.token));
-  if (activated) win.loadURL(START);
+  if (activated) openClipeo();
   else showActivation(lic.was_active ? "revoked" : "");
 }
 
@@ -134,13 +175,20 @@ function setupActivation() {
       if (r.status !== 200) return { error: (r.data && r.data.detail) || "server" };
       saveLicense({ device_id: lic.device_id, token: r.data.token, code: r.data.code, was_active: true });
       activated = true;
-      win.loadURL(START);
+      openClipeo();
       return { ok: true };
     } catch {
       return { error: "offline" };
     }
   });
-  ipcMain.handle("clipeo:buy", () => shell.openExternal(`${START}/planes#pc`));
+  ipcMain.handle("clipeo:buy", () => shell.openExternal(`${SITE}/planes#pc`));
+  ipcMain.handle("clipeo:restart", (event) => {
+    const from = event.senderFrame && event.senderFrame.url;
+    if (from && from.startsWith("file:") && from.includes("starting.html")) restartClipeo();
+  });
+  ipcMain.handle("clipeo:show-folder", () => {
+    if (local) shell.openPath(local.videosDir);
+  });
 }
 
 async function deactivateThisComputer() {
@@ -196,7 +244,7 @@ function createWindow() {
     // -3 = aborted (a normal redirect/cancel), not a connection problem
     if (isMain && code !== -3 && !url.startsWith("file:")) offline(url);
   });
-  wc.on("render-process-gone", () => offline(START));
+  wc.on("render-process-gone", () => (REMOTE ? offline(START) : win.loadURL(START)));
 
   start();
 }
@@ -230,7 +278,7 @@ function setupPermissions() {
 // ------------------------------------------------------------- menu (Spanish)
 function buildMenu() {
   const mac = process.platform === "darwin";
-  const go = (p) => () => win && activated && win.loadURL(`${START}${p}`);
+  const go = (p) => () => win && activated && START && win.loadURL(`${START}${p}`);
   const template = [
     ...(mac ? [{
       label: "Clipeo",
@@ -260,7 +308,9 @@ function buildMenu() {
         { label: "Inicio", accelerator: "CmdOrCtrl+1", click: go("/") },
         { label: "Editor automático", accelerator: "CmdOrCtrl+2", click: go("/auto") },
         { label: "Mis clips", accelerator: "CmdOrCtrl+3", click: go("/clips") },
-        { label: "Publicar", accelerator: "CmdOrCtrl+4", click: go("/publicar") },
+        { label: "Mi cuenta (claves de IA)", accelerator: "CmdOrCtrl+4", click: go("/cuenta") },
+        { type: "separator" },
+        { label: "Abrir la carpeta de mis videos", click: () => local && shell.openPath(local.videosDir) },
         { type: "separator" },
         { label: "Atrás", accelerator: mac ? "Cmd+[" : "Alt+Left", click: () => win && win.webContents.navigationHistory.goBack() },
         { label: "Adelante", accelerator: mac ? "Cmd+]" : "Alt+Right", click: () => win && win.webContents.navigationHistory.goForward() },
@@ -282,7 +332,7 @@ function buildMenu() {
       submenu: [
         { label: "Soporte", click: go("/soporte") },
         ...(mac ? [] : [{ label: "Buscar actualizaciones…", click: () => checkForUpdates(true) }]),
-        { label: "Abrir Clipeo en el navegador", click: () => shell.openExternal(START) },
+        { label: "Página de Clipeo", click: () => shell.openExternal(SITE) },
         { type: "separator" },
         { label: "Desactivar esta computadora…", click: () => deactivateThisComputer() },
       ],
@@ -328,7 +378,8 @@ if (!app.requestSingleInstanceLock()) {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
-  app.setAboutPanelOptions({ applicationName: "Clipeo", copyright: "clipeo.us", website: START });
+  app.setAboutPanelOptions({ applicationName: "Clipeo", copyright: "clipeo.us", website: SITE });
+  app.on("will-quit", () => { if (local) local.stop(); });
   app.whenReady().then(() => {
     if (process.platform === "win32") app.setAppUserModelId("us.clipeo.desktop");
     setupPermissions();
@@ -346,5 +397,6 @@ if (!app.requestSingleInstanceLock()) {
     }, 6 * 60 * 60 * 1000);
     app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
-  app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+  // Closing the window quits (also on Mac): the engine must not keep running in the background.
+  app.on("window-all-closed", () => app.quit());
 }

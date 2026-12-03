@@ -40,12 +40,35 @@ class VoiceAIError(Exception):
     pass
 
 
+def _api_key() -> str | None:
+    """The server's key; on the PC/Mac app, the customer's own key (saved in «Mi cuenta»)."""
+    s = get_settings()
+    if s.elevenlabs_api_key or not s.local_mode:
+        return s.elevenlabs_api_key
+    return local_key()
+
+
+def local_key() -> str | None:
+    from app.db import SessionLocal
+    from app.local import local_user
+    from app.models import AIPrefs
+    from app.social.crypto import decrypt
+    db = SessionLocal()
+    try:
+        user = local_user(db)
+        prefs = db.get(AIPrefs, user.id) if user else None
+        enc = (prefs.keys_enc or {}).get("elevenlabs") if prefs else None
+        return decrypt(enc) if enc else None
+    finally:
+        db.close()
+
+
 def configured() -> bool:
-    return bool(get_settings().elevenlabs_api_key)
+    return bool(_api_key())
 
 
 def _headers() -> dict:
-    return {"xi-api-key": get_settings().elevenlabs_api_key or ""}
+    return {"xi-api-key": _api_key() or ""}
 
 
 def _client(timeout: float = 120) -> httpx2.Client:
@@ -60,7 +83,7 @@ def voices() -> list[dict]:
     global _voices_cache
     if not configured():
         return []
-    if time.time() - _voices_cache[0] < 3600 and _voices_cache[1]:
+    if time.time() - _voices_cache[0] < 3600 and _voices_cache[1] and not get_settings().local_mode:
         return _voices_cache[1]
     try:
         with _client(20) as c:
@@ -127,6 +150,9 @@ def used_this_month(db: Session, user_id: uuid.UUID) -> int:
 def status(db: Session, user) -> dict:
     """What the web shows: is it in your plan, is it set up, how much is left."""
     from app.billing import plan_of
+    if get_settings().local_mode:     # PC/Mac app: their own ElevenLabs key, no monthly limit
+        return {"included": True, "ready": configured(), "allowance": 0, "used": used_this_month(db, user.id),
+                "left": None, "own_key": True}
     included = bool(user.is_admin or plan_of(db, user.id).voice_ai)
     allowance = monthly_allowance(db)
     used = used_this_month(db, user.id)

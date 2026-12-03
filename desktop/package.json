@@ -1,17 +1,20 @@
 {
   "name": "clipeo-desktop",
   "productName": "Clipeo",
-  "version": "1.1.0",
-  "description": "Clipeo para PC y Mac",
+  "version": "2.0.0",
+  "description": "Clipeo para PC y Mac: todo en tu computadora",
   "author": "Clipeo <hola@clipeo.us>",
   "homepage": "https://clipeo.us",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --config electron-builder.config.js --mac --universal --publish never",
-    "dist:win": "electron-builder --config electron-builder.config.js --win --x64 --publish never && electron-builder --config electron-builder.config.js --win --arm64 --publish never",
-    "dist:linux": "electron-builder --config electron-builder.config.js --linux --x64 --publish never"
+    "fetch-ffmpeg": "node scripts/fetch-ffmpeg.js",
+    "dist:mac-arm64": "electron-builder --config electron-builder.config.js --publish never --mac --arm64",
+    "dist:mac-x64": "electron-builder --config electron-builder.config.js --publish never --mac --x64",
+    "dist:win": "electron-builder --config electron-builder.config.js --publish never --win --x64",
+    "dist:linux": "electron-builder --config electron-builder.config.js --publish never --linux --x64",
+    "dist:dir": "electron-builder --config electron-builder.config.js --publish never --linux --x64 --dir"
   },
   "devDependencies": {
     "electron": "45.3.2",

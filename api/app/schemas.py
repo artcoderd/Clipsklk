@@ -18,6 +18,7 @@ class UserOut(BaseModel):
     totp_enabled: bool
     created_at: datetime
     last_login_at: datetime | None
+    local: bool = False          # Clipeo para PC y Mac: everything runs on this computer
 
 
 class RegisterIn(BaseModel):

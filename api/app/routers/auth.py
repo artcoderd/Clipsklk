@@ -51,7 +51,24 @@ def _valid_invitation(db: Session, token: str) -> Invitation | None:
 @router.get("/config")
 def public_config(db: Session = Depends(get_db)):
     wa = "".join(c for c in (get_settings().whatsapp_number or "") if c.isdigit())
-    return {"public_signup": signup_open(db), "whatsapp": wa or None}
+    return {"public_signup": signup_open(db), "whatsapp": wa or None, "local": get_settings().local_mode}
+
+
+@router.post("/local-session", response_model=UserOut)
+def local_session(request: Request, response: Response, db: Session = Depends(get_db)):
+    """PC/Mac app only: the desktop app that started this engine signs its one user in.
+    It proves it with the secret it passed to the engine (no other program knows it)."""
+    import hmac
+    s = get_settings()
+    given = request.headers.get("x-clipeo-local", "")
+    if not (s.local_mode and s.local_secret and hmac.compare_digest(given, s.local_secret)):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    from app.local import local_user
+    user = local_user(db)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    _set_session(response, user)
+    return user
 
 
 @router.get("/invitations/{token}", response_model=InvitationLookupOut)
@@ -147,7 +164,9 @@ def logout(response: Response):
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
-    return user
+    out = UserOut.model_validate(user)
+    out.local = get_settings().local_mode
+    return out
 
 
 @router.post("/2fa/setup", response_model=TotpSetupOut)

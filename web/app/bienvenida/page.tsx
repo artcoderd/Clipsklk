@@ -10,6 +10,8 @@ import { LiveHero } from "@/components/landing/LiveHero";
 import { LangToggle } from "@/lib/i18n";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { waLink, WhatsAppIcon } from "@/lib/whatsapp";
+import { DesktopOfferCard } from "@/components/desktop/DesktopOfferCard";
+import type { DesktopOffer } from "@/lib/desktop";
 
 // Rebuilt in the background at most once a minute (fast for visitors); plans and
 // contact details come from the API, so changes in the panel show up within a minute.
@@ -31,7 +33,7 @@ export const metadata: Metadata = {
 
 type Plan = { id: string; name: string; price_label: string; monthly_minutes: number; unlimited?: boolean; live: boolean; ai: boolean; voice_ai?: boolean; max_active_jobs: number };
 
-type Info = { plans: Plan[]; whatsapp: string | null; card: boolean; hero_video: string };
+type Info = { plans: Plan[]; whatsapp: string | null; card: boolean; hero_video: string; desktop?: DesktopOffer };
 
 async function getInfo(): Promise<Info> {
   const base = process.env.API_URL ?? "http://localhost:8000";
@@ -68,7 +70,7 @@ const FAQ = [
 ];
 
 export default async function Landing() {
-  const { plans, whatsapp, card, hero_video } = await getInfo();
+  const { plans, whatsapp, card, hero_video, desktop } = await getInfo();
   // Without a WhatsApp number configured, buttons fall back to the login page.
   const buy = (what: string) => (whatsapp ? waLink(whatsapp, `Hola, quiero comprar ${what} de Clipeo.`) : "/login");
   const ext = whatsapp ? { target: "_blank", rel: "noopener" } : {};
@@ -236,6 +238,12 @@ export default async function Landing() {
                 </article>
               ))}
             </div>
+            {desktop && (
+              <DesktopOfferCard offer={desktop} className="mt-4" buy={
+                <a href={whatsapp ? buy("Clipeo para PC y Mac") : "/descargar"} {...ext} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/15 px-5 py-3 font-medium text-emerald-200 hover:bg-emerald-500/25">
+                  {whatsapp && <WhatsAppIcon />} {whatsapp ? "Comprar por WhatsApp" : "Ver la app"}
+                </a>} />
+            )}
           </section>
         )}
 

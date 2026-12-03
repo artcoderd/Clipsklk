@@ -1,34 +1,60 @@
 # Clipeo para PC y Mac
 
-App de escritorio (Electron) que abre https://clipeo.us en su propia ventana. Los videos
-se procesan en el servidor, así que la app es liviana.
+Clipeo completo en la computadora del cliente. **Todo se guarda y se procesa allí**
+(videos, clips, base de datos): sin minutos ni créditos, y sin usar el servidor de
+Clipeo. La web clipeo.us sigue igual con sus planes.
 
 | Archivo | Para |
 |---|---|
-| `Clipeo-Mac.dmg` | Mac con Intel y con Apple M1, M2, M3, M4 (un solo instalador, macOS 12+) |
-| `Clipeo-Windows-x64.exe` | Windows 10/11, la mayoría de las PC |
-| `Clipeo-Windows-arm64.exe` | Windows en ARM (Surface Pro X, Snapdragon) |
+| `Clipeo-Mac-Apple.dmg` | Mac con chip Apple M1, M2, M3 o M4 (macOS 12+) |
+| `Clipeo-Mac-Intel.dmg` | Mac con procesador Intel (macOS 12+) |
+| `Clipeo-Windows.exe` | Windows 10/11 de 64 bits |
 
-Se descargan desde **clipeo.us/descargar**.
+Se descargan desde **clipeo.us/descargar** y desde la tarjeta «Clipeo para PC y Mac» de
+**Planes**.
+
+## Cómo se vende
+
+1. El cliente paga (US$39.99 por defecto; el precio se cambia en el Panel).
+2. En **Panel → 💻 Clipeo para PC y Mac** tocas «Crear código» y se lo envías
+   (CLIP-XXXX-XXXX-XXXX).
+3. El cliente instala la app y escribe el código. Cada código sirve en 2 computadoras
+   (se cambia en el Panel). Desde el Panel ves dónde está activado, quitas una
+   computadora o bloqueas el código.
+
+La app solo usa clipeo.us para comprobar el código (si no hay internet, sigue
+funcionando) y para avisar de versiones nuevas.
+
+## Qué lleva dentro
+
+- **Motor**: la API y el procesador de videos de Clipeo (Python, empaquetado con
+  PyInstaller: `api/clipeo-engine.spec`, arranca con `api/local_main.py`). Base de datos
+  SQLite y cola de trabajos dentro del mismo programa (sin Redis ni Postgres).
+- **Web**: la misma web de Clipeo (Next.js standalone), sin Planes, Tienda, Publicar ni
+  Panel.
+- **ffmpeg** para el video.
+
+Los videos y clips quedan en la carpeta **Videos/Clipeo** del usuario (menú Ir → «Abrir
+la carpeta de mis videos»). La IA para elegir momentos y la Voz IA usan las claves
+propias del cliente (en «Mi cuenta»); sin clave, los momentos se eligen sin IA. La
+primera vez se descarga el modelo de subtítulos (una sola vez).
 
 ## Publicar una versión nueva
 
-1. Cambia `"version"` en `desktop/package.json` (por ejemplo `1.0.1`).
-2. Sube el cambio. GitHub Actions («App de escritorio») construye los instaladores y
-   crea el release `desktop-v1.0.1`. La página de descarga apunta sola al más nuevo.
-3. Las apps instaladas avisan de la nueva versión en unas horas.
+1. Cambia `"version"` en `desktop/package.json` (por ejemplo `2.0.1`).
+2. Sube el cambio. GitHub Actions («App de escritorio») construye los tres instaladores
+   y crea el release `desktop-v2.0.1`. La página de descarga apunta sola al más nuevo.
+3. Las apps instaladas avisan de la nueva versión.
 
-Como la app solo muestra la web, **casi nunca hace falta una versión nueva**: cada
-mejora de Clipeo aparece sola en la app.
-
-## Probar en tu computadora
+## Probar en una computadora de desarrollo
 
 ```bash
-cd desktop
-npm install
-npm start                                   # abre clipeo.us
-CLIPEO_URL=http://localhost:8080 npm start  # abre tu Clipeo local
+cd web && npm run build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/
+cd ../desktop && npm install
+CLIPEO_ENGINE_CMD="python ../api/local_main.py" CLIPEO_WEB_DIR=../web/.next/standalone npm start
 ```
+
+`CLIPEO_ACTIVATION_URL=http://localhost:8080` usa tu Clipeo local para los códigos.
 
 ## Firmar la app (opcional, quita los avisos de seguridad)
 

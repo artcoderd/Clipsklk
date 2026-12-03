@@ -6,4 +6,6 @@ contextBridge.exposeInMainWorld("clipeoDesktop", {
   platform: process.platform,
   activate: (code) => ipcRenderer.invoke("clipeo:activate", String(code || "")),
   buy: () => ipcRenderer.invoke("clipeo:buy"),
+  restart: () => ipcRenderer.invoke("clipeo:restart"),
+  showFolder: () => ipcRenderer.invoke("clipeo:show-folder"),
 });

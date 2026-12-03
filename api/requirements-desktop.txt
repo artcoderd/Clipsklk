@@ -1,0 +1,5 @@
+# Clipeo para PC y Mac: the engine bundled into the desktop app (see clipeo-engine.spec)
+-r requirements-worker.txt
+# Redis replacement inside the app (no server to install); locks use Lua scripts
+fakeredis[lua]==2.41.0
+pyinstaller==6.22.3
