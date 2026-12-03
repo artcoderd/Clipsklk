@@ -257,6 +257,7 @@ export default async function Landing() {
       <footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-white/10 pt-6 text-sm text-white/50">
         <p>© {new Date().getFullYear()} Clipeo. Todos los derechos reservados.</p>
         <nav className="flex gap-4">
+          <Link href="/descargar" className="hover:text-white">💻 App para PC y Mac</Link>
           <Link href="/terminos" className="hover:text-white">Términos</Link>
           <Link href="/privacidad" className="hover:text-white">Privacidad</Link>
         </nav>

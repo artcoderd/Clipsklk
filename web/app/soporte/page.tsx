@@ -70,6 +70,14 @@ export default function SupportPage() {
         </div>
       </div>
 
+      <Link href="/descargar" className="glass mb-4 flex items-center justify-between gap-4 rounded-3xl p-5 transition hover:bg-white/10">
+        <div>
+          <p className="font-bold">💻 Clipeo para PC y Mac</p>
+          <p className="text-sm text-white/55">Descarga la app para Windows y Mac (Intel y Apple M1, M2, M3, M4).</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black">Descargar</span>
+      </Link>
+
       <div className="glass mb-4 flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5">
         <div>
           <p className="font-bold">📦 Informe para soporte</p>
