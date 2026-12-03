@@ -451,3 +451,34 @@ class AppSetting(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class DesktopLicense(Base):
+    """An activation code for the PC/Mac app. The owner creates it in the Panel and gives
+    it to the buyer; it works on up to `max_devices` computers."""
+    __tablename__ = "desktop_licenses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)    # CLIP-XXXX-XXXX-XXXX
+    note: Mapped[str] = mapped_column(String(200), default="")               # who bought it
+    max_devices: Mapped[int] = mapped_column(Integer, default=2)
+    revoked: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    activations: Mapped[list["DesktopActivation"]] = relationship(
+        back_populates="license", cascade="all, delete-orphan", order_by="DesktopActivation.created_at")
+
+
+class DesktopActivation(Base):
+    """One computer where a code was entered. The app keeps a token; only its hash is stored."""
+    __tablename__ = "desktop_activations"
+    __table_args__ = (UniqueConstraint("license_id", "device_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    license_id: Mapped[int] = mapped_column(ForeignKey("desktop_licenses.id", ondelete="CASCADE"), index=True)
+    device_id: Mapped[str] = mapped_column(String(64))
+    device_name: Mapped[str] = mapped_column(String(120), default="")
+    platform: Mapped[str] = mapped_column(String(20), default="")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    license: Mapped[DesktopLicense] = relationship(back_populates="activations")

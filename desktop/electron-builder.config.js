@@ -9,7 +9,7 @@ module.exports = {
   productName: "Clipeo",
   copyright: "Clipeo",
   directories: { output: "dist", buildResources: "build" },
-  files: ["main.js", "preload.js", "offline.html", "package.json"],
+  files: ["main.js", "preload.js", "offline.html", "activate.html", "package.json"],
   mac: {
     target: [{ target: "dmg", arch: ["universal"] }],
     icon: "build/icon.png",

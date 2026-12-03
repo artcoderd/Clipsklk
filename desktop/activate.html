@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Activar Clipeo</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: radial-gradient(circle at 50% 0%, #2a0f3a, #0b0614 60%); color: #fff;
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; }
+  .box { width: min(420px, calc(100vw - 32px)); padding: 32px 24px; border-radius: 28px;
+         background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); box-sizing: border-box; }
+  .logo { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 20px; display: grid; place-items: center; font-size: 34px;
+          background: linear-gradient(135deg, #c04ce0, #ef4f8f 55%, #f08a4b); }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p { color: rgba(255,255,255,.65); margin: 0 0 20px; font-size: 15px; }
+  input { width: 100%; box-sizing: border-box; padding: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18);
+          background: rgba(0,0,0,.35); color: #fff; font: 600 20px/1.2 ui-monospace, Menlo, Consolas, monospace;
+          text-align: center; letter-spacing: 2px; text-transform: uppercase; outline: none; }
+  input:focus { border-color: #e879f9; }
+  button { width: 100%; margin-top: 12px; border: 0; border-radius: 14px; padding: 14px; font: inherit; font-weight: 700;
+           color: #fff; cursor: pointer; background: linear-gradient(90deg, #d946ef, #f97316); }
+  button:disabled { opacity: .6; cursor: default; }
+  .err { min-height: 22px; margin-top: 12px; color: #fda4af; font-size: 14px; }
+  .notice { margin: 0 0 16px; padding: 10px; border-radius: 12px; background: rgba(251,191,36,.12); color: #fde68a; font-size: 14px; }
+  .buy { margin-top: 18px; font-size: 14px; color: rgba(255,255,255,.55); }
+  .buy a { color: #f0abfc; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+  <form class="box" id="form" autocomplete="off">
+    <div class="logo">▶</div>
+    <h1>Activa Clipeo</h1>
+    <p>Escribe el código de activación que te dimos al comprar Clipeo para PC y Mac.</p>
+    <div class="notice" id="notice" hidden></div>
+    <input id="code" placeholder="CLIP-XXXX-XXXX-XXXX" maxlength="24" spellcheck="false" autofocus aria-label="Código de activación">
+    <button id="go" type="submit">Activar</button>
+    <div class="err" id="err" role="alert"></div>
+    <div class="buy">¿No tienes código? <a id="buy">Cómpralo aquí</a></div>
+  </form>
+<script>
+  const MESSAGES = {
+    invalid_code: "Ese código no es válido. Revísalo e inténtalo de nuevo.",
+    code_used_up: "Este código ya se usa en el máximo de computadoras. Desactívalo en otra computadora o pide uno nuevo.",
+    too_many_attempts: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+    offline: "No hay conexión con Clipeo. Revisa tu internet.",
+  };
+  const NOTICES = {
+    revoked: "Tu código fue desactivado. Escribe un código válido para seguir usando la app.",
+    off: "Desactivaste Clipeo en esta computadora.",
+  };
+  const reason = new URLSearchParams(location.search).get("reason");
+  const notice = document.getElementById("notice");
+  if (NOTICES[reason]) { notice.textContent = NOTICES[reason]; notice.hidden = false; }
+  const code = document.getElementById("code"), go = document.getElementById("go"), err = document.getElementById("err");
+  document.getElementById("buy").onclick = () => window.clipeoDesktop.buy();
+  document.getElementById("form").onsubmit = async (e) => {
+    e.preventDefault();
+    if (code.value.replace(/[^a-z0-9]/gi, "").length < 12) { err.textContent = "El código tiene 12 letras y números (CLIP-XXXX-XXXX-XXXX)."; return; }
+    go.disabled = true; go.textContent = "Activando…"; err.textContent = "";
+    const r = await window.clipeoDesktop.activate(code.value);
+    if (!r || !r.ok) {
+      err.textContent = MESSAGES[r && r.error] || "Algo falló. Inténtalo de nuevo.";
+      go.disabled = false; go.textContent = "Activar";
+    }
+  };
+</script>
+</body>
+</html>

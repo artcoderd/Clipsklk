@@ -27,13 +27,19 @@ def _pack(k: CreditPack) -> dict:
             "buyable": bool(k.stripe_price_id)}
 
 
+def desktop_offer(db: Session) -> dict:
+    from app.routers.desktop import offer
+    return offer(db)
+
+
 @router.get("/plans")
 def public_plans(db: Session = Depends(get_db)):
     """Public (landing page): active plans and minute packs."""
     plans = db.scalars(select(Plan).where(Plan.active).order_by(Plan.sort)).all()
     packs = db.scalars(select(CreditPack).where(CreditPack.active).order_by(CreditPack.minutes)).all()
     return {"plans": [_plan(p) for p in plans], "packs": [_pack(k) for k in packs],
-            "whatsapp": _digits(get_settings().whatsapp_number), "card": payments.enabled()}
+            "whatsapp": _digits(get_settings().whatsapp_number), "card": payments.enabled(),
+            "desktop": desktop_offer(db)}
 
 
 def _digits(v: str | None) -> str | None:

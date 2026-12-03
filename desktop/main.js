@@ -1,7 +1,8 @@
 // Clipeo para PC y Mac: la web de Clipeo en su propia ventana.
 // Los videos se procesan en el servidor de Clipeo, así que la app es liviana y
 // funciona igual en cualquier computadora (Windows, Mac Intel y Apple M1/M2/M3/M4).
-const { app, BrowserWindow, Menu, Notification, dialog, net, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, net, session, shell } = require("electron");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -58,9 +59,101 @@ function saveState(win) {
 }
 
 let win = null;
+let activated = false;      // the menu only opens Clipeo pages once the code was accepted
 
 function offline(target) {
   win.loadFile(path.join(__dirname, "offline.html"), { query: { to: target || START } });
+}
+
+// ------------------------------------------------------------- activation code
+// The app opens Clipeo only on activated computers: the buyer types the code the owner
+// gave them (made in the Panel). The server can revoke it at any time.
+const licenseFile = () => path.join(app.getPath("userData"), "license.json");
+function loadLicense() {
+  let lic = {};
+  try { lic = JSON.parse(fs.readFileSync(licenseFile(), "utf8")); } catch { /* first start */ }
+  if (!lic.device_id) {
+    lic.device_id = crypto.randomUUID();
+    saveLicense(lic);
+  }
+  return lic;
+}
+function saveLicense(lic) {
+  try { fs.writeFileSync(licenseFile(), JSON.stringify(lic), { mode: 0o600 }); } catch { /* read-only disk */ }
+}
+
+async function callApi(pathname, body) {
+  const r = await net.fetch(`${START}/api${pathname}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  let data = null;
+  try { data = await r.json(); } catch { /* empty */ }
+  return { status: r.status, data };
+}
+
+// "ok" | "denied" | "offline"
+async function checkActivation() {
+  const lic = loadLicense();
+  if (!lic.token) return "denied";
+  try {
+    const r = await callApi("/desktop/verify", { token: lic.token });
+    if (r.status === 200) return "ok";
+    if (r.status === 403) {
+      saveLicense({ device_id: lic.device_id, was_active: true });
+      return "denied";
+    }
+    return "offline";
+  } catch {
+    return "offline";
+  }
+}
+
+function showActivation(reason = "") {
+  activated = false;
+  win.loadFile(path.join(__dirname, "activate.html"), { query: { reason } });
+}
+
+async function start() {
+  const state = await checkActivation();
+  const lic = loadLicense();
+  activated = state === "ok" || (state === "offline" && Boolean(lic.token));
+  if (activated) win.loadURL(START);
+  else showActivation(lic.was_active ? "revoked" : "");
+}
+
+function setupActivation() {
+  ipcMain.handle("clipeo:activate", async (event, code) => {
+    const from = event.senderFrame && event.senderFrame.url;
+    if (!from || !from.startsWith("file:") || !from.includes("activate.html")) return { error: "forbidden" };
+    const lic = loadLicense();
+    try {
+      const r = await callApi("/desktop/activate", {
+        code: String(code || "").slice(0, 40), device_id: lic.device_id,
+        device_name: require("node:os").hostname().slice(0, 120), platform: process.platform,
+      });
+      if (r.status !== 200) return { error: (r.data && r.data.detail) || "server" };
+      saveLicense({ device_id: lic.device_id, token: r.data.token, code: r.data.code, was_active: true });
+      activated = true;
+      win.loadURL(START);
+      return { ok: true };
+    } catch {
+      return { error: "offline" };
+    }
+  });
+  ipcMain.handle("clipeo:buy", () => shell.openExternal(`${START}/planes#pc`));
+}
+
+async function deactivateThisComputer() {
+  const { response } = await dialog.showMessageBox(win, {
+    type: "question", buttons: ["Desactivar", "Cancelar"], defaultId: 1, cancelId: 1,
+    message: "¿Desactivar Clipeo en esta computadora?",
+    detail: "Tu código queda libre para usarlo en otra computadora. Aquí tendrás que escribirlo de nuevo.",
+  });
+  if (response !== 0) return;
+  const lic = loadLicense();
+  if (lic.token) await callApi("/desktop/deactivate", { token: lic.token }).catch(() => null);
+  saveLicense({ device_id: lic.device_id });
+  showActivation("off");
 }
 
 function createWindow() {
@@ -105,7 +198,7 @@ function createWindow() {
   });
   wc.on("render-process-gone", () => offline(START));
 
-  wc.loadURL(START);
+  start();
 }
 
 // ------------------------------------------------------------- downloads (clips) with progress
@@ -137,7 +230,7 @@ function setupPermissions() {
 // ------------------------------------------------------------- menu (Spanish)
 function buildMenu() {
   const mac = process.platform === "darwin";
-  const go = (p) => () => win && win.loadURL(`${START}${p}`);
+  const go = (p) => () => win && activated && win.loadURL(`${START}${p}`);
   const template = [
     ...(mac ? [{
       label: "Clipeo",
@@ -190,6 +283,8 @@ function buildMenu() {
         { label: "Soporte", click: go("/soporte") },
         ...(mac ? [] : [{ label: "Buscar actualizaciones…", click: () => checkForUpdates(true) }]),
         { label: "Abrir Clipeo en el navegador", click: () => shell.openExternal(START) },
+        { type: "separator" },
+        { label: "Desactivar esta computadora…", click: () => deactivateThisComputer() },
       ],
     },
   ];
@@ -237,6 +332,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (process.platform === "win32") app.setAppUserModelId("us.clipeo.desktop");
     setupPermissions();
+    setupActivation();
     setupDownloads();
     buildMenu();
     createWindow();
@@ -244,6 +340,10 @@ if (!app.requestSingleInstanceLock()) {
       setTimeout(() => checkForUpdates(false), 8000);
       setInterval(() => checkForUpdates(false), 6 * 60 * 60 * 1000);
     }
+    // a revoked code locks the app even if it stays open
+    setInterval(async () => {
+      if (win && (await checkActivation()) === "denied" && !win.webContents.getURL().includes("activate.html")) showActivation("revoked");
+    }, 6 * 60 * 60 * 1000);
     app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
