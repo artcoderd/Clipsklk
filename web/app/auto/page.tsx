@@ -33,11 +33,15 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 }
 
 /** Emojis + «Voz IA» (ElevenLabs): voz limpia y narrador, en Pro e Ilimitado. */
-function Extras({ opts, set, voiceAI }: { opts: AutoEditOptions; set: (p: Partial<AutoEditOptions>) => void; voiceAI: VoiceAIStatus | null }) {
+function Extras({ opts, set, voiceAI, admin }: {
+  opts: AutoEditOptions; set: (p: Partial<AutoEditOptions>) => void; voiceAI: VoiceAIStatus | "error" | null; admin: boolean;
+}) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
-  const usable = !!voiceAI?.included && voiceAI.ready && (voiceAI.left === null || voiceAI.left >= 200);
-  const voices = voiceAI?.voices ?? [];
+  const st = voiceAI && voiceAI !== "error" ? voiceAI : null;
+  const included = admin || !!st?.included;      // the owner and admins always have it
+  const usable = included && !!st?.ready && (admin || st.left === null || st.left >= 200);
+  const voices = st?.voices ?? [];
   const chosen = opts.narrator_voice ?? voices[0]?.id ?? null;
   function preview(id: string, url: string | null) {
     audio.current?.pause();
@@ -55,16 +59,22 @@ function Extras({ opts, set, voiceAI }: { opts: AutoEditOptions; set: (p: Partia
       <div className="border-t border-white/10 pt-3">
         <p className="flex items-center justify-between text-sm font-semibold">
           <span>🎙️ Voz IA</span>
-          {voiceAI?.included && voiceAI.ready && voiceAI.left !== null && (
-            <span className="text-xs font-normal text-white/45">{Math.max(0, Math.floor(voiceAI.left / 1000))} usos aprox. este mes</span>
+          {st && !admin && st.included && st.ready && st.left !== null && (
+            <span className="text-xs font-normal text-white/45">{Math.max(0, Math.floor(st.left / 1000))} usos aprox. este mes</span>
           )}
         </p>
-        {!voiceAI?.included ? (
+        {voiceAI === null ? (
+          <p className="mt-2 text-xs text-white/45">Cargando…</p>
+        ) : voiceAI === "error" ? (
+          <p className="mt-2 text-xs text-white/45">No pudimos cargar la Voz IA. Recarga la página.</p>
+        ) : !included ? (
           <a href="/planes" className="mt-2 block rounded-xl bg-white/6 p-3 text-xs text-white/60">
             🔒 Voz limpia y narrador con IA están en los planes <b className="text-white">Pro</b> e <b className="text-white">Ilimitado</b>. Ver planes →
           </a>
-        ) : !voiceAI.ready ? (
-          <p className="mt-2 text-xs text-white/45">La Voz IA no está disponible en este momento.</p>
+        ) : !st?.ready ? (
+          <p className="mt-2 text-xs text-white/45">
+            {admin ? "Falta conectar ElevenLabs: pon ELEVENLABS_API_KEY en el archivo .env y reinicia Clipeo." : "La Voz IA no está disponible en este momento."}
+          </p>
         ) : !usable ? (
           <p className="mt-2 text-xs text-white/45">Ya usaste la Voz IA de este mes. Vuelve el próximo mes.</p>
         ) : (
@@ -108,13 +118,15 @@ export default function AutoEditorPage() {
   const [opts, setOpts] = useState<AutoEditOptions>({ auto: true, pace: "normal", target_seconds: 60, remove_silences: true, hook: "auto",
                                                        hook_text: "", whoosh: true, zoom: true,
                                                        clean_voice: false, narrator: false, narrator_voice: null, emojis: true });
-  const [voiceAI, setVoiceAI] = useState<VoiceAIStatus | null>(null);
+  const [voiceAI, setVoiceAI] = useState<VoiceAIStatus | "error" | null>(null);
   const [brand, setBrand] = useState(false);
   const [pct, setPct] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
   useEffect(() => {
-    if (user) api<VoiceAIStatus>("/billing/voice-ai").then(setVoiceAI).catch(() => setVoiceAI(null));
+    if (!user) return;
+    const load = () => api<VoiceAIStatus>("/billing/voice-ai");
+    load().then(setVoiceAI).catch(() => setTimeout(() => load().then(setVoiceAI).catch(() => setVoiceAI("error")), 2500));
   }, [user]);
   useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), []);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -311,7 +323,7 @@ export default function AutoEditorPage() {
           </div>
 
           </>)}
-          <Extras opts={opts} set={set} voiceAI={voiceAI} />
+          <Extras opts={opts} set={set} voiceAI={voiceAI} admin={user.role === "owner" || user.role === "admin"} />
           {pct !== null && (
             <div className="space-y-1">
               <ProgressBar value={pct} />

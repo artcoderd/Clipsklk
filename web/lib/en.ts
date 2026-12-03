@@ -764,6 +764,8 @@ export const EN: Record<string, string> = {
   "Ya usaste la Voz IA de este mes. Vuelve el próximo mes.": "You've used this month's AI voice. Come back next month.",
   "🎙️ Voz IA: voz limpia y narrador": "🎙️ AI voice: clean voice and narrator",
   "🎙️ Voz IA (ElevenLabs)": "🎙️ AI voice (ElevenLabs)",
+  "No pudimos cargar la Voz IA. Recarga la página.": "We couldn't load AI voice. Reload the page.",
+  "Falta conectar ElevenLabs: pon ELEVENLABS_API_KEY en el archivo .env y reinicia Clipeo.": "ElevenLabs isn't connected: put ELEVENLABS_API_KEY in the .env file and restart Clipeo.",
   "Limpiando la voz": "Cleaning the voice", "Grabando al narrador": "Recording the narrator",
   "Conectada": "Connected", "Falta ELEVENLABS_API_KEY en .env": "ELEVENLABS_API_KEY missing in .env",
   "Créditos por persona al mes": "Credits per person per month",

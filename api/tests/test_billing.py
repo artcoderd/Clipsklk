@@ -104,7 +104,7 @@ def test_checkout_and_me(client, stripe_env, monkeypatch):
     me = client.get("/billing/me").json()
     assert me["plan"]["id"] == "free" and me["left"] == 60 and "wa.me/5215512345678" in me["whatsapp"]
     plans = client.get("/billing/plans").json()
-    assert [p["id"] for p in plans["plans"]] == ["free", "creador", "pro"]
+    assert [p["id"] for p in plans["plans"]] == ["free", "creador", "pro", "ilimitado"]
     assert plans["plans"][1]["buyable"] is True
 
 
@@ -196,4 +196,5 @@ def test_unlimited_plan_never_runs_out(client):
     login(client, u.email)
     me = client.get("/billing/me").json()
     assert me["plan"]["unlimited"] is True and me["used"] == 25000
-    assert all(p["id"] != "ilimitado" for p in client.get("/billing/plans").json()["plans"])  # hidden until turned on
+    plans = {p["id"]: p for p in client.get("/billing/plans").json()["plans"]}
+    assert plans["ilimitado"]["unlimited"] and plans["ilimitado"]["price_label"] == "US$30.99/mes"   # on sale
