@@ -18,7 +18,7 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 
 def _plan(p: Plan) -> dict:
     return {"id": p.id, "name": p.name, "price_label": p.price_label, "monthly_minutes": p.monthly_minutes,
-            "unlimited": bool(p.unlimited),
+            "unlimited": bool(p.unlimited), "voice_ai": bool(p.voice_ai),
             "live": p.live, "ai": p.ai, "max_active_jobs": p.max_active_jobs, "buyable": bool(p.stripe_price_id)}
 
 
@@ -111,3 +111,11 @@ async def webhook(request: Request, db: Session = Depends(get_db)):
     except Exception:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "bad_signature")
     return {"result": payments.handle_event(db, event)}
+
+
+@router.get("/voice-ai")
+def voice_ai(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Voz IA (voz limpia, narrador): whether your plan includes it, what's left this month, the voices."""
+    from app import voiceai
+    st = voiceai.status(db, user)
+    return {**st, "voices": voiceai.voices() if st["included"] and st["ready"] else []}

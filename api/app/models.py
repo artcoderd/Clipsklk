@@ -380,12 +380,25 @@ class Plan(Base):
     price_cents: Mapped[int] = mapped_column(Integer, default=0)       # for revenue estimates
     monthly_minutes: Mapped[int] = mapped_column(Integer, default=0)
     unlimited: Mapped[bool] = mapped_column(default=False)             # no minute limit (fair use: max_active_jobs)
+    voice_ai: Mapped[bool] = mapped_column(default=False)              # Voz IA (ElevenLabs) on Clipeo's account
     live: Mapped[bool] = mapped_column(default=False)
     ai: Mapped[bool] = mapped_column(default=True)
     max_active_jobs: Mapped[int] = mapped_column(Integer, default=2)
     stripe_price_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     active: Mapped[bool] = mapped_column(default=True)
     sort: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class VoiceUsage(Base):
+    """Each Voz IA use (ElevenLabs credits) — for the monthly allowance per user."""
+    __tablename__ = "voice_usage"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))          # clean | narrator
+    credits: Mapped[int] = mapped_column(Integer, default=0)
+    ref: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
 class CreditPack(Base):

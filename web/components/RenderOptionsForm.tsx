@@ -84,7 +84,7 @@ export function RenderOptionsForm({
         )
       )}
 
-      <VideoLook value={value} onChange={onChange} />
+      <VideoLook value={value} onChange={onChange} emojis />
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-white/70">Subtítulos palabra por palabra</p>

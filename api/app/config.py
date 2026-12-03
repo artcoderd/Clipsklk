@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     openai_api_key: str | None = None
     gemini_api_key: str | None = None
+    elevenlabs_api_key: str | None = None   # Voz IA (voz limpia, narrador) for the plans that include it
     ai_model_anthropic: str = "claude-opus-5-5"
     ai_model_openai: str = "gpt-5"
     ai_model_gemini: str = "gemini-2.5-pro"

@@ -269,6 +269,15 @@ def create_auto_edit(request: Request, files: list[UploadFile] = File(...), opti
     if any(PurePath(n).suffix.lower() not in VIDEO_EXT for n in names):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "unsupported_file_type")
     _check_quota(db, user)
+    if opts.clean_voice or opts.narrator:
+        from app import voiceai
+        st = voiceai.status(db, user)
+        if not st["included"]:
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "voice_ai_not_in_plan")
+        if not st["ready"] or (st["left"] is not None and st["left"] < 200):
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "voice_ai_used_up" if st["ready"] else "voice_ai_off")
+    if opts.emojis:
+        render_opts["emojis"] = True
     if opts.zoom:
         from app.media.autoedit import FRAMING
         render_opts["framing"] = FRAMING[opts.pace]

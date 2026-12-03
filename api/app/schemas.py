@@ -126,6 +126,7 @@ class RenderOptions(BaseModel):
     video_filter: Literal["none", "vivo", "calido", "frio", "bn", "vintage", "cine", "dramatico", "brillante",
                           "rosa"] = "none"
     mirror: bool = False
+    emojis: bool = False     # emojis that pop up with what's being said (subtitles.EMOJI_WORDS)
     logo_id: uuid.UUID | None = None
     logo_position: Literal["top-left", "top-right"] = "top-right"
     frame_id: str | None = None        # transparent PNG over the whole clip (or "builtin:frame/<key>")
@@ -485,6 +486,11 @@ class AutoEditOptions(BaseModel):
     whoosh: bool = True
     zoom: bool = True
     broll: bool = True       # stock clips from Clipeo's library when their words are said
+    # Voz IA (ElevenLabs, Pro/Ilimitado): clean the voice; a narrator says the hook at the start
+    clean_voice: bool = False
+    narrator: bool = False
+    narrator_voice: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9]+$")
+    emojis: bool = True      # emojis that pop up with what's being said
 
 
 class BatchPublishIn(BaseModel):

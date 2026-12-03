@@ -148,6 +148,7 @@ export default function PlansPage() {
               <li>{p.unlimited ? <b className="text-fuchsia-200">♾️ Minutos ilimitados</b> : `${p.monthly_minutes.toLocaleString("es")} minutos al mes`}</li>
               <li>{p.live ? "Clips de directos en vivo" : "Sin directos en vivo"}</li>
               <li>{p.ai ? "Selección con IA" : "Selección automática sin IA"}</li>
+              {p.voice_ai && <li>🎙️ Voz IA: voz limpia y narrador</li>}
               <li>{p.max_active_jobs} {p.max_active_jobs === 1 ? "video" : "videos"} a la vez</li>
             </ul>
             {p.id === current ? (

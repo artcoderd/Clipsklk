@@ -11,7 +11,9 @@ import gzip
 import hashlib
 import json
 import logging
+import re
 import shutil
+import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -274,7 +276,7 @@ def resolve_settings(db, user_id: uuid.UUID, options: dict, work: Path) -> Rende
         format=opts.format, layout=opts.layout, framing=opts.framing, subtitles=opts.subtitles,
         style=style, music_path=library_file(opts.music_id, "music"), music_volume=opts.music_volume,
         music_start=music_start(opts.music_id), music_duck=opts.music_duck,
-        video_filter=None if opts.video_filter == "none" else opts.video_filter, mirror=opts.mirror,
+        video_filter=None if opts.video_filter == "none" else opts.video_filter, mirror=opts.mirror, emojis=opts.emojis,
         logo_path=library_file(opts.logo_id, "logo"), logo_position=opts.logo_position,
         frame_path=frame_file(), intro_sound_path=library_file(opts.intro_sound_id, "sound"),
         gameplay=opts.gameplay.model_dump() if opts.gameplay else None, person=opts.person,
@@ -351,11 +353,21 @@ def _edit_plan(db, clip: Clip, work: Path):
 
     files: dict[str, Path] = {}
     doc = clip.edit
-    ids = {i["library_id"] for i in doc.get("images", [])} | {s["library_id"] for s in doc.get("sounds", [])} | \
+    ids = {i["library_id"] for i in doc.get("images", [])} | {s["library_id"] for s in doc.get("sounds", []) if s.get("library_id")} | \
         {b["library_id"] for b in doc.get("brolls", [])}
     if doc.get("music"):
         ids.add(doc["music"]["library_id"])
     from app import builtin_assets
+    for s in doc.get("sounds", []):            # the narrator's recording (Voz IA)
+        if s.get("storage_key") and s["storage_key"].startswith(f"users/{clip.user_id}/"):
+            dest = work / f"voice-{Path(s['storage_key']).name}"
+            if not dest.exists():
+                try:
+                    get_storage().get_file(s["storage_key"], dest)
+                except Exception:
+                    log.warning("narrator file missing: %s", s["storage_key"])
+                    continue
+            files[s["storage_key"]] = dest
     for item_id in ids:
         if str(item_id).startswith("builtin:"):
             found = builtin_assets.parse(item_id)
@@ -462,6 +474,9 @@ def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
         local.append(path)
     dest = work / "montage.mp4"
     starts = montage(local, dest, work, ffmpeg._encoder_args(ffmpeg.video_encoder()))
+    if (job.auto_edit.get("options") or {}).get("clean_voice"):
+        prog.stage("cleaning_voice")
+        _clean_voice(db, job, dest, work)
     key = f"users/{job.user_id}/jobs/{job.id}/source.mp4"
     storage.put_file(key, dest, "video/mp4")
     if storage.local_path(key) is None:
@@ -476,6 +491,110 @@ def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
             storage.delete_prefix(p["key"])
         except Exception:
             log.warning("could not delete %s", p["key"])
+
+
+def _clean_voice(db, job: Job, video: Path, work: Path) -> None:
+    """Voz IA «voz limpia»: the joined video's sound sent to ElevenLabs (noise, echo and wind
+    removed) and put back. Anything that fails leaves the original sound (never fails the job)."""
+    from app import voiceai
+    from app.models import User
+    note = "done"
+    try:
+        user = db.get(User, job.user_id)
+        try:
+            dur = float(ffmpeg.probe(video).get("duration") or 0)
+        except PipelineError:
+            dur = 0.0           # no sound to clean
+        credits = voiceai.clean_credits(dur)
+        if dur <= 0:
+            note = "no_audio"
+        elif dur > voiceai.MAX_CLEAN_MINUTES * 60:
+            note = "too_long"
+        elif not voiceai.can_use(db, user, credits):
+            note = "not_available"
+        else:
+            raw, clean, out = work / "voice-in.mp3", work / "voice-clean.mp3", work / "montage-clean.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vn", "-ac", "1", "-ar", "44100",
+                        "-b:a", "128k", str(raw)], check=True, capture_output=True, timeout=1800)
+            voiceai.isolate(raw, clean)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(clean), "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-af", "apad",
+                        "-t", f"{dur:.3f}", "-movflags", "+faststart", str(out)], check=True, capture_output=True,
+                           timeout=3600)
+            out.replace(video)
+            voiceai.record(db, job.user_id, "clean", credits, f"job:{job.id}")
+            for f in (raw, clean):
+                f.unlink(missing_ok=True)
+    except Exception:
+        log.exception("clean voice failed for job %s", job.id)
+        note = "failed"
+    job.auto_edit = {**job.auto_edit, "voice_clean": note}
+    db.commit()
+
+
+def _narrate(db, job: Job, doc: dict, hook: str | None) -> None:
+    """Voz IA «narrador»: a voice says the hook at the very start; the video's own sound
+    dips under it. The recording is reused while the hook and the voice stay the same."""
+    from app import voiceai
+    from app.models import User
+    opts = job.auto_edit.get("options") or {}
+    if not opts.get("narrator") or not hook:
+        return
+    text = re.sub(r"\s+", " ", hook.replace("…", "")).strip().capitalize()
+    if not text.endswith(("!", "?", ".")):
+        text += "!"
+    voice = opts.get("narrator_voice") or voiceai.default_voice()
+    prev = job.auto_edit.get("narration") or {}
+    storage = get_storage()
+    try:
+        if not (prev.get("text") == text and prev.get("voice") == voice and prev.get("key")):
+            user = db.get(User, job.user_id)
+            credits = len(text)
+            if not voice or not voiceai.can_use(db, user, credits):
+                job.auto_edit = {**job.auto_edit, "narration": {"note": "not_available"}}
+                db.commit()
+                return
+            work = Path(get_settings().work_dir) / f"narr-{job.id}-{uuid.uuid4().hex[:6]}"
+            work.mkdir(parents=True, exist_ok=True)
+            try:
+                mp3 = work / "narrator.mp3"
+                voiceai.speak(text, voice, mp3)
+                dur = float(ffmpeg.probe(mp3).get("duration") or 0)
+                key = f"users/{job.user_id}/jobs/{job.id}/narrator-{uuid.uuid4().hex[:8]}.mp3"
+                storage.put_file(key, mp3, "audio/mpeg")
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+            if prev.get("key"):
+                storage.delete_prefix(prev["key"])
+            voiceai.record(db, job.user_id, "narrator", credits, f"job:{job.id}")
+            prev = {"text": text, "voice": voice, "key": key, "duration": round(dur, 3)}
+            job.auto_edit = {**job.auto_edit, "narration": prev}
+            db.commit()
+    except Exception:
+        log.exception("narrator failed for job %s", job.id)
+        return
+    hook_text = next((t for t in doc.get("texts", []) if t.get("id") == "hook"), None)
+    at = hook_text["start"] if hook_text else (doc["cuts"][0][1] if doc.get("cuts") and doc["cuts"][0][0] == 0 else 0.0)
+    doc["sounds"] = [*doc.get("sounds", []), {"id": "narrator", "storage_key": prev["key"], "t": at, "volume": 1.0,
+                                              "voiceover": True, "duration": prev["duration"]}]
+    # the hook title stays on screen while it's being said
+    for t in doc.get("texts", []):
+        if t.get("id") in ("hook", "ghost"):
+            t["end"] = max(t["end"], _source_time_after(doc, at, prev["duration"] + 0.35))
+
+
+def _source_time_after(doc: dict, start: float, seconds: float) -> float:
+    """The source time reached after `seconds` of *kept* video from `start` (cuts skipped)."""
+    t, left = start, seconds
+    for a, b in sorted(doc.get("cuts", [])):
+        if b <= t:
+            continue
+        if a > t:
+            if a - t >= left:
+                return round(t + left, 3)
+            left -= a - t
+        t = max(t, b)
+    return round(t + left, 3)
 
 
 def _broll_library(db) -> list[dict]:
@@ -568,6 +687,7 @@ def _auto_edit(db, job: Job, asset: MediaAsset, prog: Progress, work: Path) -> N
     opts["brolls"] = _broll_library(db) if opts.get("broll", True) else []
     doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
     hook = doc.pop("_hook", None)
+    _narrate(db, job, doc, hook)
     keeps_text = " ".join(seg.get("text", "") for seg in (transcript or {}).get("segments", []))[:5000]
     title = (hook or job.title or "Edición automática").strip(" …").capitalize()[:120]
     clip = Clip(job_id=job.id, user_id=job.user_id, index=1, start=0.0, end=asset.duration, score=1.0,
@@ -609,7 +729,7 @@ def auto_redo(self, job_id: str, override: dict) -> None:
                 job.render = {**(job.render or {}), k: override[k]}
         opts["brolls"] = _broll_library(db) if opts.get("broll", True) else []
         doc = plan(transcript, analysis, asset.duration, job.auto_edit.get("starts") or [0.0], opts)
-        doc.pop("_hook", None)
+        _narrate(db, job, doc, doc.pop("_hook", None))
         clip.edit, clip.render = doc, dict(job.render or {})
         db.commit()
         _render_one(db, clip, asset, _source_file(asset, work), vision, transcript, work)

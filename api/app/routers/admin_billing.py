@@ -124,6 +124,7 @@ class PlanIn(BaseModel):
     price_cents: int = Field(default=0, ge=0, le=10_000_000)
     monthly_minutes: int = Field(ge=0, le=1_000_000)
     unlimited: bool = False
+    voice_ai: bool = False
     live: bool = False
     ai: bool = True
     max_active_jobs: int = Field(default=2, ge=1, le=50)
@@ -209,7 +210,18 @@ def get_app_settings(_: User = Depends(require_admin), db: Session = Depends(get
     return {"public_signup": signup_open(db), "costs": _costs(db), "contact": contact(db),
             "web_url_es": get_settings().web_url_es, "max_lives": max_lives(db),
             "live_slots": get_settings().live_worker_slots, "auto_delete_days": auto_delete_days(db),
-            "currency_rates": currency_rates(db)}
+            "currency_rates": currency_rates(db), "voice_ai": _voice_ai_admin(db)}
+
+
+def _voice_ai_admin(db) -> dict:
+    """Voz IA in the panel: is the key set, the monthly allowance per user, this month's use."""
+    from sqlalchemy import func as f
+
+    from app import voiceai
+    from app.models import VoiceUsage
+    month = voiceai._month_start()
+    used = db.scalar(select(f.coalesce(f.sum(VoiceUsage.credits), 0)).where(VoiceUsage.created_at >= month)) or 0
+    return {"ready": voiceai.configured(), "credits_per_user": voiceai.monthly_allowance(db), "used_month": int(used)}
 
 
 class SettingsIn(BaseModel):
@@ -219,6 +231,7 @@ class SettingsIn(BaseModel):
     max_lives: int | None = None
     auto_delete_days: int | None = None
     currency_rates: dict[str, float] | None = None
+    voice_ai_credits: int | None = Field(default=None, ge=0, le=10_000_000)
 
 
 @router.put("/settings")
@@ -226,6 +239,8 @@ def put_app_settings(data: SettingsIn, request: Request, owner: User = Depends(r
                      db: Session = Depends(get_db)):
     if data.public_signup is not None:
         set_setting(db, "public_signup", data.public_signup)
+    if data.voice_ai_credits is not None:
+        set_setting(db, "voice_ai_credits", int(data.voice_ai_credits))
     if data.currency_rates is not None:
         clean = {k: float(v) for k, v in data.currency_rates.items() if k in DEFAULT_RATES and 0 < float(v) < 1e7}
         set_setting(db, "currency_rates", {**currency_rates(db), **clean})

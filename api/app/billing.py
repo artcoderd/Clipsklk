@@ -22,10 +22,10 @@ DEFAULT_PLANS = [
     dict(id="creador", name="Creador", price_label="US$19/mes", price_cents=1900, monthly_minutes=600, live=True,
          ai=True, max_active_jobs=3, sort=1),
     dict(id="pro", name="Pro", price_label="US$49/mes", price_cents=4900, monthly_minutes=2400, live=True, ai=True,
-         max_active_jobs=5, sort=2),
+         max_active_jobs=5, sort=2, voice_ai=True),
     # Ships hidden: the owner sets its price and turns it on in the panel.
     dict(id="ilimitado", name="Ilimitado", price_label="US$99/mes", price_cents=9900, monthly_minutes=0, unlimited=True,
-         live=True, ai=True, max_active_jobs=3, active=False, sort=3),
+         live=True, ai=True, max_active_jobs=3, active=False, sort=3, voice_ai=True),
 ]
 DEFAULT_PACKS = [
     dict(id="m60", name="60 minutos", minutes=60, price_label="US$5", price_cents=500),

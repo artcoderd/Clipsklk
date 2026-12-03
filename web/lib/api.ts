@@ -60,6 +60,7 @@ export type RenderOptions = {
   intro_sound_id?: string | null;
   gameplay: { cam: Rect | null; game: Rect | null } | null;
   person?: number | null;
+  emojis?: boolean;
 };
 
 export const DEFAULT_RENDER: RenderOptions = {
@@ -355,6 +356,9 @@ export const JOB_ERRORS: Record<string, string> = {
   ffmpeg_failed: "Falló el corte del video. Inténtalo de nuevo.",
   processing_failed: "Algo falló al procesar el video. Inténtalo de nuevo.",
   no_minutes: "Te quedaste sin minutos para este video. Mejora tu plan o compra minutos en «Plan».",
+  voice_ai_not_in_plan: "La Voz IA (voz limpia y narrador) está en los planes Pro e Ilimitado.",
+  voice_ai_off: "La Voz IA no está disponible en este momento. Desactívala e inténtalo de nuevo.",
+  voice_ai_used_up: "Ya usaste la Voz IA de este mes. Desactívala para seguir editando.",
 };
 
 export type PlanInfo = {
@@ -365,6 +369,7 @@ export type PlanInfo = {
   unlimited?: boolean;
   live: boolean;
   ai: boolean;
+  voice_ai?: boolean;
   max_active_jobs: number;
   buyable: boolean;
 };
@@ -444,6 +449,12 @@ export type AutoEditOptions = {
   auto: boolean;
   pace: "calm" | "normal" | "fast"; target_seconds: number | null; remove_silences: boolean;
   hook: "auto" | "custom" | "none"; hook_text: string; whoosh: boolean; zoom: boolean; broll?: boolean;
+  clean_voice?: boolean; narrator?: boolean; narrator_voice?: string | null; emojis?: boolean;
+};
+
+export type VoiceOption = { id: string; name: string; description: string; preview_url: string | null };
+export type VoiceAIStatus = {
+  included: boolean; ready: boolean; allowance: number; used: number; left: number | null; voices: VoiceOption[];
 };
 
 /** Automatic editor: uploads the clips (in order) with the options. */
@@ -474,6 +485,8 @@ export const STAGE_LABELS: Record<string, string> = {
   queued: "En cola",
   starting: "Preparando",
   joining: "Uniendo tus clips",
+  cleaning_voice: "Limpiando la voz",
+  narrating: "Grabando al narrador",
   auto_editing: "Editando: cortes, título y efectos",
   fetching: "Descargando video",
   extracting_audio: "Extrayendo audio",

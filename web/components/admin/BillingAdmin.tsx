@@ -28,11 +28,12 @@ type Usage = {
 };
 type ActiveJob = { id: string; email: string; title: string | null; source: string; status: string; stage: string; progress: number; created_at: string };
 type PlanRow = {
-  id: string; name: string; price_label: string; price_cents: number; monthly_minutes: number; unlimited: boolean; live: boolean; ai: boolean;
+  id: string; name: string; price_label: string; price_cents: number; monthly_minutes: number; unlimited: boolean; live: boolean; ai: boolean; voice_ai: boolean;
   max_active_jobs: number; stripe_price_id: string | null; active: boolean; sort: number;
 };
 type PackRow = { id: string; name: string; minutes: number; price_label: string; price_cents: number; stripe_price_id: string | null; active: boolean };
-type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number; auto_delete_days?: number; currency_rates?: Record<string, number> };
+type Settings = { public_signup: boolean; costs: Record<string, number>; contact: Record<string, string>; max_lives?: number; live_slots?: number; auto_delete_days?: number; currency_rates?: Record<string, number>;
+  voice_ai?: { ready: boolean; credits_per_user: number; used_month: number }; voice_ai_credits?: number };
 const CONTACT_LABELS: [string, string, string][] = [
   ["whatsapp_group", "Grupo de WhatsApp (actualizaciones)", "https://chat.whatsapp.com/…"],
   ["instagram", "Instagram", "https://instagram.com/tu_cuenta"],
@@ -155,7 +156,7 @@ function PlanEditor({ plan, onSaved }: { plan: PlanRow; onSaved: () => void }) {
           <input className={`${input} font-mono`} placeholder="price_…" value={p.stripe_price_id ?? ""} onChange={(e) => set("stripe_price_id", e.target.value || null)} /></label>
       </div>
       <div className="flex flex-wrap gap-4">
-        {([["unlimited", "♾️ Minutos ilimitados"], ["live", "Directos"], ["ai", "IA"], ["active", "Visible"]] as const).map(([k, label]) => (
+        {([["unlimited", "♾️ Minutos ilimitados"], ["live", "Directos"], ["ai", "IA"], ["voice_ai", "🎙️ Voz IA (ElevenLabs)"], ["active", "Visible"]] as const).map(([k, label]) => (
           <label key={k} className="flex items-center gap-2">
             <input type="checkbox" checked={p[k]} onChange={(e) => set(k, e.target.checked)} /> {label}
           </label>
@@ -323,6 +324,26 @@ export function BillingAdmin({ isOwner }: { isOwner: boolean }) {
               ))}
             </select>
           </label>
+          {settings.voice_ai && (
+            <div className="space-y-2 rounded-2xl bg-white/5 p-3">
+              <p className="flex items-center justify-between">
+                <span>🎙️ Voz IA (ElevenLabs)</span>
+                <span className={`text-xs ${settings.voice_ai.ready ? "text-emerald-300" : "text-amber-300"}`}>
+                  {settings.voice_ai.ready ? "Conectada" : "Falta ELEVENLABS_API_KEY en .env"}
+                </span>
+              </p>
+              <p className="text-xs text-white/50">
+                Voz limpia y narrador del editor automático, para los planes con «Voz IA» (Pro e Ilimitado). Gastan tus créditos de ElevenLabs:
+                ~1.000 por minuto de voz limpia y ~1 por letra del narrador. Este mes: <b className="text-white">{settings.voice_ai.used_month.toLocaleString("es")}</b> créditos.
+              </p>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>Créditos por persona al mes</span>
+                <input type="number" min={0} step={1000} className="w-28 rounded-xl border border-white/10 bg-white/5 px-3 py-2" disabled={!isOwner}
+                       defaultValue={settings.voice_ai.credits_per_user} aria-label="Créditos de Voz IA por persona al mes"
+                       onBlur={(e) => { const n = +e.target.value; if (n !== settings.voice_ai?.credits_per_user) saveSettings({ voice_ai_credits: n }); }} />
+              </label>
+            </div>
+          )}
           <label className="flex items-center justify-between gap-3">
             <span>
               <span className="block">Directos a la vez por persona</span>

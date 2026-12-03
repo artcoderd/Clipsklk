@@ -53,6 +53,8 @@ class SoundItem:
     path: Path
     t: float
     volume: float = 1.0
+    voiceover: bool = False      # the narrator (Voz IA): the video's own sound dips under it
+    duration: float = 0.0
 
 
 @dataclass
@@ -126,8 +128,9 @@ def plan_from_doc(doc: dict, files: dict[str, Path]) -> EditPlan:
                         t.get("style", "title"), t.get("box_color", "#000000")) for t in doc.get("texts", [])],
         images=[ImageItem(files[i["library_id"]], i["start"], i["end"], i["x"], i["y"], i["w"])
                 for i in doc.get("images", []) if i["library_id"] in files],
-        sounds=[SoundItem(files[s["library_id"]], s["t"], s.get("volume", 1.0))
-                for s in doc.get("sounds", []) if s["library_id"] in files],
+        sounds=[SoundItem(files[s.get("library_id") or s.get("storage_key")], s["t"], s.get("volume", 1.0),
+                          bool(s.get("voiceover")), float(s.get("duration") or 0))
+                for s in doc.get("sounds", []) if (s.get("library_id") or s.get("storage_key")) in files],
         music_path=files.get(music["library_id"]) if music else None,
         music_volume=music.get("volume", 0.15) if music else 0.15,
         brolls=[BrollItem(files[b["library_id"]], b["t"], b["t"] + b["dur"])

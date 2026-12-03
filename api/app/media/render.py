@@ -54,6 +54,7 @@ class RenderSettings:
     scale: float = 1.0                  # <1: editor preview copy (smaller, faster)
     video_filter: str | None = None     # colour filter (app/media/grade.py)
     mirror: bool = False                # flipped left-right (frame, logo and texts stay readable)
+    emojis: bool = False                # emojis popping up with what's said (media/emojis.py)
 
 
 # ---------------------------------------------------------------------------
@@ -441,7 +442,7 @@ class Composer:
 def _audio_filter(has_music: bool, volume: float, duration: float,
                   keeps: list[tuple[float, float]] | None = None,
                   sounds: list[tuple[int, float, float]] | None = None, music_input: int = 2,
-                  duck: str = "normal") -> str:
+                  duck: str = "normal", dips: list[tuple[float, float]] | None = None) -> str:
     """Voice (input 1) -> only the kept pieces, joined; + music that ducks under
     the voice; + sound effects (input index, output time, volume); loudness -14 LUFS."""
     norm = "loudnorm=I=-14:TP=-1.5:LRA=11"   # social-media loudness
@@ -457,10 +458,16 @@ def _audio_filter(has_music: bool, volume: float, duration: float,
         parts.append(f"[1:a]aresample=48000,atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[voice0]")
     else:
         parts.append("[1:a]aresample=48000[voice0]")
+    if dips:     # a narrator speaks: the video's own sound (and the music, which follows it) goes down
+        cond = "+".join(f"between(t,{a:.3f},{b + 0.15:.3f})" for a, b in dips)
+        parts.append(f"[voice0]volume='if({cond},0.14,1)':eval=frame[voice0d]")
+        voice_src = "[voice0d]"
+    else:
+        voice_src = "[voice0]"
     mix = ["[voice]"]
     if has_music:
         fade_out = max(0.0, duration - 1.0)
-        parts.append("[voice0]asplit=2[voice][sc]")
+        parts.append(f"{voice_src}asplit=2[voice][sc]")
         parts.append(f"[{music_input}:a]aresample=48000,volume={volume:.3f},afade=t=in:d=0.6,"
                      f"afade=t=out:st={fade_out:.2f}:d=1[mus]")
         # Music ducks automatically while someone talks. «flow»: it plays with the voice —
@@ -469,9 +476,13 @@ def _audio_filter(has_music: bool, volume: float, duration: float,
             parts.append("[mus][sc]sidechaincompress=threshold=0.012:ratio=20:attack=12:release=420:knee=4[duck]")
         else:
             parts.append("[mus][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[duck]")
-        mix.append("[duck]")
+        if dips:     # and the music stays under the narrator too
+            parts.append(f"[duck]volume='if({cond},0.4,1)':eval=frame[duckn]")
+            mix.append("[duckn]")
+        else:
+            mix.append("[duck]")
     else:
-        parts.append("[voice0]anull[voice]")
+        parts.append(f"{voice_src}anull[voice]")
     for j, (idx, at, vol) in enumerate(sounds or []):
         ms = int(max(0.0, at) * 1000)
         parts.append(f"[{idx}:a]aresample=48000,volume={vol:.2f},adelay={ms}:all=1[fx{j}]")
@@ -638,6 +649,20 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
         build_ass(cw, style, (ow, oh), settings.format, ass_path)
         filters.append(f"ass=filename={ass_path}:fontsdir={FONTS_DIR}")
         temp_files.append(ass_path)
+    emoji_track = None
+    if settings.emojis and transcript:
+        from app.media.emojis import EmojiTrack, pick
+        said = [w for seg in transcript.get("segments", []) for w in (seg.get("words") or [])
+                if start <= w["start"] < end and w["word"].strip()]
+        st = {**(settings.style or {})}
+        pos = "middle" if st.get("animation") == "flow" else st.get("position", "bottom")
+        if comp.layout == "split":
+            pos = "middle"
+        elif comp.layout == "gameplay" and comp.portrait:
+            pos = "top"
+        y = {"middle": 0.47, "top": 0.33, "bottom": 0.56}.get(pos, 0.56) if settings.subtitles else 0.5
+        events = pick(said)
+        emoji_track = EmojiTrack(events, (ow, oh), y) if events else None
     images = None
     if edit is not None:
         tp = _text_ass(edit.texts, edit, (ow, oh), out_path.with_suffix(".texts.ass"))
@@ -660,11 +685,14 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
         cmd += ["-stream_loop", "-1"] + (["-ss", f"{music_ss:.2f}"] if music_ss > 0 else []) + ["-i", str(music)]
         next_input += 1
     sounds = []
+    dips: list[tuple[float, float]] = []
     for snd in (edit.sounds if edit is not None else []):
         if edit.kept(snd.t):
             cmd += ["-i", str(snd.path)]
             sounds.append((next_input, edit.out_t(snd.t), snd.volume))
             next_input += 1
+            if snd.voiceover and snd.duration > 0:
+                dips.append((edit.out_t(snd.t), edit.out_t(snd.t) + snd.duration))
     if settings.intro_sound_path:
         cmd += ["-i", str(settings.intro_sound_path)]
         sounds.append((next_input, 0.0, 0.8))
@@ -672,7 +700,8 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
     keeps_rel = [(a - start, b - start) for a, b in edit.keeps] if edit is not None else None
     enc_args = (["-c:v", "libx264", "-preset", "ultrafast", "-crf", "30"] if settings.scale < 1
                 else _encoder_args(video_encoder()))
-    cmd += ["-filter_complex", vf + ";" + _audio_filter(bool(music), music_vol, out_dur, keeps_rel, sounds, duck=settings.music_duck),
+    cmd += ["-filter_complex", vf + ";" + _audio_filter(bool(music), music_vol, out_dur, keeps_rel, sounds, duck=settings.music_duck,
+                                                   dips=dips),
             "-map", "[v]", "-map", "[a]", *enc_args,
             "-c:a", "aac", "-b:a", "128k" if settings.scale < 1 else "192k", "-ar", "48000",
             "-t", f"{out_dur:.3f}", "-movflags", "+faststart", str(out_path)]
@@ -696,6 +725,8 @@ def render_clip(src: Path, start: float, end: float, out_path: Path, settings: R
                 frame = comp.frame(i, img, over)
                 if images is not None:
                     images.draw(frame, t)
+                if emoji_track is not None:
+                    emoji_track.draw(frame, t)
                 enc.stdin.write(frame.tobytes())
                 written += 1
                 if on_progress and i % 15 == 0:

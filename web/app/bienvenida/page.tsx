@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/opengraph-image"] },
 };
 
-type Plan = { id: string; name: string; price_label: string; monthly_minutes: number; unlimited?: boolean; live: boolean; ai: boolean; max_active_jobs: number };
+type Plan = { id: string; name: string; price_label: string; monthly_minutes: number; unlimited?: boolean; live: boolean; ai: boolean; voice_ai?: boolean; max_active_jobs: number };
 
 type Info = { plans: Plan[]; whatsapp: string | null; card: boolean; hero_video: string };
 
@@ -223,6 +223,7 @@ export default async function Landing() {
                     <li>{p.unlimited ? <b className="text-fuchsia-200">♾️ Minutos ilimitados: saca todos los clips que quieras</b> : `${p.monthly_minutes.toLocaleString("es")} minutos de video al mes`}</li>
                     <li>{p.live ? "Clips de directos en vivo" : "Videos grabados"}</li>
                     <li>{p.ai ? "Selección de momentos con IA" : "Selección automática"}</li>
+                    {p.voice_ai && <li>🎙️ Voz IA: voz limpia y narrador</li>}
                     <li>{p.max_active_jobs} {p.max_active_jobs === 1 ? "video" : "videos"} a la vez</li>
                   </ul>
                   {whatsapp ? (

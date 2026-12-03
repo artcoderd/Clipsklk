@@ -17,7 +17,7 @@ export const FILTERS: [NonNullable<RenderOptions["video_filter"]>, string, strin
 ];
 
 /** Filters + mirror mode, with small previews of a sample picture. */
-export function VideoLook({ value, onChange }: { value: RenderOptions; onChange: (v: RenderOptions) => void }) {
+export function VideoLook({ value, onChange, emojis = false }: { value: RenderOptions; onChange: (v: RenderOptions) => void; emojis?: boolean }) {
   const cur = value.video_filter ?? "none";
   return (
     <div className="space-y-3">
@@ -39,6 +39,13 @@ export function VideoLook({ value, onChange }: { value: RenderOptions; onChange:
         <input type="checkbox" checked={!!value.mirror} onChange={(e) => onChange({ ...value, mirror: e.target.checked })}
                className="h-6 w-6 shrink-0 accent-fuchsia-500" />
       </label>
+      {emojis && (
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>😀 Emojis según lo que se dice<span className="block text-xs text-white/50">aparecen solos cuando dices «dinero», «fuego», «amor», «gané»…</span></span>
+          <input type="checkbox" checked={!!value.emojis} onChange={(e) => onChange({ ...value, emojis: e.target.checked })}
+                 className="h-6 w-6 shrink-0 accent-fuchsia-500" />
+        </label>
+      )}
     </div>
   );
 }

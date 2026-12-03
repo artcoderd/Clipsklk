@@ -9,7 +9,7 @@ import { BrandKit } from "@/components/project/BrandKit";
 import { BrandPreview, TemplatePicker, applyTemplate } from "@/components/project/Templates";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
-import { DEFAULT_RENDER, errorMessage, uploadAutoEdit, type AutoEditOptions, type RenderOptions } from "@/lib/api";
+import { DEFAULT_RENDER, api, errorMessage, uploadAutoEdit, type AutoEditOptions, type RenderOptions, type VoiceAIStatus } from "@/lib/api";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMe } from "@/lib/useMe";
 
@@ -32,6 +32,69 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
   );
 }
 
+/** Emojis + «Voz IA» (ElevenLabs): voz limpia y narrador, en Pro e Ilimitado. */
+function Extras({ opts, set, voiceAI }: { opts: AutoEditOptions; set: (p: Partial<AutoEditOptions>) => void; voiceAI: VoiceAIStatus | null }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const usable = !!voiceAI?.included && voiceAI.ready && (voiceAI.left === null || voiceAI.left >= 200);
+  const voices = voiceAI?.voices ?? [];
+  const chosen = opts.narrator_voice ?? voices[0]?.id ?? null;
+  function preview(id: string, url: string | null) {
+    audio.current?.pause();
+    if (!url || playing === id) { setPlaying(null); return; }
+    const a = new Audio(url);
+    audio.current = a;
+    a.onended = () => setPlaying(null);
+    a.play().then(() => setPlaying(id)).catch(() => setPlaying(null));
+  }
+  useEffect(() => () => audio.current?.pause(), []);
+  return (
+    <div className="space-y-3 rounded-2xl bg-black/20 p-4">
+      <Toggle on={opts.emojis !== false} onChange={(v) => set({ emojis: v })} label="😀 Emojis según lo que se dice"
+              hint="aparecen solos cuando dices «dinero», «fuego», «amor», «gané»…" />
+      <div className="border-t border-white/10 pt-3">
+        <p className="flex items-center justify-between text-sm font-semibold">
+          <span>🎙️ Voz IA</span>
+          {voiceAI?.included && voiceAI.ready && voiceAI.left !== null && (
+            <span className="text-xs font-normal text-white/45">{Math.max(0, Math.floor(voiceAI.left / 1000))} usos aprox. este mes</span>
+          )}
+        </p>
+        {!voiceAI?.included ? (
+          <a href="/planes" className="mt-2 block rounded-xl bg-white/6 p-3 text-xs text-white/60">
+            🔒 Voz limpia y narrador con IA están en los planes <b className="text-white">Pro</b> e <b className="text-white">Ilimitado</b>. Ver planes →
+          </a>
+        ) : !voiceAI.ready ? (
+          <p className="mt-2 text-xs text-white/45">La Voz IA no está disponible en este momento.</p>
+        ) : !usable ? (
+          <p className="mt-2 text-xs text-white/45">Ya usaste la Voz IA de este mes. Vuelve el próximo mes.</p>
+        ) : (
+          <div className="mt-2 space-y-3">
+            <Toggle on={!!opts.clean_voice} onChange={(v) => set({ clean_voice: v })} label="🎧 Voz limpia"
+                    hint="quita ruido, eco y viento; tu voz suena de estudio" />
+            <Toggle on={!!opts.narrator} onChange={(v) => set({ narrator: v, narrator_voice: v ? chosen : opts.narrator_voice })} label="🗣️ Narrador"
+                    hint={opts.hook === "none" ? "lee el título del inicio (activa «Título al inicio»)" : "una voz profesional lee el título del inicio"} />
+            {opts.narrator && voices.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {voices.map((v) => (
+                  <div key={v.id} className={`flex items-center gap-1 rounded-xl p-2 text-left text-xs ${chosen === v.id ? "bg-white text-black" : "bg-white/8 text-white/75"}`}>
+                    <button type="button" className="min-w-0 flex-1 text-left" aria-pressed={chosen === v.id} onClick={() => set({ narrator_voice: v.id })}>
+                      <b className="block truncate">{v.name}</b><span className="line-clamp-2 opacity-70">{v.description}</span>
+                    </button>
+                    {v.preview_url && (
+                      <button type="button" aria-label={`Escuchar a ${v.name}`} onClick={() => preview(v.id, v.preview_url)}
+                              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/15">{playing === v.id ? "⏸" : "▶"}</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 /** «Editor automático»: several clips in, one finished video out. */
@@ -43,11 +106,16 @@ export default function AutoEditorPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [render, setRender] = useState<RenderOptions>(() => applyTemplate(DEFAULT_RENDER, "epico"));
   const [opts, setOpts] = useState<AutoEditOptions>({ auto: true, pace: "normal", target_seconds: 60, remove_silences: true, hook: "auto",
-                                                       hook_text: "", whoosh: true, zoom: true });
+                                                       hook_text: "", whoosh: true, zoom: true,
+                                                       clean_voice: false, narrator: false, narrator_voice: null, emojis: true });
+  const [voiceAI, setVoiceAI] = useState<VoiceAIStatus | null>(null);
   const [brand, setBrand] = useState(false);
   const [pct, setPct] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
+  useEffect(() => {
+    if (user) api<VoiceAIStatus>("/billing/voice-ai").then(setVoiceAI).catch(() => setVoiceAI(null));
+  }, [user]);
   useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   function add(list: FileList | File[]) {
@@ -243,6 +311,7 @@ export default function AutoEditorPage() {
           </div>
 
           </>)}
+          <Extras opts={opts} set={set} voiceAI={voiceAI} />
           {pct !== null && (
             <div className="space-y-1">
               <ProgressBar value={pct} />
