@@ -28,3 +28,12 @@ graphics, `build.py` cuts, speeds up, adds narration (`lines.json`) and music.
 ## clipeo-recorrido-30s.mp4
 30 s cut of the real walkthrough (create → processing x12 → clips → live → publish), shorter
 narration by Tony (`source/recorrido/lines30.json`, `build30.py`).
+
+## clipeo-pc-mac.mp4
+24 s ad for Clipeo para PC y Mac (Tony's voice): monthly charges → «Se acabó» → the app on a
+laptop (real screenshots of the desktop app) → «Sin minutos, sin créditos, sin límites» → videos
+stay on your computer → US$39.99 one payment → «Pide tu código en clipeo.us».
+Source: `source/pc-mac/` — `python vo.py vo` (voice + words.json, needs an ElevenLabs key),
+`python music.py` (bed.wav, helpers from `anuncio-tony/music3.py`), `N=720 node frames.js $PWD`
+(fonts in `fonts/` as in anuncio-tony), then mix with ffmpeg (voice delayed 0.25 s, music ducked
+with sidechaincompress, loudnorm -14 LUFS).
