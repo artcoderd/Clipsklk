@@ -1,0 +1,193 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url(fonts/Anton-Regular.ttf)}
+@font-face{font-family:MB;src:url(fonts/Montserrat-Black.ttf)}
+@font-face{font-family:MX;src:url(fonts/Montserrat-ExtraBold.ttf)}
+@font-face{font-family:MBold;src:url(fonts/Montserrat-Bold.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07060d;color:#fff;font-family:MX,sans-serif}
+#stage,#cap,#fx{position:absolute;inset:0;overflow:hidden}
+.a{position:absolute}.c{left:0;right:0;text-align:center}
+.anton{font-family:Anton;letter-spacing:1px;line-height:.95;text-transform:uppercase}
+.pill{display:inline-block;border-radius:999px;padding:16px 40px}
+.st{-webkit-text-stroke:12px #000;paint-order:stroke fill}
+.badge{position:absolute;border-radius:28px;padding:18px 26px;font-family:MB;font-size:40px;display:flex;align-items:center;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.5);white-space:nowrap}
+.ph{position:absolute;width:620px;height:1240px;border-radius:78px;background:#0d0a17;box-shadow:0 0 0 13px #1c1730,0 0 0 17px #3a3256,0 60px 160px rgba(0,0,0,.7),0 0 140px rgba(168,85,247,.35);overflow:hidden}
+.notch{position:absolute;left:230px;top:20px;width:160px;height:40px;border-radius:24px;background:#000;z-index:5}
+</style></head><body><div id="stage"></div><div id="cap"></div><div id="fx"></div>
+<script src="words.js"></script><script src="lib.js"></script>
+<script>
+const OFF=0.25;
+const W=WORDS.map(([w,s,e])=>[w,s+OFF,e+OFF]);
+const at=i=>W[i][1];
+const clamp=(x,a=0,c=1)=>Math.max(a,Math.min(c,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back=x=>{x=clamp(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const rnd=n=>{const x=Math.sin(n*127.1)*43758.5;return x-Math.floor(x)};
+const T={eso:at(5),esto:at(8),clipeo1:at(10),pegas:at(11),link:at(13),video:at(16),directo:at(20),y:at(21),minutos:at(23),clips:at(25),vert:at(26),subt:at(28),musica:at(31),efectos:at(33),
+  listos:at(34),tiktok:at(36),reels:at(37),shorts:at(39),todo:at(40),telefono:at(43),planes:at(45),creador:at(48),prefieres:at(49),compu1:at(51),llego:at(52),pc:at(55),mac:at(57),
+  sin1:at(58),sin2:at(60),ytus:at(62),contigo:at(67),un:at(68),tuyo:at(73),en:at(74),telefono2:at(76),compu2:at(80),tu:at(81),corta:at(84),entra:at(85),clipeo2:at(88)};
+const END=36.6;
+const stage=document.getElementById('stage'),cap=document.getElementById('cap'),fx=document.getElementById('fx');
+const K=620/393; // phone px per css px of the screenshots
+
+// ---------- Flow captions
+const KEY=new Set(['horas','acabó','clipeo','link','directo','minutos','clips','verticales','subtítulos','bailan','música','efectos','tiktok','reels','shorts','teléfono','planes','computadora','pc','mac','créditos','contigo','pago','tuyo','compu','creas','corta']);
+const chunks=[];{let cur=[];W.forEach((w,i)=>{cur.push(i);if(/[.,!?:…]$/.test(w[0])||cur.length===3){chunks.push(cur);cur=[];}});if(cur.length)chunks.push(cur);}
+function caption(t){
+  if((t>=T.eso-0.05&&t<T.esto)||(t>=T.sin1-0.05&&t<T.ytus-0.05)||t>=T.tu-0.05)return '';
+  let ci=-1;for(let k=0;k<chunks.length;k++){if(W[chunks[k][0]][1]-0.05<=t)ci=k;}
+  if(ci<0)return '';
+  const ch=chunks[ci],last=W[ch[ch.length-1]];const next=chunks[ci+1];
+  if(t>last[2]+0.5&&(!next||W[next[0]][1]>t+0.1))return '';
+  let h='';
+  ch.forEach((i,j)=>{const [w,s]=W[i];if(t<s-0.03)return;const p=back((t-s)/.16);const clean=w.toLowerCase().replace(/[¡!¿?.,:…]/g,'');
+    const cur=(j===ch.length-1||t<W[ch[j+1]][1]);const key=KEY.has(clean);
+    h+=`<span class="anton st" style="display:inline-block;margin:0 12px;font-size:${key?128:100}px;color:${key?'#ffe14d':'#fff'};transform:translateY(${(1-p)*40}px) scale(${(cur?1.08:1)*(0.6+0.4*p)}) rotate(${cur&&key?(i%2?-4:4):0}deg);opacity:${clamp(p*2.5)};text-shadow:0 10px 30px rgba(0,0,0,.6)">${w.replace(/[¡¿…]/g,'').replace(/[.,:]$/,'')}</span>`;});
+  return `<div class="a c" style="top:1575px;padding:0 40px;line-height:1.2">${h}</div>`;
+}
+function bg(c1='#3b1678',c2='#07060d'){return `<div class="a" style="inset:0;background:radial-gradient(circle at 50% 40%,${c1},${c2} 72%)"></div>`;}
+function phone(inner,o={}){const x=o.x??230,y=o.y||0,s=o.s||1,ry=o.ry||0,rx=o.rx||0;
+  return `<div class="ph" style="left:${x}px;top:250px;transform:perspective(2200px) translateY(${y}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})"><div class="notch"></div>${inner}</div>`;}
+const shot=(img,scroll)=>`<img src="${img}" class="a" style="left:0;top:${-scroll*K}px;width:620px">`;
+function laptop(img,o={}){const s=o.s||1,y=o.y||0,x=o.x||60,rx=o.rx||0,ry=o.ry||0;
+  return `<div class="a" style="left:${x}px;top:${o.top||560}px;width:960px;transform:perspective(2400px) translateY(${y}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s});transform-origin:50% 60%">
+   <div style="width:960px;height:620px;border-radius:34px 34px 10px 10px;background:#111;padding:28px 28px 30px;box-shadow:0 0 0 4px #2b2b33,0 40px 120px rgba(0,0,0,.7),0 0 140px rgba(56,189,248,.3)">
+    <div style="width:904px;height:562px;border-radius:8px;overflow:hidden;background:#07060d;position:relative"><img src="${img}" style="position:absolute;left:0;top:0;width:904px"></div></div>
+   <div style="margin:0 -70px;height:34px;border-radius:0 0 40px 40px;background:linear-gradient(#d4d4dc,#8e8e99)"><div style="margin:0 auto;width:180px;height:12px;border-radius:0 0 12px 12px;background:#6b6b75"></div></div></div>`;}
+const badge=(t,s,html,x,y,rot,bgc)=>{const p=back((t-s)/.3);return t<s?'':`<div class="badge" style="left:${x}px;top:${y}px;background:${bgc};transform:scale(${p}) rotate(${rot}deg);opacity:${clamp(p*3)}">${html}</div>`};
+const title=(t,s,html,top=90,size=104)=>`<div class="a c anton" style="top:${top}px;font-size:${size}px;transform:scale(${back((t-s)/.3)});text-shadow:0 10px 30px rgba(0,0,0,.6)">${html}</div>`;
+
+// ---------- scenes
+function sA(t){ // hours of manual editing
+  let tracks='';const cols=['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7','#ec4899'];
+  for(let r=0;r<8;r++){let x=-((t*140*(r%2?1:-1))%200)-200;for(let k=0;k<9;k++){const w=60+rnd(r*9+k)*170;tracks+=`<div class="a" style="left:${x}px;top:${900+r*74}px;width:${w}px;height:58px;border-radius:10px;background:${cols[(r+k)%6]};opacity:.85"></div>`;x+=w+10;}}
+  const hrs=1+t*1.3,ph=(t*700)%1080;
+  return `<div class="a" style="inset:0;background:#15121f"></div><div class="a" style="left:0;right:0;top:870px;height:640px;background:#0b0912;border-top:4px solid #2c2540"></div>${tracks}
+   <div class="a" style="left:${ph}px;top:880px;width:6px;height:620px;background:#fff;box-shadow:0 0 20px #fff"></div>
+   <div class="a c" style="top:330px;font-family:MB;font-size:150px;color:#ff2b4f;transform:scale(${back(t/.3)})">⏱ ${String(Math.floor(hrs)).padStart(2,'0')}:${String(Math.floor(hrs*60)%60).padStart(2,'0')}:${String(Math.floor(hrs*3600)%60).padStart(2,'0')}</div>
+   <div class="a c" style="top:530px;font-size:200px;transform:rotate(${Math.sin(t*6)*8}deg)">😩</div>
+   ${title(t,0.1,'¿HORAS<br>EDITANDO?',90,120).replace('class="a c anton"','class="a c anton st"').replace('font-size:120px','font-size:120px;color:#fff')}`;
+}
+function sB(t){const d=t-T.eso,c=eo(d/.25);
+  return `<div class="a" style="inset:0;transform:translateY(${c*90}px) rotate(${c*5}deg);opacity:${1-c*.7};filter:grayscale(${c})">${sA(T.eso)}</div>
+   <div class="a c anton st" style="top:640px;font-size:230px;color:#ff2b4f;transform:scale(${back(d/.2)}) rotate(-8deg)">SE ACABÓ</div>
+   <div class="a c" style="top:910px;font-size:200px;transform:translateX(${-500+eo(d/.3)*500}px)">✂️</div>`;}
+function sC(t){ // esto es clipeo: the website
+  const rise=eo((t-T.esto)/.55),scroll=eio((t-T.esto-.6)/1.6)*560;
+  return bg()+title(t,T.esto,'ESTO ES <span style="color:#f0abfc">CLIPEO</span>',100,110)+phone(shot('landing.png',scroll),{y:(1-rise)*1400,rx:(1-rise)*30,ry:Math.sin(t*.8)*4})+
+    badge(t,T.clipeo1,'🌐 clipeo.us',640,1330,6,'#7c3aed');
+}
+function sD(t){ // paste a link
+  const urls=[[T.link,'youtube.com/watch?v=Xk92'],[T.directo,'twitch.tv/tucanal']];
+  let url='',st=0;for(const [s,u] of urls)if(t>=s){url=u;st=s;}
+  const n=Math.floor(clamp((t-st)/.5)*url.length),press=t>T.y-.1&&t<T.y+.1;
+  const inner=shot('home.png',0)+`<div class="a" style="left:${38*K}px;top:${485*K}px;width:${222*K}px;height:${52*K}px;border-radius:24px;background:#1b1630;border:4px solid ${t>T.link?'#e879f9':'#2f2747'};box-shadow:${t>T.link?'0 0 40px rgba(232,121,249,.5)':'none'};display:flex;align-items:center;padding:0 16px;font-family:MBold;font-size:26px;white-space:nowrap;overflow:hidden">${url.slice(0,n)}<span style="opacity:${Math.floor(t*3)%2}">|</span></div>
+   <div class="a" style="left:${270*K}px;top:${485*K}px;width:${86*K}px;height:${52*K}px;border-radius:24px;background:${t>T.y-.1?'linear-gradient(90deg,#d946ef,#f97316)':'#2a2638'};display:flex;align-items:center;justify-content:center;font-family:MB;font-size:30px;transform:scale(${press?.9:1})">Pegar</div>`;
+  return bg('#1e1b4b')+title(t,T.pegas,'PEGA UN <span style="color:#5eead4">LINK</span>',100,110)+phone(inner,{ry:Math.sin(t*.8)*4})+
+    badge(t,T.video,'<span style="width:0;height:0;border-left:28px solid #fff;border-top:17px solid transparent;border-bottom:17px solid transparent;display:inline-block"></span>YouTube',20,620,-8,'#ff0033')+
+    badge(t,T.video+.35,'<span style="font-size:46px;text-shadow:-3px -2px 0 #25f4ee,3px 2px 0 #fe2c55">♪</span>TikTok',740,820,7,'#000')+
+    badge(t,T.directo,'<span style="width:28px;height:28px;border-radius:50%;background:#fff;display:inline-block"></span>EN VIVO',30,1040,-5,'#ef4444')+
+    (t>T.y?`<div class="a" style="left:600px;top:${1300-eo((t-T.y+.3)/.3)*120}px;font-size:170px;transform:rotate(-10deg)">👆</div>`:'');
+}
+function sE(t){ // clip with subs, music, fx
+  const v=eio((t-T.clips)/.45),w=620,h=349+(1240-349)*v,top=(1240-h)/2;
+  const subs=t>T.subt;const SW=['ASÍ','SE','VE','TU','CLIP','🔥'];let sub='';
+  if(subs){const k=Math.floor((t-T.subt)/.26);SW.forEach((x,i)=>{if(i>k)return;const p=back((t-T.subt-i*.26)/.18);const cur=i===k%6;
+    sub+=`<span class="anton st" style="display:inline-block;margin:0 8px;font-size:${i==4?110:78}px;color:${i==4?'#ffe14d':cur?'#5eead4':'#fff'};transform:scale(${p}) rotate(${cur?(i%2?6:-6):0}deg)">${x}</span>`;});}
+  const mus=t>T.musica?back((t-T.musica)/.3):0,efx=t>T.efectos?(t-T.efectos):-1;
+  let eq='';if(mus)for(let k=0;k<5;k++)eq+=`<div style="width:14px;margin:0 3px;border-radius:7px;background:#fff;height:${20+Math.abs(Math.sin(t*9+k*1.3))*50}px"></div>`;
+  let spark='';if(efx>=0&&efx<.9)for(let k=0;k<14;k++){const a=k/14*6.28,d=eo(efx/.6)*330;spark+=`<div class="a" style="left:${290+Math.cos(a)*d}px;top:${620+Math.sin(a)*d}px;font-size:56px;opacity:${1-efx/.9}">${k%2?'✨':'💥'}</div>`;}
+  const inner=`<div class="a" style="left:0;top:${top}px;width:${w}px;height:${h}px;overflow:hidden;border-radius:${v*60}px">${scene(t,v>.5)}</div>
+   ${subs?`<div class="a c" style="top:700px;padding:0 24px">${sub}</div>`:''}
+   ${mus?`<div class="a" style="left:36px;top:110px;transform:scale(${mus});display:flex;align-items:flex-end;gap:10px;background:rgba(0,0,0,.45);border-radius:24px;padding:16px 22px"><span style="font-size:44px">🎵</span>${eq}</div>`:''}${spark}`;
+  const clock=t<T.clips+.8?back((t-T.minutos)/.3):0;
+  return bg('#831843')+phone(inner,{ry:Math.sin(t*.8)*4})+(t>T.minutos&&t<T.clips+.8?`<div class="badge" style="left:620px;top:300px;background:#22c55e;transform:scale(${clock}) rotate(6deg)">⚡ En minutos</div>`:'');
+}
+function sF(t){ // ready for tiktok, reels, shorts
+  const items=[['tt','TikTok',T.tiktok],['ig','Reels',T.reels],['yt','Shorts',T.shorts]];
+  const yt=s=>`<div style="width:${s}px;height:${s}px;border-radius:${s*.24}px;background:#ff0033;display:flex;align-items:center;justify-content:center"><div style="width:0;height:0;border-left:${s*.3}px solid #fff;border-top:${s*.19}px solid transparent;border-bottom:${s*.19}px solid transparent;margin-left:${s*.06}px"></div></div>`;
+  let row='';items.forEach(([k,n,s],i)=>{const p=t<s?0:back((t-s)/.3);
+    row+=`<div class="a" style="left:${90+i*320}px;top:1290px;width:260px;text-align:center;transform:scale(${p});opacity:${clamp(p*3)}"><div style="display:inline-block">${k==='yt'?yt(170):icon(k,170)}</div><div style="font-family:MB;font-size:40px;margin-top:12px">${n}</div></div>`;});
+  return bg('#0c4a6e')+phone(scene(t,true)+`<div class="a c" style="top:880px"><span class="anton st" style="font-size:96px;color:#ffe14d">¡VIRAL!</span></div>`,{s:.82,y:-110,ry:Math.sin(t*.8)*4})+row;
+}
+function sG(t){ // plans: from the phone
+  const scroll=330+eio((t-T.todo-.3)/(T.prefieres-T.todo))*700;
+  return bg('#3b0764')+title(t,T.todo,'DESDE TU <span style="color:#f0abfc">TELÉFONO</span>',100,104)+phone(shot('planes.png',scroll),{ry:Math.sin(t*.8)*4})+
+    badge(t,T.planes,'📱 Planes mensuales',20,1100,-5,'#7c3aed')+badge(t,T.creador,'♾️ Ilimitado US$30.99',560,1250,5,'#db2777');
+}
+function sH(t){ // prefer your computer? the phone scrolls to the PC card
+  const d=t-T.prefieres,scroll=1030+eio(d/.7)*500;const ring=eo((d-.6)/.3);
+  const inner=shot('planes.png',scroll)+`<div class="a" style="left:18px;right:18px;top:${(1565-scroll)*K-12}px;height:${300*K}px;border-radius:40px;border:8px solid #38bdf8;opacity:${ring};box-shadow:0 0 60px #38bdf8"></div>`;
+  return bg('#0c4a6e')+`<div class="a c anton st" style="top:70px;font-size:96px;transform:scale(${back(d/.3)})">¿PREFIERES<br><span style="color:#38bdf8">TU COMPU?</span></div>`+phone(inner,{y:90,s:.94,ry:Math.sin(t*.8)*4});
+}
+function sI(t){ // PC and Mac on a laptop
+  const d=t-T.llego,rise=eo(d/.6);const ph=eio(d/.6);
+  return bg('#0c4a6e')+title(t,T.llego,'CLIPEO PARA<br><span style="color:#38bdf8">PC Y MAC</span>',110,120)+
+    laptop('laptop_home.png',{y:(1-rise)*1300,rx:(1-rise)*25,ry:Math.sin(t*.7)*5})+
+    badge(t,T.pc,'<span style="font-size:48px">🪟</span>Windows',40,1260,-6,'#2563eb')+badge(t,T.mac,'<span style="font-size:48px">🍎</span>Mac',740,1260,6,'#18181b');
+}
+function sJ(t){ // sin minutos, sin créditos
+  const rows=[[T.sin1,'SIN MINUTOS','⏱️','#f43f5e'],[T.sin2,'SIN CRÉDITOS','🪙','#f59e0b']];
+  let h='';rows.forEach(([s,txt,ic,col],i)=>{if(t<s-0.05)return;const p=back((t-s+.05)/.22);const x=eo((t-s-.25)/.25);
+    h+=`<div class="a" style="left:60px;right:60px;top:${560+i*420}px;height:340px;border-radius:44px;background:${col};transform:scale(${p}) rotate(${i%2?2:-2}deg);box-shadow:0 30px 70px rgba(0,0,0,.5);display:flex;align-items:center;gap:30px;padding:0 50px">
+      <div style="position:relative;font-size:140px;line-height:1">${ic}<div style="position:absolute;left:-10px;right:-10px;top:50%;height:22px;border-radius:11px;background:#fff;transform:rotate(-35deg) scaleX(${x})"></div></div>
+      <div class="anton" style="white-space:nowrap;font-size:124px">${txt}</div></div>`;});
+  return `<div class="a" style="inset:0;background:#07060d"></div><div class="a" style="left:-460px;top:-40px;width:2000px;height:2000px;background:repeating-conic-gradient(from ${t*30}deg,rgba(255,255,255,.05) 0 9deg,transparent 9deg 18deg)"></div>`+h;
+}
+function sK(t){ // your videos stay with you
+  const d=t-T.ytus;let files='';
+  for(let i=0;i<6;i++){const s=T.ytus+.2+i*.22;if(t<s)continue;const p=eo((t-s)/.5);const x0=180+i*130,y0=420,x1=250+(i%3)*200,y1=1020+Math.floor(i/3)*180;
+    files+=`<div class="a" style="left:${x0+(x1-x0)*p}px;top:${y0+(y1-y0)*p}px;width:150px;height:150px;border-radius:24px;background:linear-gradient(135deg,${['#ff3d81,#a855f7','#22d3ee,#6366f1','#fbbf24,#f97316','#34d399,#06b6d4','#f472b6,#fb7185','#a78bfa,#ec4899'][i]});display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:MB;font-size:26px;transform:scale(${.6+.4*p}) rotate(${(1-p)*(i%2?20:-20)}deg);box-shadow:0 14px 30px rgba(0,0,0,.4)"><div style="font-size:60px">🎬</div>clip_${i+1}.mp4</div>`;}
+  return bg('#064e3b')+title(t,T.ytus,'TUS VIDEOS<br><span style="color:#5eead4">CONTIGO</span>',170,110)+`<div class="a" style="left:160px;top:880px;width:760px;height:520px;transform:scale(${back(d/.35)})">
+     <div style="position:absolute;left:0;top:-20px;width:470px;height:100px;border-radius:30px 30px 0 0;background:#f59e0b;font-family:MB;font-size:42px;color:#451a03;padding:18px 30px">📁 Videos / Clipeo</div>
+     <div style="position:absolute;left:0;top:50px;right:0;bottom:0;border-radius:0 34px 34px 34px;background:linear-gradient(#fbbf24,#f59e0b);box-shadow:0 30px 70px rgba(0,0,0,.5)"></div></div>${files}`;
+}
+function sL(t){ // one payment
+  const d=t-T.un,p=back(d/.35),stamp=t>T.tuyo?back((t-T.tuyo)/.25):0,shine=((t*1.2)%2)-0.5;
+  return bg('#713f12')+`<div class="a" style="left:120px;right:120px;top:400px;height:760px;border-radius:60px;background:linear-gradient(160deg,#1f1633,#0f0b1d);border:6px solid #fbbf24;box-shadow:0 0 120px rgba(251,191,36,.4);transform:scale(${p}) rotate(-2deg);overflow:hidden">
+     <div style="position:absolute;inset:0;background:linear-gradient(110deg,transparent ${shine*100}%,rgba(255,255,255,.12) ${shine*100+8}%,transparent ${shine*100+16}%)"></div>
+     <div class="anton" style="text-align:center;margin-top:70px;font-size:90px;color:#fbbf24">PAGO ÚNICO</div>
+     <div style="text-align:center;font-family:MB;font-size:200px;margin-top:20px">$39<span style="font-size:110px">.99</span></div>
+     <div style="text-align:center;font-family:MBold;font-size:46px;color:#d6d0ea;margin-top:10px">US$ · sin mensualidad</div>
+     <div style="text-align:center;font-family:MBold;font-size:40px;color:#a59cc4;margin-top:40px">🪟 Windows · 🍎 Mac</div></div>
+   ${stamp?`<div class="a c anton" style="top:1110px;font-size:170px;color:#22c55e;transform:scale(${2-stamp}) rotate(-8deg);opacity:${clamp(stamp*2)};-webkit-text-stroke:10px #052e16;paint-order:stroke fill">✓ ES TUYO</div>`:''}`;
+}
+function sM(t){ // phone + computer, tú creas / clipeo corta
+  const d=t-T.en,a=eo(d/.5),b=eo((t-T.compu2+.3)/.5);
+  const cr=t>T.tu?back((t-T.tu)/.3):0,co=t>T.corta-.2?back((t-T.corta+.2)/.3):0;
+  return bg('#3b1678')+title(t,T.en,'EN TU <span style="color:#f0abfc">TELÉFONO</span><br>O EN TU <span style="color:#38bdf8">COMPU</span>',100,100)+
+   laptop('laptop_auto.png',{x:130,top:560,s:.82,y:(1-b)*1200})+
+   `<div class="ph" style="left:40px;top:620px;transform:scale(.62) translateX(${(1-a)*-900}px) rotate(-4deg);transform-origin:0 0">${shot('home.png',0)}</div>`+
+   (cr?`<div class="a c anton st" style="top:1290px;font-size:150px;transform:scale(${cr}) rotate(-3deg)">TÚ CREAS</div>`:'')+
+   (co?`<div class="a c anton st" style="top:1450px;font-size:150px;color:#ffe14d;transform:scale(${co}) rotate(3deg)">CLIPEO CORTA ✂️</div>`:'');
+}
+function sN(t){ // end card
+  const d=t-T.entra,l=back(d/.4),u=eo((t-T.clipeo2)/.35),o1=back((d-1.2)/.35),o2=back((d-1.5)/.35),pulse=1+.04*Math.sin(t*7)*(t>T.clipeo2+.5);
+  return `<div class="a" style="inset:0;background:#0b0716"></div>
+  <div class="a" style="left:-460px;top:-40px;width:2000px;height:2000px;background:repeating-conic-gradient(from ${t*25}deg,rgba(217,70,239,.12) 0 9deg,transparent 9deg 18deg)"></div>
+  <div class="a" style="inset:0;background:radial-gradient(circle at 50% 30%,rgba(168,85,247,.55),transparent 55%)"></div>
+  <div class="a c" style="top:200px;transform:scale(${l}) rotate(${(1-l)*-20}deg)"><img src="logo.svg" style="width:250px;height:250px;border-radius:58px;box-shadow:0 30px 80px rgba(217,70,239,.6)"></div>
+  <div class="a c" style="top:490px;font-family:MB;font-size:140px;transform:scale(${l});background:linear-gradient(90deg,#f0abfc,#fff,#fdba74);-webkit-background-clip:text;color:transparent">Clipeo</div>
+  <div class="a c" style="top:700px;opacity:${clamp(u*2)};transform:scale(${u*pulse})"><span class="pill" style="background:linear-gradient(90deg,#d946ef,#f97316);font-family:MB;font-size:80px;box-shadow:0 0 60px rgba(217,70,239,.6)">clipeo.us</span></div>
+  <div class="a" style="left:70px;right:70px;top:930px;height:200px;border-radius:40px;background:#1b1630;border:4px solid #a855f7;display:flex;align-items:center;gap:30px;padding:0 40px;transform:scale(${o1})">
+    <div style="font-size:100px">📱</div><div><div style="font-family:MB;font-size:52px">Web y teléfono</div><div style="font-family:MBold;font-size:36px;color:#c4b5fd">planes mensuales · prueba gratis</div></div></div>
+  <div class="a" style="left:70px;right:70px;top:1170px;height:200px;border-radius:40px;background:#0f2133;border:4px solid #38bdf8;display:flex;align-items:center;gap:30px;padding:0 40px;transform:scale(${o2})">
+    <div style="font-size:100px">💻</div><div><div style="font-family:MB;font-size:52px">PC y Mac</div><div style="font-family:MBold;font-size:36px;color:#7dd3fc">US$39.99 · pago único</div></div></div>
+  <div class="a c" style="top:1440px;font-family:MB;font-size:46px;opacity:${eo((d-2)/.4)}">💬 Escríbenos por WhatsApp</div>`;
+}
+
+const CUTS=[T.eso,T.esto,T.pegas,T.clips,T.listos,T.todo,T.prefieres,T.llego,T.sin1,T.ytus,T.un,T.en,T.entra];
+window.render=function(t){
+  let h;
+  if(t<T.eso)h=sA(t);else if(t<T.esto)h=sB(t);else if(t<T.pegas)h=sC(t);else if(t<T.clips)h=sD(t);else if(t<T.listos)h=sE(t);else if(t<T.todo)h=sF(t);
+  else if(t<T.prefieres)h=sG(t);else if(t<T.llego)h=sH(t);else if(t<T.sin1)h=sI(t);else if(t<T.ytus)h=sJ(t);else if(t<T.un)h=sK(t);else if(t<T.en)h=sL(t);else if(t<T.entra)h=sM(t);else h=sN(t);
+  stage.innerHTML=h;cap.innerHTML=caption(t);
+  let sx=0,sy=0;for(const [t0,a] of [[T.eso,30],[T.sin1,16],[T.sin2,16],[T.tuyo,18],[T.corta,22],[T.entra,16]]){const d=t-t0;if(d>=0&&d<.3){const k=a*(1-d/.3);sx+=(rnd(t*30+1)-.5)*2*k;sy+=(rnd(t*30+7)-.5)*2*k;}}
+  stage.style.transform=`translate(${sx}px,${sy}px)`;
+  let fo=0;for(const c of CUTS){const d=t-c;if(d>=0&&d<.14)fo=Math.max(fo,(c===T.eso||c===T.entra||c===T.llego?.8:.3)*(1-d/.14));}
+  fx.innerHTML=`<div class="a" style="inset:0;background:#fff;opacity:${fo}"></div>`;
+};
+window.TIMES=T;render(0);
+</script></body></html>

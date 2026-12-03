@@ -37,3 +37,14 @@ Source: `source/pc-mac/` — `python vo.py vo` (voice + words.json, needs an Ele
 `python music.py` (bed.wav, helpers from `anuncio-tony/music3.py`), `N=720 node frames.js $PWD`
 (fonts in `fonts/` as in anuncio-tony), then mix with ffmpeg (voice delayed 0.25 s, music ducked
 with sidechaincompress, loudnorm -14 LUFS).
+
+## clipeo-web-y-pc-mac.mp4
+36 s ad for the whole product (Tony's voice): «¿Horas editando?» → «Se acabó» → the real
+website on a phone (landing, pasting a link, a vertical clip with Flow subtitles, music and
+effects, TikTok/Reels/Shorts, Planes) → «¿Prefieres tu computadora?» → the desktop app on a
+laptop (Windows and Mac) → «Sin minutos, sin créditos» → videos stay with you → US$39.99 one
+payment → phone and laptop together, «Tú creas, Clipeo corta» → end card with both options.
+Source: `source/web-pc-mac/` — `python vo.py vo` (voice + words.json, needs an ElevenLabs key),
+`python music.py` (bed.wav, helpers from `pc-mac/music.py`), `N=1098 node frames.js $PWD`
+(fonts in `fonts/` as in anuncio-tony; screenshots are real pages of clipeo.us and the app),
+then mix with ffmpeg as for clipeo-pc-mac.mp4.
