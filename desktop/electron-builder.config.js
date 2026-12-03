@@ -26,6 +26,7 @@ module.exports = {
     artifactName: "Clipeo-Windows-${arch}.${ext}",
   },
   nsis: {
+    artifactName: "Clipeo-Windows-${arch}.${ext}",
     oneClick: true,
     perMachine: false,
     createDesktopShortcut: true,
