@@ -30,7 +30,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: npm ci
-      - run: npm run ${{ matrix.script }}
+      - name: Build the installers
+        shell: bash
+        run: |
+          # Unset signing variables that are empty (no secret configured): an empty
+          # CSC_LINK would be read as "the project folder" and break the build.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          npm run ${{ matrix.script }}
         env:
           # Optional signing (see desktop/README.md). Without them the Mac app is signed ad hoc.
           CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
