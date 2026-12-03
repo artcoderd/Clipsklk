@@ -6,8 +6,8 @@ Clipeo. La web clipeo.us sigue igual con sus planes.
 
 | Archivo | Para |
 |---|---|
-| `Clipeo-Mac-Apple.dmg` | Mac con chip Apple M1, M2, M3 o M4 (macOS 12+) |
-| `Clipeo-Mac-Intel.dmg` | Mac con procesador Intel (macOS 12+) |
+| `Clipeo-Mac-Intel.dmg` | Mac con Intel y con Apple M1–M4 (en Apple corre con Rosetta) · macOS 12+ |
+| `Clipeo-Mac-Apple.dmg` | Versión nativa para Apple M1–M4: solo se arma al lanzar el flujo a mano (Actions → App de escritorio → Run workflow), porque GitHub casi nunca tiene esas máquinas libres |
 | `Clipeo-Windows.exe` | Windows 10/11 de 64 bits |
 
 Se descargan desde **clipeo.us/descargar** y desde la tarjeta «Clipeo para PC y Mac» de

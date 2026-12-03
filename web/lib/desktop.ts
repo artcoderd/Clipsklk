@@ -3,12 +3,13 @@
 // with a code (see api/app/routers/desktop.py).
 export const DESKTOP_BASE = "https://github.com/artcoderd/Clipsklk/releases/latest/download";
 
-export type DesktopOS = "mac" | "macintel" | "win";
+export type DesktopOS = "mac" | "win";
 export type DesktopOffer = { price_label: string; devices: number };
 
 export const DESKTOP_FILES: Record<DesktopOS, { file: string; name: string; sub: string; icon: string }> = {
-  mac: { file: "Clipeo-Mac-Apple.dmg", name: "Mac (Apple M1–M4)", sub: "Mac con chip Apple M1, M2, M3 o M4 · macOS 12+", icon: "🍎" },
-  macintel: { file: "Clipeo-Mac-Intel.dmg", name: "Mac (Intel)", sub: "Mac con procesador Intel · macOS 12+", icon: "🍏" },
+  // The Intel build also runs on Apple M1–M4 (macOS translates it with Rosetta). GitHub has
+  // had no Apple-chip build machines free; when Clipeo-Mac-Apple.dmg exists it can be offered here.
+  mac: { file: "Clipeo-Mac-Intel.dmg", name: "Mac", sub: "Intel y Apple M1, M2, M3 y M4 · macOS 12+", icon: "🍎" },
   win: { file: "Clipeo-Windows.exe", name: "Windows", sub: "Windows 10 y 11 (64 bits)", icon: "🪟" },
 };
 

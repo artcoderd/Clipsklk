@@ -13,16 +13,7 @@ type OS = DesktopOS | "other";
 
 function detect(): OS {
   const ua = navigator.userAgent;
-  if (/Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua)) {
-    // Browsers report "Intel" on every Mac; the GPU name tells Apple chips apart.
-    try {
-      const gl = document.createElement("canvas").getContext("webgl");
-      const ext = gl?.getExtension("WEBGL_debug_renderer_info");
-      const gpu = ext ? String(gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "";
-      if (/Intel|AMD|Radeon|NVIDIA/i.test(gpu) && !/Apple/i.test(gpu)) return "macintel";
-    } catch {}
-    return "mac";
-  }
+  if (/Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua)) return "mac";
   if (/Windows/.test(ua)) return "win";
   return "other";
 }
@@ -60,13 +51,13 @@ export default function DownloadPage() {
         )}
       </section>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 sm:grid-cols-2">
         {(Object.keys(FILES) as (keyof typeof FILES)[]).map((k) => (
           <a key={k} href={desktopUrl(k)}
              className={`glass block rounded-3xl p-5 transition hover:bg-white/10 ${os === k ? "ring-2 ring-fuchsia-400" : ""}`}>
             <p className="text-lg font-bold">{FILES[k].icon} {FILES[k].name}</p>
             <p className="mt-1 text-sm text-white/55">{FILES[k].sub}</p>
-            {k !== "win" && <p className="mt-1 text-xs text-white/35">¿Cuál tengo? Menú  → Acerca de esta Mac → «Chip» o «Procesador».</p>}
+            {k === "mac" && <p className="mt-1 text-xs text-white/35">En Mac con chip Apple, si te lo pide, acepta instalar «Rosetta» (una sola vez).</p>}
             <p className="mt-3 text-sm font-semibold text-fuchsia-300">Descargar →</p>
           </a>
         ))}

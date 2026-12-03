@@ -140,7 +140,9 @@ jobs:
 
   mac-apple:
     needs: release
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    # Only when started by hand (Actions -> App de escritorio -> Run workflow): GitHub's
+    # Apple-chip machines are usually busy. Until then Apple Macs use the Intel build (Rosetta).
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name == 'workflow_dispatch' }}
     permissions: { contents: write }
     runs-on: macos-15
     timeout-minutes: 90
