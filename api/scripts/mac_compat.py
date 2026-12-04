@@ -1,12 +1,12 @@
 """Clipeo para PC y Mac: make the engine's libraries run on older Macs.
 
 GitHub builds the Mac app on macOS 15, so pip picks wheels made for macOS 14/15 when a
-package offers them (numpy, OpenCV...). Those can fail on a customer's macOS 12/13 (a
+package offers them (numpy, OpenCV...). Those can fail on a customer's macOS 13/14 (a
 library built for a newer macOS asks the system for things it doesn't have). This
 replaces every installed wheel tagged for a macOS newer than TARGET with the same version
 built for TARGET, and stops the build if a package has none.
 
-    python scripts/mac_compat.py [12.0]
+    python scripts/mac_compat.py [13.0]
 """
 import platform
 import re
@@ -16,7 +16,7 @@ import tempfile
 from importlib import metadata
 from pathlib import Path
 
-TARGET = tuple(int(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "12.0").split("."))
+TARGET = tuple(int(x) for x in (sys.argv[1] if len(sys.argv) > 1 else "13.0").split("."))
 ARCH = "arm64" if platform.machine() == "arm64" else "x86_64"
 PY = f"{sys.version_info.major}{sys.version_info.minor}"
 TAG = re.compile(r"macosx_(\d+)_(\d+)_")

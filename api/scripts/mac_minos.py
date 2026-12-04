@@ -1,6 +1,6 @@
 """Clipeo para PC y Mac: fail the Mac build if any library needs a macOS newer than the target.
 
-    python scripts/mac_minos.py 12.0 desktop/build/local/engine desktop/build/local/ffmpeg
+    python scripts/mac_minos.py 13.0 desktop/build/local/engine desktop/build/local/ffmpeg
 
 Reads the minimum macOS each Mach-O file (program or library) declares with `otool -l`.
 """
