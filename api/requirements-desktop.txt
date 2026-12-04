@@ -1,5 +1,15 @@
-# Clipeo para PC y Mac: the engine bundled into the desktop app (see clipeo-engine.spec)
--r requirements-worker.txt
+# Clipeo para PC y Mac: the engine bundled into the desktop app (see clipeo-engine.spec).
+# Same as requirements-worker.txt (tests/test_local.py checks they match) except OpenCV:
+# the newest OpenCV wheels for Intel Macs need macOS 15, and the app runs on macOS 12+.
+-r requirements.txt
+numpy==2.5.5
+faster-whisper==1.2.1
+yt-dlp==2026.11.23
+opencv-python-headless==4.10.0.84
+streamlink==8.6.3
+chat-downloader==0.2.8
+websockets==17.4
+curl_cffi==0.17.0
 # Redis replacement inside the app (no server to install); locks use Lua scripts
 fakeredis[lua]==2.41.0
 pyinstaller==6.22.3

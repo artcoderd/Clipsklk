@@ -95,3 +95,20 @@ def test_list_my_clips(client):
     login(client, "a@x.com")
     rows = client.get("/clips").json()
     assert [(r["project"], r["title"], r["duration"]) for r in rows] == [("Mi directo", "Gol", 20.0)]
+
+
+def test_desktop_requirements_match_the_worker():
+    """The app's engine uses the same libraries as the server worker, except OpenCV (macOS 12+)."""
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parents[1]
+
+    def pins(name):
+        lines = [l.split("#")[0].strip() for l in (here / name).read_text().splitlines()]
+        return {l.split("==")[0].lower(): l for l in lines if l and not l.startswith("-r")}
+
+    worker, desktop = pins("requirements-worker.txt"), pins("requirements-desktop.txt")
+    for name, line in worker.items():
+        if name != "opencv-python-headless":
+            assert desktop.get(name) == line, f"requirements-desktop.txt: {line}"
+    assert desktop["opencv-python-headless"].startswith("opencv-python-headless==4.10")
