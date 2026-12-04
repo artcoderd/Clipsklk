@@ -16,3 +16,6 @@ fakeredis[lua]==2.41.0
 pyinstaller==6.22.3
 # 26.x on PyPI has no Intel Mac build for macOS 13 (built locally it targets the runner's macOS 15)
 argon2-cffi-bindings==25.1.0
+# Newer versions have no Intel Mac build: compiled on the runner they need a separate OpenSSL.
+# 48.0.1 comes ready-made with OpenSSL inside (macOS 10.9+).
+cryptography==48.0.1
