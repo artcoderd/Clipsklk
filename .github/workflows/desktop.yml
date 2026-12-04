@@ -44,7 +44,7 @@ jobs:
         run: |
           python -m pip install -r requirements-desktop.txt
           # Libraries made for the runner's macOS 15 would not open on customers' macOS 13-14.
-          if [ "$RUNNER_OS" = macOS ]; then python scripts/mac_compat.py 13.0; fi
+          if [ "$RUNNER_OS" = macOS ]; then python scripts/mac_compat.py 13.4; fi
           pyinstaller --noconfirm clipeo-engine.spec
           mkdir -p ../desktop/build/local
           mv dist/clipeo-engine ../desktop/build/local/engine
@@ -77,7 +77,7 @@ jobs:
           "$E" --tool yt-dlp --version
           # Everything a clip needs (frames, fonts, OpenCV, video libraries) is inside.
           "$E" --check
-          if [ "$RUNNER_OS" = macOS ]; then python ../../../api/scripts/mac_minos.py 13.0 engine ffmpeg; fi
+          if [ "$RUNNER_OS" = macOS ]; then python ../../../api/scripts/mac_minos.py 13.4 engine ffmpeg; fi
           if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM clipeo-engine.exe || true; else pkill -f clipeo-engine || true; fi
 
       - name: Website (Next.js standalone)
@@ -170,7 +170,7 @@ jobs:
         run: |
           python -m pip install -r requirements-desktop.txt
           # Libraries made for the runner's macOS 15 would not open on customers' macOS 13-14.
-          if [ "$RUNNER_OS" = macOS ]; then python scripts/mac_compat.py 13.0; fi
+          if [ "$RUNNER_OS" = macOS ]; then python scripts/mac_compat.py 13.4; fi
           pyinstaller --noconfirm clipeo-engine.spec
           mkdir -p ../desktop/build/local
           mv dist/clipeo-engine ../desktop/build/local/engine
@@ -203,7 +203,7 @@ jobs:
           "$E" --tool yt-dlp --version
           # Everything a clip needs (frames, fonts, OpenCV, video libraries) is inside.
           "$E" --check
-          if [ "$RUNNER_OS" = macOS ]; then python ../../../api/scripts/mac_minos.py 13.0 engine ffmpeg; fi
+          if [ "$RUNNER_OS" = macOS ]; then python ../../../api/scripts/mac_minos.py 13.4 engine ffmpeg; fi
           if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM clipeo-engine.exe || true; else pkill -f clipeo-engine || true; fi
 
       - name: Website (Next.js standalone)

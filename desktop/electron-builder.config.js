@@ -30,7 +30,7 @@ module.exports = {
     identity: signing ? undefined : "-",
     hardenedRuntime: signing,
     notarize: signing && Boolean(process.env.APPLE_ID),
-    minimumSystemVersion: "13.0",
+    minimumSystemVersion: "13.4",
     // Reacción uses the camera and the microphone.
     extendInfo: {
       NSCameraUsageDescription: "Clipeo usa la cámara para grabar tus reacciones a los clips.",
