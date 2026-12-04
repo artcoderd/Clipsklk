@@ -8,6 +8,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { Local, SESSION_COOKIE } = require("./engine");
+const { Updater } = require("./updater");
+const support = require("./support");
 
 // Activation codes and updates. CLIPEO_URL (development) opens that Clipeo instead of
 // starting one on this computer.
@@ -16,7 +18,6 @@ const REMOTE = (process.env.CLIPEO_URL || "").replace(/\/$/, "");
 let START = REMOTE;                 // the local Clipeo once started: http://127.0.0.1:<port>
 let HOME = REMOTE ? new URL(REMOTE) : null;
 let local = null;
-const RELEASES = "https://api.github.com/repos/artcoderd/Clipsklk/releases?per_page=20";
 const DOWNLOAD_PAGE = `${SITE}/descargar`;
 
 // Sites that must open inside the app so the login/payment comes back to it
@@ -267,12 +268,24 @@ function setupDownloads() {
   });
 }
 
-// Only what Clipeo uses: notifications, clipboard and full screen (video preview).
+// Only what Clipeo uses: notifications, clipboard, full screen (video preview) and the
+// camera + microphone (Reacción).
 function setupPermissions() {
-  const allowed = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen"]);
-  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
-    cb(isOurs(wc.getURL()) && allowed.has(permission));
+  const allowed = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "media"]);
+  session.defaultSession.setPermissionRequestHandler(async (wc, permission, cb, details) => {
+    if (!isOurs(wc.getURL()) || !allowed.has(permission)) return cb(false);
+    if (permission === "media" && process.platform === "darwin") {
+      // macOS asks the person once (System Settings → Privacy → Camera / Microphone).
+      const { systemPreferences } = require("electron");
+      const kinds = (details && details.mediaTypes) || ["video", "audio"];
+      for (const k of kinds) {
+        const kind = k === "video" ? "camera" : "microphone";
+        if (systemPreferences.getMediaAccessStatus(kind) !== "granted" && !(await systemPreferences.askForMediaAccess(kind))) return cb(false);
+      }
+    }
+    cb(true);
   });
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => Boolean(wc) && isOurs(wc.getURL()) && allowed.has(permission));
 }
 
 // ------------------------------------------------------------- menu (Spanish)
@@ -307,7 +320,7 @@ function buildMenu() {
       submenu: [
         { label: "Inicio", accelerator: "CmdOrCtrl+1", click: go("/") },
         { label: "Editor automático", accelerator: "CmdOrCtrl+2", click: go("/auto") },
-        { label: "Mis clips", accelerator: "CmdOrCtrl+3", click: go("/clips") },
+        { label: "Reacción (cámara)", accelerator: "CmdOrCtrl+3", click: go("/reaccion") },
         { label: "Mi cuenta (claves de IA)", accelerator: "CmdOrCtrl+4", click: go("/cuenta") },
         { type: "separator" },
         { label: "Abrir la carpeta de mis videos", click: () => local && shell.openPath(local.videosDir) },
@@ -341,32 +354,120 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// ------------------------------------------------------------- new versions
-function newer(a, b) {   // is version a newer than b? ("1.2.0" vs "1.1.9")
-  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
-  return false;
+// ------------------------------------------------------------- new versions (updater.js)
+let updater = null;
+let askedFor = null;          // the version we already asked about (ask once per version)
+
+function sendToPage(channel, data) {
+  if (win && !win.isDestroyed() && isOurs(win.webContents.getURL())) win.webContents.send(channel, data);
+}
+
+function setupUpdates() {
+  updater = new Updater(logLine);
+  updater.onChange((st) => {
+    if (win && !win.isDestroyed()) win.setProgressBar(st.status === "downloading" ? Math.max(0.01, (st.progress || 0) / 100) : -1);
+    sendToPage("clipeo:update-state", st);
+  });
+}
+
+async function installNow() {
+  const { response } = await dialog.showMessageBox(win, {
+    type: "info", buttons: ["Reiniciar ahora", "Al cerrar Clipeo"], defaultId: 0, cancelId: 1,
+    message: `Clipeo ${updater.state.latest} está listo`,
+    detail: "Clipeo se cierra un momento y se abre ya actualizado. Tus videos, clips y tu código se mantienen.",
+  });
+  if (response === 0 && updater.install(true)) app.quit();
+}
+
+async function downloadAndInstall() {
+  await updater.download();
+  if (updater.state.status === "ready") await installNow();
+  else if (updater.state.status === "error") {
+    dialog.showMessageBox(win, { type: "warning", message: "No se pudo descargar la actualización",
+      detail: "Revisa tu conexión e inténtalo otra vez desde Ayuda → Buscar actualizaciones." });
+  }
 }
 
 async function checkForUpdates(manual = false) {
-  try {
-    const r = await net.fetch(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
-    if (!r.ok) throw new Error(String(r.status));
-    const rel = (await r.json()).find((x) => !x.draft && !x.prerelease && /^desktop-v\d/.test(x.tag_name));
-    const latest = rel ? rel.tag_name.replace(/^desktop-v/, "") : null;
-    if (latest && newer(latest, app.getVersion())) {
+  const st = await updater.check();
+  if (st.status === "ready") return void (manual && installNow());
+  if (st.status === "downloading") return;
+  if (st.status === "available") {
+    if (!manual && askedFor === st.latest) return;
+    askedFor = st.latest;
+    if (!st.canInstall) {
+      const mac = process.platform === "darwin";
       const { response } = await dialog.showMessageBox(win, {
         type: "info", buttons: ["Descargar", "Más tarde"], defaultId: 0, cancelId: 1,
-        message: `Hay una nueva versión de Clipeo (${latest})`,
-        detail: "Descárgala e instálala encima de esta. Tus datos se mantienen.",
+        message: `Hay una nueva versión de Clipeo (${st.latest})`,
+        detail: mac && st.reason === "move_to_applications"
+          ? "Para que Clipeo se actualice solo, arrastra Clipeo a la carpeta Aplicaciones y ábrelo desde allí. Por ahora puedes descargarla."
+          : "Descárgala e instálala encima de esta. Tus datos se mantienen.",
       });
       if (response === 0) shell.openExternal(DOWNLOAD_PAGE);
-    } else if (manual) {
+      return;
+    }
+    const mb = st.size ? ` (${Math.round(st.size / 1e6)} MB)` : "";
+    const { response } = await dialog.showMessageBox(win, {
+      type: "info", buttons: ["Actualizar ahora", "Más tarde"], defaultId: 0, cancelId: 1,
+      message: `Hay una nueva versión de Clipeo (${st.latest})`,
+      detail: `Se descarga${mb} y se instala sola, sin reinstalar nada. Puedes seguir usando Clipeo mientras tanto; tus videos, clips y tu código se mantienen.`,
+    });
+    if (response === 0) downloadAndInstall();
+  } else if (manual) {
+    if (st.status === "error") {
+      dialog.showMessageBox(win, { type: "warning", message: "No pudimos buscar actualizaciones", detail: "Revisa tu conexión e inténtalo de nuevo." });
+    } else {
       dialog.showMessageBox(win, { type: "info", message: "Tienes la última versión", detail: `Clipeo ${app.getVersion()}` });
     }
-  } catch {
-    if (manual) dialog.showMessageBox(win, { type: "warning", message: "No pudimos buscar actualizaciones", detail: "Revisa tu conexión e inténtalo de nuevo." });
   }
+}
+
+// What the Clipeo pages (Soporte, Reacción) may ask the app for.
+function setupPageBridge() {
+  const fromUs = (event) => {
+    const url = event.senderFrame && event.senderFrame.url;
+    return Boolean(url) && isOurs(url);
+  };
+  ipcMain.handle("clipeo:info", (event) => fromUs(event) ? {
+    version: app.getVersion(), platform: process.platform, arch: process.arch,
+    rosetta: Boolean(app.runningUnderARM64Translation), videos: local ? local.videosDir : null,
+  } : null);
+  // Contact channels (WhatsApp, Instagram…) as set on clipeo.us.
+  ipcMain.handle("clipeo:site-info", async (event) => {
+    if (!fromUs(event)) return null;
+    try {
+      const r = await net.fetch(`${SITE}/api/site/info`);
+      return r.ok ? await r.json() : null;
+    } catch {
+      return null;
+    }
+  });
+  ipcMain.handle("clipeo:update-check", (event) => fromUs(event) ? updater.check() : null);
+  ipcMain.handle("clipeo:update-state", (event) => fromUs(event) ? updater.state : null);
+  ipcMain.handle("clipeo:update-download", (event) => {
+    if (!fromUs(event)) return null;
+    if (updater.state.status === "ready") return void installNow();
+    if (updater.state.status === "available" && updater.state.canInstall) downloadAndInstall();
+    else if (updater.state.status === "available") shell.openExternal(DOWNLOAD_PAGE);
+    return updater.state;
+  });
+  ipcMain.handle("clipeo:support-report", async (event) => {
+    if (!fromUs(event)) return null;
+    const file = await support.writeReport({ app, local, updater, logLine });
+    shell.showItemInFolder(file);
+    return { file: path.basename(file) };
+  });
+  ipcMain.handle("clipeo:diagnose", async (event) => (fromUs(event) ? support.diagnose({ app, local }) : null));
+  ipcMain.handle("clipeo:save-reaction", async (event, name, bytes) => {
+    if (!fromUs(event) || !local) return null;
+    return support.saveReaction(local.videosDir, String(name || ""), bytes);
+  });
+  ipcMain.handle("clipeo:show-file", (event, file) => {
+    if (!fromUs(event) || !local) return;
+    const full = path.resolve(local.videosDir, String(file || ""));
+    if (full.startsWith(path.resolve(local.videosDir) + path.sep)) shell.showItemInFolder(full);
+  });
 }
 
 // ------------------------------------------------------------- start
@@ -379,12 +480,18 @@ if (!app.requestSingleInstanceLock()) {
     win.focus();
   });
   app.setAboutPanelOptions({ applicationName: "Clipeo", copyright: "clipeo.us", website: SITE });
-  app.on("will-quit", () => { if (local) local.stop(); });
+  app.on("will-quit", () => {
+    if (local) local.stop();
+    // A downloaded update the customer left for later goes in when Clipeo closes.
+    if (updater && updater.state.status === "ready") updater.install(false);
+  });
   app.whenReady().then(() => {
     if (process.platform === "win32") app.setAppUserModelId("us.clipeo.desktop");
     setupPermissions();
     setupActivation();
     setupDownloads();
+    setupUpdates();
+    setupPageBridge();
     buildMenu();
     createWindow();
     if (!process.env.CLIPEO_NO_UPDATE_CHECK) {

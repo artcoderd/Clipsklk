@@ -171,4 +171,4 @@ class Local {
   }
 }
 
-module.exports = { Local, SESSION_COOKIE };
+module.exports = { Local, SESSION_COOKIE, locate };

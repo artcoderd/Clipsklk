@@ -23,7 +23,33 @@ Se descargan desde **clipeo.us/descargar** y desde la tarjeta «Clipeo para PC y
    computadora o bloqueas el código.
 
 La app solo usa clipeo.us para comprobar el código (si no hay internet, sigue
-funcionando) y para avisar de versiones nuevas.
+funcionando) y GitHub para las actualizaciones.
+
+## Qué tiene la app
+
+- **Proyectos y editor automático**, igual que la web (directos y videos grabados).
+- **Reacción** (solo en la app): el cliente enciende su cámara, elige uno de sus clips (o un
+  video de su computadora) y graba su reacción con los dos en el mismo video. Formatos
+  vertical, horizontal, cuadrado y 4:5; diseños «Tú arriba», «Clip arriba», «Ventanita»,
+  «Burbuja» y «Tú en grande»; texto, marco y volumen del clip y de la voz. Se guarda en MP4 en
+  **Videos/Clipeo/Reacciones**.
+- **Soporte**: «Crear informe» guarda en Descargas un archivo con los registros y los datos
+  de la computadora (sin claves ni videos) para mandarlo por WhatsApp; «Diagnosticar
+  rendimiento» revisa memoria, procesador, disco y tarjeta de video.
+
+## Actualizaciones automáticas (desde la 2.1.0)
+
+La app busca versiones nuevas al abrirse y cada 6 horas. Si hay una, pregunta «Actualizar
+ahora»: la descarga sola, se cierra un momento y se abre ya actualizada. No hay que
+reinstalar nada y se mantienen los videos, los clips y el código de activación. También desde
+**Soporte → Actualizaciones** y **Ayuda → Buscar actualizaciones**.
+
+- **Windows:** ejecuta el instalador nuevo en silencio y vuelve a abrir Clipeo.
+- **Mac:** copia la Clipeo.app nueva en lugar de la vieja (no hace falta certificado de
+  Apple). Clipeo tiene que estar en la carpeta **Aplicaciones**; si se abre desde la ventana
+  del .dmg, avisa que lo muevan.
+- Quien tenga la **2.0.0** tiene que instalar la 2.1.0 a mano una vez (la 2.0.0 solo abría la
+  página de descarga); de ahí en adelante, las actualizaciones son automáticas.
 
 ## Qué lleva dentro
 
@@ -42,9 +68,9 @@ primera vez se descarga el modelo de subtítulos (una sola vez).
 ## Publicar una versión nueva
 
 1. Cambia `"version"` en `desktop/package.json` (por ejemplo `2.0.1`).
-2. Sube el cambio. GitHub Actions («App de escritorio») construye los tres instaladores
-   y crea el release `desktop-v2.0.1`. La página de descarga apunta sola al más nuevo.
-3. Las apps instaladas avisan de la nueva versión.
+2. Sube el cambio. GitHub Actions («App de escritorio») construye los instaladores y crea
+   el release `desktop-v2.0.1`. La página de descarga apunta sola al más nuevo.
+3. Las apps instaladas (2.1.0 o más nueva) ofrecen «Actualizar ahora» y se actualizan solas.
 
 ## Probar en una computadora de desarrollo
 

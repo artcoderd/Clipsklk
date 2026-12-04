@@ -50,6 +50,20 @@ def _prepare_env() -> int:
     return port
 
 
+def run_tool(name: str, args: list[str]) -> None:
+    """streamlink and yt-dlp, bundled inside the engine, run as their own programs
+    (the live recorder pipes their output into ffmpeg)."""
+    if name == "streamlink":
+        from streamlink_cli.main import main as streamlink_main
+        sys.argv = ["streamlink", *args]
+        streamlink_main()
+    elif name == "yt-dlp":
+        import yt_dlp
+        yt_dlp.main(args)
+    else:
+        sys.exit(f"unknown tool {name}")
+
+
 def main() -> None:
     port = _prepare_env()
     if getattr(sys, "frozen", False):
@@ -63,4 +77,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    main()
+    if len(sys.argv) > 2 and sys.argv[1] == "--tool":
+        run_tool(sys.argv[2], sys.argv[3:])
+    else:
+        main()

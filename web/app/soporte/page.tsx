@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 
 import { Icon3D, type IconKind } from "@/components/brand/Icon3D";
 import { Brand } from "@/components/brand/LogoMark";
+import { DesktopSupport } from "@/components/desktop/DesktopSupport";
 import { Shell } from "@/components/Shell";
 import { api } from "@/lib/api";
 import { LangToggle, useLang } from "@/lib/i18n";
+import { desktopBridge, type DesktopBridge } from "@/lib/desktop";
 import { useMe } from "@/lib/useMe";
 import { waLink } from "@/lib/whatsapp";
 
@@ -29,8 +31,13 @@ export default function SupportPage() {
   const [info, setInfo] = useState<SiteInfo | null>(null);
   const [tour, setTour] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [bridge, setBridge] = useState<DesktopBridge | null>(null);
   useEffect(() => {
-    api<SiteInfo>("/site/info").then(setInfo).catch(() => {});
+    const b = desktopBridge();
+    setBridge(b);
+    // In the PC/Mac app the contact channels come from clipeo.us (the local Clipeo has none).
+    const fromSite = b?.siteInfo ? b.siteInfo().then((i) => (i ? (i as SiteInfo) : Promise.reject())) : Promise.reject();
+    fromSite.catch(() => api<SiteInfo>("/site/info")).then(setInfo).catch(() => {});
   }, []);
 
   const channels: { kind: IconKind; name: string; sub: string; href: string | null }[] = [
@@ -70,23 +77,28 @@ export default function SupportPage() {
         </div>
       </div>
 
-      <Link href="/descargar" className="glass mb-4 flex items-center justify-between gap-4 rounded-3xl p-5 transition hover:bg-white/10">
-        <div>
-          <p className="font-bold">💻 Clipeo para PC y Mac</p>
-          <p className="text-sm text-white/55">Descarga la app para Windows y Mac (Intel y Apple M1, M2, M3, M4).</p>
-        </div>
-        <span className="shrink-0 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black">Descargar</span>
-      </Link>
+      {bridge ? <DesktopSupport bridge={bridge} /> : (
+        <>
+          <Link href="/descargar" className="glass mb-4 flex items-center justify-between gap-4 rounded-3xl p-5 transition hover:bg-white/10">
+            <div>
+              <p className="font-bold">💻 Clipeo para PC y Mac</p>
+              <p className="text-sm text-white/55">Descarga la app para Windows y Mac (Intel y Apple M1, M2, M3, M4).</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black">Descargar</span>
+          </Link>
 
-      <div className="glass mb-4 flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5">
-        <div>
-          <p className="font-bold">📦 Informe para soporte</p>
-          <p className="text-sm text-white/55">Copia los datos que necesitamos para ayudarte (tu cuenta, navegador y página). No incluye contraseñas ni videos.</p>
-        </div>
-        <button onClick={copyReport} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black">
-          {copied ? "Copiado ✓" : "Copiar informe"}
-        </button>
-      </div>
+          <div className="glass mb-4 flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5">
+            <div>
+              <p className="font-bold">📦 Informe para soporte</p>
+              <p className="text-sm text-white/55">Copia los datos que necesitamos para ayudarte (tu cuenta, navegador y página). No incluye contraseñas ni videos.</p>
+            </div>
+            <button onClick={copyReport} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black">
+              {copied ? "Copiado ✓" : "Copiar informe"}
+            </button>
+          </div>
+
+        </>
+      )}
 
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {channels.map((c) => {
@@ -119,10 +131,21 @@ export default function SupportPage() {
       <div className="glass rounded-3xl p-5">
         <p className="mb-3 font-bold">Antes de escribir</p>
         <ul className="list-disc space-y-2 pl-5 text-sm text-white/70">
-          <li><b className="text-white">YouTube u otra plataforma bloquea la descarga:</b> descarga el video y súbelo como archivo en «Video grabado → Subir archivo».</li>
-          <li><b className="text-white">El directo no conecta:</b> revisa que el link sea del canal y que el directo sea público. Puedes empezar antes de que arranque: Clipeo espera.</li>
-          <li><b className="text-white">Me quedé sin minutos:</b> mira tu saldo en <Link href="/planes" className="text-amber-300 underline">Plan</Link> y escríbenos por WhatsApp para recargar.</li>
-          <li><b className="text-white">No me llegan los clips a Telegram:</b> revisa <Link href="/publicar#telegram" className="text-amber-300 underline">Publicar → Telegram</Link> y que le hayas dado «Iniciar» al bot.</li>
+          {bridge && (
+            <>
+              <li><b className="text-white">El directo dice «se perdió la conexión» o no arranca:</b> actualiza Clipeo (arriba, «Actualizaciones»). Revisa que el directo sea público y que esté en vivo; si es un video ya terminado, úsalo en «Video grabado».</li>
+              <li><b className="text-white">YouTube pide «confirmar que no eres un robot»:</b> es YouTube frenando muchas descargas seguidas desde tu internet. Espera unos minutos o descarga el video y súbelo como archivo.</li>
+              <li><b className="text-white">Poco espacio en el disco:</b> borra proyectos viejos en Proyectos, o mueve tus clips de la carpeta Videos › Clipeo a otro disco.</li>
+            </>
+          )}
+          {!bridge && (
+            <>
+              <li><b className="text-white">YouTube u otra plataforma bloquea la descarga:</b> descarga el video y súbelo como archivo en «Video grabado → Subir archivo».</li>
+              <li><b className="text-white">El directo no conecta:</b> revisa que el link sea del canal y que el directo sea público. Puedes empezar antes de que arranque: Clipeo espera.</li>
+              <li><b className="text-white">Me quedé sin minutos:</b> mira tu saldo en <Link href="/planes" className="text-amber-300 underline">Plan</Link> y escríbenos por WhatsApp para recargar.</li>
+              <li><b className="text-white">No me llegan los clips a Telegram:</b> revisa <Link href="/publicar#telegram" className="text-amber-300 underline">Publicar → Telegram</Link> y que le hayas dado «Iniciar» al bot.</li>
+            </>
+          )}
         </ul>
       </div>
 

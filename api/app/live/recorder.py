@@ -13,6 +13,7 @@ import json
 import logging
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -81,15 +82,31 @@ class Timeline:
         return tl
 
 
+def tool(name: str) -> list[str]:
+    """How to run streamlink / yt-dlp. On a server they are installed programs; in the
+    PC/Mac app they live inside the engine as libraries, and the engine runs them
+    itself (local_main.py: clipeo-engine --tool <name> ...)."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--tool", name]
+    exe = shutil.which(name)
+    if exe:
+        return [exe]
+    return [sys.executable, "-m", {"streamlink": "streamlink_cli", "yt-dlp": "yt_dlp"}[name]]
+
+
 def source_command(url: str, use_ytdlp: bool = False) -> list[str]:
     if use_ytdlp:
-        return ["yt-dlp", "--quiet", "--no-warnings", "-f", "best", "-o", "-", url]
-    return ["streamlink", "--stdout", "--loglevel", "error", "--retry-open", "2",
-            "--stream-timeout", "30", "--hls-live-edge", "3", url, QUALITY]
+        return tool("yt-dlp") + ["--quiet", "--no-warnings", "--no-part", "-f", "best", "-o", "-", url]
+    return tool("streamlink") + ["--stdout", "--loglevel", "error", "--retry-open", "2",
+                                 "--stream-timeout", "30", "--hls-live-edge", "3", url, QUALITY]
 
 
 def streamlink_can_handle(url: str) -> bool:
-    r = subprocess.run(["streamlink", "--can-handle-url", url], capture_output=True, timeout=30)
+    try:
+        r = subprocess.run(tool("streamlink") + ["--can-handle-url", url], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        log.warning("streamlink is not available", exc_info=True)
+        return False
     return r.returncode == 0
 
 
@@ -114,7 +131,9 @@ class Recorder:
         """Blocks until the broadcast ends, is stopped or hits the time limit.
         Returns why: "stopped" | "ended" | "max_duration"."""
         self.root.mkdir(parents=True, exist_ok=True)
-        use_ytdlp = not streamlink_can_handle(self.url) and shutil.which("yt-dlp") is not None
+        # streamlink first when it knows the site; yt-dlp otherwise. While no video has
+        # arrived, each failed try switches to the other one (one of them may be blocked).
+        use_ytdlp = not streamlink_can_handle(self.url)
         last_video = time.time()
         backoff = 5.0
         while not self.stop.is_set():
@@ -127,6 +146,8 @@ class Recorder:
                 return "stopped"
             if got:
                 last_video, backoff = time.time(), 5.0
+            elif not self.timeline.segments:
+                use_ytdlp = not use_ytdlp
             if time.time() - last_video > self.offline_grace:
                 return "ended"
             # The stream dropped or hasn't started: try again, a bit later each time.
@@ -140,8 +161,18 @@ class Recorder:
         self.session += 1
         start_n = len(self.timeline.segments)
         seglist = self.root / f"list_{self.session}.csv"
-        src = subprocess.Popen(source_command(self.url, use_ytdlp), stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        # What the source program says goes to a log (kept for support reports).
+        err = open(self.root / "source.log", "ab")
+        err.write(f"--- session {self.session} {'yt-dlp' if use_ytdlp else 'streamlink'} {time.ctime()}\n".encode())
+        err.flush()
+        try:
+            src = subprocess.Popen(source_command(self.url, use_ytdlp), stdout=subprocess.PIPE,
+                                   stderr=err, stdin=subprocess.DEVNULL)
+        except OSError as e:
+            err.write(f"could not start: {e}\n".encode())
+            err.close()
+            log.error("could not start the stream reader: %s", e)
+            return False
         enc = subprocess.Popen(
             ["ffmpeg", "-hide_banner", "-v", "error", "-nostdin", "-fflags", "+genpts", "-i", "pipe:0",
              "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy", "-f", "segment",
@@ -168,6 +199,13 @@ class Recorder:
                 except subprocess.TimeoutExpired:
                     p.kill()
             self._collect(seglist, seen)   # last (partial) segment
+            err.close()
+            try:
+                tail = (self.root / "source.log").read_bytes()[-600:].decode("utf-8", "replace").strip()
+                if tail:
+                    log.warning("stream reader (%s): %s", "yt-dlp" if use_ytdlp else "streamlink", tail.splitlines()[-1])
+            except OSError:
+                pass
         return len(self.timeline.segments) > start_n
 
     def _collect(self, seglist: Path, seen: int) -> int:

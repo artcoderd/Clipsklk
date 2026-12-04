@@ -1,9 +1,11 @@
 import re
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -43,6 +45,29 @@ def _serve(key: str, media_type: str, download_name: str | None = None, cache: s
     return FileResponse(path, media_type=media_type, filename=download_name,
                         content_disposition_type="attachment" if download_name else "inline",
                         headers={"Cache-Control": cache})
+
+
+class ClipBrief(BaseModel):
+    id: uuid.UUID
+    job_id: uuid.UUID
+    project: str
+    title: str
+    duration: float
+    version: int
+    created_at: datetime
+
+
+@router.get("", response_model=list[ClipBrief])
+def list_clips(limit: int = 200, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The user's finished clips, newest first (Reacción picks one of them)."""
+    rows = db.execute(
+        select(Clip, Job.title).join(Job, Job.id == Clip.job_id)
+        .where(Clip.user_id == user.id, Clip.render_status == "ready", Clip.storage_key.is_not(None))
+        .order_by(Clip.created_at.desc()).limit(max(1, min(limit, 500)))
+    ).all()
+    return [ClipBrief(id=c.id, job_id=c.job_id, project=title or "Proyecto", title=c.title or f"Clip {c.index}",
+                      duration=round(float(c.end - c.start), 1), version=c.version or 0, created_at=c.created_at)
+            for c, title in rows]
 
 
 class DeleteClipsIn(BaseModel):

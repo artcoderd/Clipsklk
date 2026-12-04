@@ -68,6 +68,10 @@ jobs:
           R=$(curl -fs http://127.0.0.1:8799/auth/config || true); echo "$R"
           echo "$R" | grep -q '"local":true' || { cat "$RUNNER_TEMP/engine.log"; exit 1; }
           curl -fs -X POST -H "x-clipeo-local: ci-secret-ci-secret" http://127.0.0.1:8799/auth/local-session > /dev/null
+          # The live recorder runs streamlink and yt-dlp from inside the engine.
+          "$E" --tool streamlink --can-handle-url "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+          "$E" --tool streamlink --can-handle-url "https://www.twitch.tv/clipeo"
+          "$E" --tool yt-dlp --version
           if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM clipeo-engine.exe || true; else pkill -f clipeo-engine || true; fi
 
       - name: Website (Next.js standalone)
@@ -184,6 +188,10 @@ jobs:
           R=$(curl -fs http://127.0.0.1:8799/auth/config || true); echo "$R"
           echo "$R" | grep -q '"local":true' || { cat "$RUNNER_TEMP/engine.log"; exit 1; }
           curl -fs -X POST -H "x-clipeo-local: ci-secret-ci-secret" http://127.0.0.1:8799/auth/local-session > /dev/null
+          # The live recorder runs streamlink and yt-dlp from inside the engine.
+          "$E" --tool streamlink --can-handle-url "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+          "$E" --tool streamlink --can-handle-url "https://www.twitch.tv/clipeo"
+          "$E" --tool yt-dlp --version
           if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM clipeo-engine.exe || true; else pkill -f clipeo-engine || true; fi
 
       - name: Website (Next.js standalone)

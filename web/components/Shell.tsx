@@ -12,6 +12,7 @@ import { Brand } from "./brand/LogoMark";
 const NAV: [string, string, IconKind][] = [
   ["/", "Proyectos", "projects"],
   ["/auto", "Editor", "magic"],
+  ["/reaccion", "Reacción", "camera"],
   ["/publicar", "Publicar", "publish"],
   ["/planes", "Planes", "plan"],
   ["/tienda", "Tienda", "store"],
@@ -19,7 +20,9 @@ const NAV: [string, string, IconKind][] = [
 ];
 
 // Clipeo para PC y Mac: no plans, store, publishing or panel; clips are uploaded by hand.
-const LOCAL_NAV = new Set(["/", "/auto", "/soporte"]);
+const LOCAL_NAV = new Set(["/", "/auto", "/reaccion", "/soporte"]);
+// Reacción (camera + clip) is part of the PC/Mac app only.
+const APP_ONLY = new Set(["/reaccion"]);
 
 export function Shell({ user, children, wide = false }: { user: User | null; children: ReactNode; wide?: boolean }) {
   const router = useRouter();
@@ -29,7 +32,7 @@ export function Shell({ user, children, wide = false }: { user: User | null; chi
     router.replace("/login");
   }
   const local = !!user?.local;
-  const nav = local ? NAV.filter(([href]) => LOCAL_NAV.has(href)) : NAV;
+  const nav = local ? NAV.filter(([href]) => LOCAL_NAV.has(href)) : NAV.filter(([href]) => !APP_ONLY.has(href));
   return (
     <div className={`mx-auto min-h-dvh ${wide ? "max-w-6xl" : "max-w-3xl"} px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]`}>
       <header className="mb-5 flex items-center justify-between gap-3">
@@ -55,7 +58,7 @@ export function Shell({ user, children, wide = false }: { user: User | null; chi
         </nav>
       </header>
       {user && (
-        <nav className={`mb-6 grid ${local ? "grid-cols-3" : "grid-cols-6"} gap-0.5 text-[10.5px] sm:flex sm:flex-wrap sm:gap-2 sm:text-sm`} aria-label="Secciones">
+        <nav className={`mb-6 grid ${local ? "grid-cols-4" : "grid-cols-6"} gap-0.5 text-[10.5px] sm:flex sm:flex-wrap sm:gap-2 sm:text-sm`} aria-label="Secciones">
           {nav.map(([href, label, icon]) => {
             const active = href === "/" ? path === "/" : path.startsWith(href);
             return (

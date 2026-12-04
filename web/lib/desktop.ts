@@ -14,3 +14,36 @@ export const DESKTOP_FILES: Record<DesktopOS, { file: string; name: string; sub:
 };
 
 export const desktopUrl = (os: DesktopOS) => `${DESKTOP_BASE}/${DESKTOP_FILES[os].file}`;
+
+// ---------------------------------------------------------------- inside the app
+export type UpdateState = {
+  status: "idle" | "checking" | "none" | "available" | "downloading" | "ready" | "error";
+  current: string; latest?: string | null; progress?: number; size?: number; canInstall?: boolean;
+  reason?: string | null; error?: string | null;
+};
+export type Diagnosis = {
+  memory: { total: number; free: number }; cpu: { model: string; cores: number };
+  disk: { free: number; total: number } | null; gpu: string | null; system: string; tips: string[];
+};
+export type DesktopBridge = {
+  platform: string;
+  info: () => Promise<{ version: string; platform: string; arch: string; rosetta: boolean; videos: string | null } | null>;
+  checkUpdate: () => Promise<UpdateState | null>;
+  updateState: () => Promise<UpdateState | null>;
+  update: () => Promise<UpdateState | null>;
+  onUpdate: (fn: (st: UpdateState) => void) => () => void;
+  supportReport: () => Promise<{ file: string } | null>;
+  diagnose: () => Promise<Diagnosis | null>;
+  saveReaction: (name: string, bytes: ArrayBuffer) => Promise<{ file: string; converted: boolean } | null>;
+  showFile: (file: string) => Promise<void>;
+  showFolder: () => Promise<void>;
+  siteInfo?: () => Promise<Record<string, unknown> | null>;
+};
+
+/** The PC/Mac app's bridge (desktop/preload.js), or null on the website and in older app
+ * versions that don't have the newer functions. */
+export function desktopBridge(): DesktopBridge | null {
+  if (typeof window === "undefined") return null;
+  const b = (window as unknown as { clipeoDesktop?: Partial<DesktopBridge> }).clipeoDesktop;
+  return b && typeof b.info === "function" ? (b as DesktopBridge) : null;
+}

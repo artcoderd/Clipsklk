@@ -15,7 +15,7 @@ module.exports = {
   productName: "Clipeo",
   copyright: "Clipeo",
   directories: { output: "dist", buildResources: "build" },
-  files: ["main.js", "engine.js", "preload.js", "offline.html", "starting.html", "activate.html", "package.json"],
+  files: ["main.js", "engine.js", "updater.js", "support.js", "preload.js", "offline.html", "starting.html", "activate.html", "package.json"],
   afterPack: "./scripts/after-pack.js",
   extraResources: [
     { from: "build/local/engine", to: "engine", filter: ["**/*"] },
@@ -31,6 +31,13 @@ module.exports = {
     hardenedRuntime: signing,
     notarize: signing && Boolean(process.env.APPLE_ID),
     minimumSystemVersion: "12.0",
+    // Reacción uses the camera and the microphone.
+    extendInfo: {
+      NSCameraUsageDescription: "Clipeo usa la cámara para grabar tus reacciones a los clips.",
+      NSMicrophoneUsageDescription: "Clipeo usa el micrófono para grabar tu voz en las reacciones.",
+    },
+    entitlementsInherit: "build/entitlements.mac.plist",
+    entitlements: "build/entitlements.mac.plist",
   },
   dmg: { title: "Clipeo", artifactName: macName },
   win: {

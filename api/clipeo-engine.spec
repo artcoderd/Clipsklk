@@ -8,7 +8,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dyn
 hidden, datas, binaries = [], [], []
 hidden += collect_submodules("app")
 datas += collect_data_files("app", includes=["assets/**/*"])
-for pkg in ("faster_whisper", "ctranslate2", "fakeredis", "lupa", "streamlink", "yt_dlp", "chat_downloader",
+for pkg in ("faster_whisper", "ctranslate2", "fakeredis", "lupa", "streamlink", "streamlink_cli", "yt_dlp", "chat_downloader",
             "onnxruntime", "tokenizers", "av", "certifi", "pwdlib", "argon2", "segno"):
     try:
         d, b, h = collect_all(pkg)
