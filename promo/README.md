@@ -48,3 +48,16 @@ Source: `source/web-pc-mac/` — `python vo.py vo` (voice + words.json, needs an
 `python music.py` (bed.wav, helpers from `pc-mac/music.py`), `N=1098 node frames.js $PWD`
 (fonts in `fonts/` as in anuncio-tony; screenshots are real pages of clipeo.us and the app),
 then mix with ffmpeg as for clipeo-pc-mac.mp4.
+
+## clipeo-todo-en-uno.mp4
+39 s ad for everything in 2.1 (Tony's voice): «¡Ojo! Tu próximo viral ya está grabado» → the
+website on a phone (landing, pasting a link) → the AI finding the best moments → vertical clips
+with Flow subtitles, music and effects → TikTok/Reels/Shorts → «¿Y en tu computadora?» → the
+desktop app on a laptop (Windows and Mac) → recording YouTube/Twitch lives → «Sin minutos, sin
+créditos» → «¡Y llegó Reacción!» (a real recording of the Reacción studio with a real Clipeo clip)
+→ «Se actualiza solito» → US$39.99 one payment → phone + laptop, «Tú creas, Clipeo corta» → end card.
+Source: `source/todo-2-1/` — `python vo.py vo` (voice + words.json, needs an ElevenLabs key),
+`python music.py` (bed.wav), `rec.js` recorded `studio.mp4` and `update.png` against a local copy
+of the app; make the frames with `mkdir rec recp && ffmpeg -i studio.mp4 -vf scale=904:-2 -q:v 3 rec/r%04d.jpg`
+and `ffmpeg -i studio.mp4 -vf "select=gte(n\,330),crop=314:556:861:235,scale=628:1112" -vsync 0 -start_number 330 -q:v 3 recp/p%04d.jpg`,
+fonts in `fonts/` (Anton, Montserrat from `web/public/fonts`), `N=1170 node frames.js $PWD`, then `./mix.sh`.
