@@ -779,13 +779,44 @@ def process_job(self, job_id: str) -> None:
                 job.title or "Proyecto terminado", f"/jobs/{job.id}", f"job-{job.id}", telegram=True)
     except PipelineError as e:
         log.warning("job %s failed: %s", job_id, e)
+        stage = _stage_of(job)
         _fail(db, job, e.code)
-    except Exception:
+        _log_failure(db, job, e.code, stage, e)
+    except Exception as e:
         log.exception("job %s crashed", job_id)
+        stage = _stage_of(job)
         _fail(db, job, "processing_failed")
+        _log_failure(db, job, "processing_failed", stage, e)
     finally:
         shutil.rmtree(work, ignore_errors=True)
         db.close()
+
+
+def _stage_of(job: Job | None) -> str | None:
+    try:
+        return job.stage if job else None
+    except Exception:       # the session broke with the error itself
+        return None
+
+
+_SECRETS = re.compile(r"(?i)((?:key|token|secret|password|authorization)[\"']?\s*[:=]\s*[\"']?)[^\s\"',;]+|\b(?:sk|pk|rk)-[A-Za-z0-9_-]{12,}")
+
+
+def _log_failure(db, job: Job | None, code: str, stage: str | None, exc: BaseException) -> None:
+    """Puts the real reason a project failed in the Panel's «Actividad reciente» (the
+    customer only sees a friendly message), without keys or passwords."""
+    if job is None:
+        return
+    try:
+        from app import activity
+        text = f"{type(exc).__name__}: {exc}".strip()
+        text = _SECRETS.sub(lambda m: f"{m.group(1)}[oculto]" if m.group(1) else "[oculto]", text)
+        activity.log(db, "job_failed", job.user_id, job=str(job.id), code=code, stage=stage,
+                     kind="auto" if job.auto_edit else "clips", error=text[-500:])
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.warning("could not record the failure of job %s", job.id)
 
 
 def _refund_unprocessed(db, job: Job) -> None:

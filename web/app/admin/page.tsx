@@ -432,11 +432,21 @@ export default function AdminPage() {
         <h2 className="mb-3 text-lg font-semibold">Actividad reciente</h2>
         <ul className="space-y-2 text-xs">
           {activity.map((a) => (
-            <li key={a.id} className="flex justify-between gap-3 text-white/60">
-              <span className="min-w-0 truncate">
-                <b className="text-white/80">{a.action}</b> {a.user_id ? emailById[a.user_id] ?? "" : ""}
-              </span>
-              <span className="shrink-0">{fmt(a.created_at)}</span>
+            <li key={a.id} className="text-white/60">
+              <div className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">
+                  <b className={a.action === "job_failed" ? "text-rose-300" : "text-white/80"}>
+                    {a.action === "job_failed" ? `❌ Proyecto falló${a.detail?.kind === "auto" ? " (edición automática)" : ""}` : a.action}
+                  </b>{" "}
+                  {a.user_id ? emailById[a.user_id] ?? "" : ""}
+                </span>
+                <span className="shrink-0">{fmt(a.created_at)}</span>
+              </div>
+              {a.action === "job_failed" && (
+                <p className="mt-1 break-words rounded-lg bg-rose-500/10 px-2 py-1 font-mono text-[11px] text-rose-200/90">
+                  {String(a.detail?.stage ?? "")} · {String(a.detail?.code ?? "")} · {String(a.detail?.error ?? "")}
+                </p>
+              )}
             </li>
           ))}
         </ul>

@@ -236,3 +236,25 @@ def test_broll_inserted_when_its_word_is_said(client, parts, monkeypatch):
     clip = client.get(f"/jobs/{job['id']}/clips").json()[0]
     edit = client.get(f"/clips/{clip['id']}/editor").json()["edit"]
     assert edit["brolls"] and edit["brolls"][0]["library_id"] == bid and clip["render_status"] == "ready"
+
+
+def test_failure_reason_reaches_the_panel(client, parts, monkeypatch):
+    """A project that crashes shows the customer a friendly message, and the owner sees the
+    real reason (without keys) in the Panel's activity."""
+    import json
+
+    from app.models import Role
+
+    def boom(*a, **k):
+        raise RuntimeError("disk exploded api_key=sk-abcdefghijklmnop123")
+    monkeypatch.setattr("app.media.autoedit.montage", boom)
+    boss = make_user("boss-fail@x.com", role=Role.owner, totp=True)
+    login(client, "boss-fail@x.com", boss.totp_secret)
+    a, _ = parts
+    job = client.post("/jobs/auto", files=[("files", ("a.mp4", a.read_bytes(), "video/mp4"))],
+                      data={"options": json.dumps({"auto": True, "emojis": True})}).json()
+    tasks.process_job.run(job["id"])
+    assert client.get(f"/jobs/{job['id']}").json()["error"] == "processing_failed"
+    row = next(x for x in client.get("/admin/activity").json() if x["action"] == "job_failed")
+    assert row["detail"]["job"] == job["id"] and row["detail"]["kind"] == "auto" and row["detail"]["stage"] == "joining"
+    assert "disk exploded" in row["detail"]["error"] and "sk-abc" not in row["detail"]["error"]
