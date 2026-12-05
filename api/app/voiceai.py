@@ -27,8 +27,13 @@ CLEAN_CREDITS_PER_MIN = 1000
 MAX_CLEAN_MINUTES = 30          # longer videos keep their own sound
 DEFAULT_MONTHLY_CREDITS = 40000  # per user (≈ 40 min of «voz limpia» or many narrations)
 
+# Clipeo's own voices (cloned in Clipeo's ElevenLabs account by the owner): offered first,
+# by their exact name. No other cloned voice is ever offered.
+OWN = {"CLIPEO 1": ("Clipeo 1", "Voz de Clipeo · dominicana, joven"),
+       "CLIPEO 2": ("Clipeo 2", "Voz de Clipeo · dominicana, joven"),
+       "ANDREA MESA": ("Andrea Mesa", "Española, joven")}
 # Voices offered for the narrator (when they exist in the account). Spanish-first;
-# the premade ones speak Spanish too with the multilingual model. Cloned voices are never offered.
+# the premade ones speak Spanish too with the multilingual model.
 PREFERRED = ["Tony", "Liam", "Jessica", "Laura", "Charlie", "Brian", "Sarah", "George", "Hale"]
 DESCRIPTIONS = {"Tony": "Español de España, rápido y espontáneo", "Liam": "Energético, de creador de redes",
                 "Jessica": "Alegre y cercana", "Laura": "Entusiasta y divertida", "Charlie": "Grave y con energía",
@@ -94,6 +99,10 @@ def voices() -> list[dict]:
         log.warning("elevenlabs voices unavailable", exc_info=True)
         return _voices_cache[1]
     out = []
+    for key, (name, desc) in OWN.items():
+        v = next((v for v in found if v.get("name", "").strip().upper() == key), None)
+        if v:
+            out.append({"id": v["voice_id"], "name": name, "description": desc, "preview_url": v.get("preview_url") or ""})
     for want in PREFERRED:
         for v in found:
             name = v.get("name", "")

@@ -204,3 +204,31 @@ def test_app_only_uses_the_http_client_installed_in_production():
            if re.search(r"^\s*(import httpx\b(?!2)|from httpx\b(?!2))", p.read_text(), re.M)]
     assert bad == []
     assert "httpx2" in (root / "requirements.txt").read_text()
+
+
+def test_clipeo_voices_offered_first(monkeypatch):
+    """The owner's own voices (cloned) come first; any other cloned voice is never offered."""
+    from app import voiceai
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"voices": [
+                {"voice_id": "t", "name": "Tony (Clipeo)", "category": "professional", "preview_url": "p"},
+                {"voice_id": "x", "name": "Mi primo", "category": "cloned"},
+                {"voice_id": "a", "name": "ANDREA MESA", "category": "cloned", "preview_url": "pa"},
+                {"voice_id": "c1", "name": "CLIPEO 1", "category": "cloned"},
+                {"voice_id": "c2", "name": "Clipeo 2", "category": "cloned"}]}
+
+    class C:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def get(self, *a, **k): return R()
+
+    monkeypatch.setattr(voiceai, "configured", lambda: True)
+    monkeypatch.setattr(voiceai, "_client", lambda t=120: C())
+    monkeypatch.setattr(voiceai, "_voices_cache", (0.0, []))
+    vs = voiceai.voices()
+    assert [v["id"] for v in vs] == ["c1", "c2", "a", "t"]
+    assert [v["name"] for v in vs[:3]] == ["Clipeo 1", "Clipeo 2", "Andrea Mesa"]
+    assert voiceai.default_voice() == "c1"
