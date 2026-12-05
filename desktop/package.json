@@ -1,0 +1,27 @@
+{
+  "name": "clipeo-desktop",
+  "productName": "Clipeo",
+  "version": "2.1.1",
+  "description": "Clipeo para PC y Mac: todo en tu computadora",
+  "author": "Clipeo <hola@clipeo.us>",
+  "homepage": "https://clipeo.us",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "fetch-ffmpeg": "node scripts/fetch-ffmpeg.js",
+    "dist:mac-arm64": "electron-builder --config electron-builder.config.js --publish never --mac --arm64",
+    "dist:mac-x64": "electron-builder --config electron-builder.config.js --publish never --mac --x64",
+    "dist:win": "electron-builder --config electron-builder.config.js --publish never --win --x64",
+    "dist:linux": "electron-builder --config electron-builder.config.js --publish never --linux --x64",
+    "dist:dir": "electron-builder --config electron-builder.config.js --publish never --linux --x64 --dir"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/artcoderd/Clipsklk.git"
+  }
+}

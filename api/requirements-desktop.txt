@@ -1,0 +1,21 @@
+# Clipeo para PC y Mac: the engine bundled into the desktop app (see clipeo-engine.spec).
+# Same as requirements-worker.txt (tests/test_local.py checks they match) except OpenCV:
+# the newest OpenCV wheels for Intel Macs need macOS 15, and the app runs on macOS 13.4+
+# (onnxruntime, used for speech, needs macOS 13.4 on Intel).
+-r requirements.txt
+numpy==2.5.5
+faster-whisper==1.2.1
+yt-dlp==2026.11.23
+opencv-python-headless==4.10.0.84
+streamlink==8.6.3
+chat-downloader==0.2.8
+websockets==17.4
+curl_cffi==0.17.0
+# Redis replacement inside the app (no server to install); locks use Lua scripts
+fakeredis[lua]==2.41.0
+pyinstaller==6.22.3
+# 26.x on PyPI has no Intel Mac build for macOS 13 (built locally it targets the runner's macOS 15)
+argon2-cffi-bindings==25.1.0
+# Newer versions have no Intel Mac build: compiled on the runner they need a separate OpenSSL.
+# 48.0.1 comes ready-made with OpenSSL inside (macOS 10.9+).
+cryptography==48.0.1

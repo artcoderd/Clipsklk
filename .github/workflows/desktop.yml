@@ -1,0 +1,249 @@
+name: App de escritorio
+
+# Builds Clipeo para PC y Mac and publishes it as a GitHub release ("desktop-v<version>"),
+# which clipeo.us/descargar and the Planes page link to:
+#   Clipeo-Mac-Apple.dmg   Mac with Apple M1/M2/M3/M4
+#   Clipeo-Mac-Intel.dmg   Mac with Intel
+#   Clipeo-Windows.exe     Windows 10/11 (64 bits)
+# Each one carries Clipeo complete (engine, website and ffmpeg): videos are processed and
+# kept on the customer's computer. To ship a new version: change "version" in
+# desktop/package.json and push.
+on:
+  push:
+    paths: ["desktop/**", "api/clipeo-engine.spec", "api/requirements*.txt", "api/local_main.py",
+            ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple-chip Macs are built in "mac-apple" below: those GitHub machines are often
+        # busy, and the other installers should not wait for them.
+        include:
+          - { name: mac-intel, os: macos-15-intel, script: "dist:mac-x64", file: "Clipeo-Mac-Intel.dmg" }
+          - { name: windows, os: windows-latest, script: "dist:win", file: "Clipeo-Windows.exe" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: api/requirements*.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: "desktop/package-lock.json" }
+
+      - name: Engine (Python -> one folder)
+        working-directory: api
+        env: { MACOSX_DEPLOYMENT_TARGET: "13.0" }   # libraries compiled here also open on macOS 13+
+        run: |
+          python -m pip install -r requirements-desktop.txt
+          # Libraries made for the runner's macOS 15 would not open on customers' macOS 13-14.
+          if [ "$RUNNER_OS" = macOS ]; then python scripts/mac_compat.py 13.4; fi
+          pyinstaller --noconfirm clipeo-engine.spec
+          mkdir -p ../desktop/build/local
+          mv dist/clipeo-engine ../desktop/build/local/engine
+
+      - name: ffmpeg
+        working-directory: desktop
+        run: |
+          node scripts/fetch-ffmpeg.js
+          F=build/local/ffmpeg/ffmpeg; [ -f "$F.exe" ] && F="$F.exe"
+          if [ "$RUNNER_OS" = macOS ]; then codesign --force -s - build/local/ffmpeg/*; fi
+          "$F" -hide_banner -version | head -1
+          for f in subtitles ass loudnorm sidechaincompress; do
+            "$F" -hide_banner -filters | grep -q " $f " || { echo "ffmpeg lacks the $f filter"; exit 1; }
+          done
+
+      - name: Engine starts
+        working-directory: desktop/build/local
+        run: |
+          E=engine/clipeo-engine; [ -f "$E.exe" ] && E="$E.exe"
+          export CLIPEO_DATA="$RUNNER_TEMP/clipeo" CLIPEO_PORT=8799 CLIPEO_LOCAL_SECRET=ci-secret-ci-secret
+          export PATH="$PWD/ffmpeg:$PATH"
+          "$E" > "$RUNNER_TEMP/engine.log" 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:8799/health && break; sleep 2; done
+          R=$(curl -fs http://127.0.0.1:8799/auth/config || true); echo "$R"
+          echo "$R" | grep -q '"local":true' || { cat "$RUNNER_TEMP/engine.log"; exit 1; }
+          curl -fs -X POST -H "x-clipeo-local: ci-secret-ci-secret" http://127.0.0.1:8799/auth/local-session > /dev/null
+          # The live recorder runs streamlink and yt-dlp from inside the engine.
+          "$E" --tool streamlink --can-handle-url "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+          "$E" --tool streamlink --can-handle-url "https://www.twitch.tv/clipeo"
+          "$E" --tool yt-dlp --version
+          # Everything a clip needs (frames, fonts, OpenCV, video libraries) is inside.
+          "$E" --check
+          if [ "$RUNNER_OS" = macOS ]; then python ../../../api/scripts/mac_minos.py 13.4 engine ffmpeg; fi
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM clipeo-engine.exe || true; else pkill -f clipeo-engine || true; fi
+
+      - name: Website (Next.js standalone)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/
+          cp -r public .next/standalone/
+          mv .next/standalone ../desktop/build/local/web
+
+      - name: Installer
+        working-directory: desktop
+        run: |
+          # Unset signing variables that are empty (no secret configured): an empty
+          # CSC_LINK would be read as "the project folder" and break the build.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          npm ci
+          npm run ${{ matrix.script }}
+          ls -la dist
+        env:
+          # Optional signing (see desktop/README.md). Without them the Mac app is signed ad hoc.
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - if: runner.os == 'macOS'
+        name: Check the Mac app
+        working-directory: desktop
+        run: |
+          hdiutil attach "dist/${{ matrix.file }}" -mountpoint /tmp/clipeo -nobrowse
+          lipo -archs /tmp/clipeo/Clipeo.app/Contents/MacOS/Clipeo
+          lipo -archs /tmp/clipeo/Clipeo.app/Contents/Resources/engine/clipeo-engine
+          ls /tmp/clipeo/Clipeo.app/Contents/Resources/web/.next/static > /dev/null
+          codesign --verify --deep /tmp/clipeo/Clipeo.app
+          hdiutil detach /tmp/clipeo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipeo-${{ matrix.name }}
+          path: desktop/dist/${{ matrix.file }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: ${{ !cancelled() }}         # publish what was built even if one system failed
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Publish the release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ls -la out
+          [ -n "$(ls -A out 2>/dev/null)" ] || { echo "Nothing was built"; exit 1; }
+          V=$(node -p "require('./desktop/package.json').version")
+          TAG="desktop-v$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
+              --title "Clipeo para PC y Mac $V" \
+              --notes "Descarga la app en https://clipeo.us/descargar · Mac Intel: Clipeo-Mac-Intel.dmg · Windows: Clipeo-Windows.exe · Se activa con tu código."
+          fi
+
+  mac-apple:
+    needs: release
+    # Only when started by hand (Actions -> App de escritorio -> Run workflow): GitHub's
+    # Apple-chip machines are usually busy. Until then Apple Macs use the Intel build (Rosetta).
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name == 'workflow_dispatch' }}
+    permissions: { contents: write }
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: api/requirements*.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: "desktop/package-lock.json" }
+
+      - name: Engine (Python -> one folder)
+        working-directory: api
+        env: { MACOSX_DEPLOYMENT_TARGET: "13.0" }   # libraries compiled here also open on macOS 13+
+        run: |
+          python -m pip install -r requirements-desktop.txt
+          # Libraries made for the runner's macOS 15 would not open on customers' macOS 13-14.
+          if [ "$RUNNER_OS" = macOS ]; then python scripts/mac_compat.py 13.4; fi
+          pyinstaller --noconfirm clipeo-engine.spec
+          mkdir -p ../desktop/build/local
+          mv dist/clipeo-engine ../desktop/build/local/engine
+
+      - name: ffmpeg
+        working-directory: desktop
+        run: |
+          node scripts/fetch-ffmpeg.js
+          F=build/local/ffmpeg/ffmpeg; [ -f "$F.exe" ] && F="$F.exe"
+          if [ "$RUNNER_OS" = macOS ]; then codesign --force -s - build/local/ffmpeg/*; fi
+          "$F" -hide_banner -version | head -1
+          for f in subtitles ass loudnorm sidechaincompress; do
+            "$F" -hide_banner -filters | grep -q " $f " || { echo "ffmpeg lacks the $f filter"; exit 1; }
+          done
+
+      - name: Engine starts
+        working-directory: desktop/build/local
+        run: |
+          E=engine/clipeo-engine; [ -f "$E.exe" ] && E="$E.exe"
+          export CLIPEO_DATA="$RUNNER_TEMP/clipeo" CLIPEO_PORT=8799 CLIPEO_LOCAL_SECRET=ci-secret-ci-secret
+          export PATH="$PWD/ffmpeg:$PATH"
+          "$E" > "$RUNNER_TEMP/engine.log" 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:8799/health && break; sleep 2; done
+          R=$(curl -fs http://127.0.0.1:8799/auth/config || true); echo "$R"
+          echo "$R" | grep -q '"local":true' || { cat "$RUNNER_TEMP/engine.log"; exit 1; }
+          curl -fs -X POST -H "x-clipeo-local: ci-secret-ci-secret" http://127.0.0.1:8799/auth/local-session > /dev/null
+          # The live recorder runs streamlink and yt-dlp from inside the engine.
+          "$E" --tool streamlink --can-handle-url "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+          "$E" --tool streamlink --can-handle-url "https://www.twitch.tv/clipeo"
+          "$E" --tool yt-dlp --version
+          # Everything a clip needs (frames, fonts, OpenCV, video libraries) is inside.
+          "$E" --check
+          if [ "$RUNNER_OS" = macOS ]; then python ../../../api/scripts/mac_minos.py 13.4 engine ffmpeg; fi
+          if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM clipeo-engine.exe || true; else pkill -f clipeo-engine || true; fi
+
+      - name: Website (Next.js standalone)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/
+          cp -r public .next/standalone/
+          mv .next/standalone ../desktop/build/local/web
+
+      - name: Installer
+        working-directory: desktop
+        run: |
+          # Unset signing variables that are empty (no secret configured): an empty
+          # CSC_LINK would be read as "the project folder" and break the build.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          npm ci
+          npm run dist:mac-arm64
+          ls -la dist
+        env:
+          # Optional signing (see desktop/README.md). Without them the Mac app is signed ad hoc.
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - if: runner.os == 'macOS'
+        name: Check the Mac app
+        working-directory: desktop
+        run: |
+          hdiutil attach "dist/Clipeo-Mac-Apple.dmg" -mountpoint /tmp/clipeo -nobrowse
+          lipo -archs /tmp/clipeo/Clipeo.app/Contents/MacOS/Clipeo
+          lipo -archs /tmp/clipeo/Clipeo.app/Contents/Resources/engine/clipeo-engine
+          ls /tmp/clipeo/Clipeo.app/Contents/Resources/web/.next/static > /dev/null
+          codesign --verify --deep /tmp/clipeo/Clipeo.app
+          hdiutil detach /tmp/clipeo
+      - name: Add it to the release
+        working-directory: desktop
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload "desktop-v$(node -p "require('./package.json').version")" dist/Clipeo-Mac-Apple.dmg --clobber
