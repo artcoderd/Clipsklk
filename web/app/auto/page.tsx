@@ -10,7 +10,7 @@ import { BrandKit } from "@/components/project/BrandKit";
 import { BrandPreview, TemplatePicker, applyTemplate } from "@/components/project/Templates";
 import { Loading, Shell } from "@/components/Shell";
 import { Button, Card, ErrorText, ProgressBar } from "@/components/ui";
-import { DEFAULT_RENDER, api, errorMessage, uploadAutoEdit, type AutoEditOptions, type RenderOptions, type VoiceAIStatus } from "@/lib/api";
+import { DEFAULT_RENDER, api, errorMessage, uploadAutoEdit, type AutoEditOptions, type Format, type RenderOptions, type VoiceAIStatus } from "@/lib/api";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMe } from "@/lib/useMe";
 
@@ -274,6 +274,7 @@ export default function AutoEditorPage() {
             <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-orange-400 text-sm">3</span>
             {opts.auto ? "¡Listo para editar!" : "¿Cómo lo quieres?"}
           </h2>
+          <FormatPicker value={render.format} onChange={(format) => setRender({ ...render, format })} />
           {opts.auto ? (
             <>
               <p className="text-sm text-white/65">Sube tus clips y toca el botón. Clipeo hace todo solo y al final te dice qué eligió y por qué. Después puedes retocarlo.</p>
@@ -340,5 +341,39 @@ export default function AutoEditorPage() {
         </Card>
       </div>
     </Shell>
+  );
+}
+
+const FORMAT_CHOICES: [Format, string, string, number, number][] = [
+  ["9:16", "Vertical", "TikTok · Reels · Shorts", 9, 16],
+  ["4:5", "Feed", "Instagram y Facebook", 4, 5],
+  ["1:1", "Cuadrado", "Feed y anuncios", 1, 1],
+  ["16:9", "Horizontal", "YouTube", 16, 9],
+];
+
+/** The shape of the finished video: the clips are joined and edited in that format. */
+function FormatPicker({ value, onChange }: { value: Format; onChange: (f: Format) => void }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm text-white/70">Formato del video</p>
+      <div className="grid grid-cols-4 gap-2">
+        {FORMAT_CHOICES.map(([f, name, hint, w, h]) => {
+          const on = value === f;
+          const scale = 34 / Math.max(w, h);
+          return (
+            <button key={f} type="button" onClick={() => onChange(f)} aria-pressed={on} title={`${f} · ${hint}`}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl p-2 text-center transition ${on ? "bg-white text-black" : "bg-white/8 text-white/75 hover:bg-white/12"}`}>
+              <span className="grid h-10 place-items-center">
+                <span className={`block rounded-[5px] border-2 ${on ? "border-black/80 bg-gradient-to-br from-fuchsia-500 to-orange-400" : "border-white/50"}`}
+                      style={{ width: w * scale, height: h * scale }} />
+              </span>
+              <b className="text-xs leading-none">{f}</b>
+              <span className="text-[10px] leading-tight opacity-70">{name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-xs text-white/40">{FORMAT_CHOICES.find((c) => c[0] === value)?.[2]}. Si un clip tiene otra forma, Clipeo lo acomoda sin deformarlo.</p>
+    </div>
   );
 }

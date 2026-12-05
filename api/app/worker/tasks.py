@@ -473,7 +473,8 @@ def _build_montage(db, job: Job, prog: Progress, work: Path) -> None:
             storage.get_file(p["key"], path)
         local.append(path)
     dest = work / "montage.mp4"
-    starts = montage(local, dest, work, ffmpeg._encoder_args(ffmpeg.video_encoder()))
+    starts = montage(local, dest, work, ffmpeg._encoder_args(ffmpeg.video_encoder()),
+                     (job.render or {}).get("format") or "9:16")
     if (job.auto_edit.get("options") or {}).get("clean_voice"):
         prog.stage("cleaning_voice")
         _clean_voice(db, job, dest, work)

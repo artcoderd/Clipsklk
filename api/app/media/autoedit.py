@@ -1,4 +1,4 @@
-"""The automatic editor: several clips in -> one finished vertical video.
+"""The automatic editor: several clips in -> one finished video (vertical by default).
 
 1. `montage()` normalises every uploaded part (same size, 30 fps, stereo
    48 kHz, silent track when a part has none) and joins them in order.
@@ -90,34 +90,45 @@ def subject_x(path: Path, part: Part, samples: int = 24) -> float | None:
     return None
 
 
-def fit_vertical(part: Part, fx: float | None) -> str:
-    """ffmpeg filter that fills a 1080x1920 frame with this clip.
+SIZES = {"9:16": (1080, 1920), "4:5": (1080, 1350), "1:1": (1080, 1080), "16:9": (1920, 1080)}
 
-    - vertical clips: scaled to cover the screen;
-    - horizontal clips with people: cropped around them;
-    - horizontal clips without people: shown whole over a blurred copy of themselves."""
-    W, H = 1080, 1920
-    if part.height * W >= part.width * H * 0.8:               # already (nearly) vertical
+
+def fit_frame(part: Part, fx: float | None, W: int = 1080, H: int = 1920) -> str:
+    """ffmpeg filter that fills a W x H frame (the chosen format) with this clip.
+
+    - clips of (nearly) that shape: scaled to cover the screen;
+    - wider clips with people: cropped around them;
+    - anything else (wider without people, or taller, like a vertical clip in a 16:9
+      video): shown whole over a blurred copy of itself."""
+    ar, target = part.width / part.height, W / H
+    if target * 0.8 <= ar <= target / 0.8:
         return f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}"
-    if fx is not None:
+    if ar > target and fx is not None:
         sw = int(round(part.width * H / part.height / 2) * 2)
         x = max(0, min(sw - W, int(fx * sw - W / 2)))
         return f"scale={sw}:{H},crop={W}:{H}:{x}:0"
+    fg = f"scale={W}:-2" if ar > target else f"scale=-2:{H}"
     return (f"split[bg][fg];[bg]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:2,"
-            f"eq=brightness=-0.08[bgb];[fg]scale={W}:-2[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2")
+            f"eq=brightness=-0.08[bgb];[fg]{fg}[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2")
 
 
-def montage(paths: list[Path], dest: Path, work: Path, encoder_args: list[str]) -> list[float]:
-    """Joins the parts into one vertical 9:16 video `dest`; returns where each part starts."""
+def fit_vertical(part: Part, fx: float | None) -> str:
+    return fit_frame(part, fx)
+
+
+def montage(paths: list[Path], dest: Path, work: Path, encoder_args: list[str], fmt: str = "9:16") -> list[float]:
+    """Joins the parts into one video `dest` in the chosen format (9:16 by default);
+    returns where each part starts."""
+    W, H = SIZES.get(fmt, SIZES["9:16"])
     parts = [probe_part(p) for p in paths]
     norm, starts, t = [], [], 0.0
     for i, p in enumerate(parts):
         out = work / f"norm{i}.mp4"
-        fx = subject_x(p.path, p) if p.width > p.height else None
+        fx = subject_x(p.path, p) if p.width * H > p.height * W else None
         cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-v", "error", "-i", str(p.path)]
         if not p.has_audio:
             cmd += ["-f", "lavfi", "-t", f"{p.duration:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-        vf = f"[0:v:0]{fit_vertical(p, fx)},fps={FPS},setsar=1,format=yuv420p[v]"
+        vf = f"[0:v:0]{fit_frame(p, fx, W, H)},fps={FPS},setsar=1,format=yuv420p[v]"
         cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "0:a:0" if p.has_audio else "1:a:0",
                 "-af", "aresample=48000", "-ac", "2", "-ar", "48000", *encoder_args,
                 "-c:a", "aac", "-b:a", "160k", "-shortest", str(out)]

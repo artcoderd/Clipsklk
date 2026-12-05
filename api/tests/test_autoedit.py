@@ -258,3 +258,39 @@ def test_failure_reason_reaches_the_panel(client, parts, monkeypatch):
     row = next(x for x in client.get("/admin/activity").json() if x["action"] == "job_failed")
     assert row["detail"]["job"] == job["id"] and row["detail"]["kind"] == "auto" and row["detail"]["stage"] == "joining"
     assert "disk exploded" in row["detail"]["error"] and "sk-abc" not in row["detail"]["error"]
+
+
+def test_montage_in_the_chosen_format(parts, tmp_path):
+    a, b = parts
+    for fmt, size in (("16:9", (1920, 1080)), ("1:1", (1080, 1080)), ("4:5", (1080, 1350))):
+        autoedit.montage([a, b], tmp_path / "m.mp4", tmp_path, ["-c:v", "libx264", "-preset", "ultrafast"], fmt)
+        meta = probe(tmp_path / "m.mp4")
+        assert (meta["width"], meta["height"]) == size, fmt
+    land, vert = autoedit.Part(a, 20, 640, 360, True), autoedit.Part(b, 15, 360, 640, False)
+    assert "increase" in autoedit.fit_frame(land, None, 1920, 1080)          # same shape: fills the screen
+    assert "scale=-2:1080" in autoedit.fit_frame(vert, None, 1920, 1080)     # vertical in 16:9: whole, blurred sides
+    assert "crop=1080:1080:" in autoedit.fit_frame(land, 0.3, 1080, 1080)    # wide in a square: follows the person
+
+
+def test_auto_editor_horizontal_end_to_end(client, parts, monkeypatch):
+    import json
+    monkeypatch.setattr(tasks, "transcribe", lambda a, d, on_progress=None, language=None:
+                        _tr("hoy les cuento cómo gané la partida".split(), d))
+    monkeypatch.setattr(tasks, "analyze_video", lambda *a, **k: {"fps": 4, "size": [1920, 1080], "samples": [],
+                                                                  "track_person": {}, "people": []})
+    make_user("auto-169@x.com")
+    login(client, "auto-169@x.com")
+    a, b = parts
+    files = [("files", ("a.mp4", a.read_bytes(), "video/mp4")), ("files", ("b.mp4", b.read_bytes(), "video/mp4"))]
+    r = client.post("/jobs/auto", files=files, data={"options": json.dumps({"auto": True}),
+                                                       "render": json.dumps({"format": "16:9"})})
+    assert r.status_code == 201, r.text
+    tasks.process_job.run(r.json()["id"])
+    job = client.get(f"/jobs/{r.json()['id']}").json()
+    assert job["status"] == "done" and job["render"]["format"] == "16:9", job
+    c = client.get(f"/jobs/{job['id']}/clips").json()[0]
+    out = tasks.Path("/tmp") / f"auto169-{c['id']}.mp4"
+    out.write_bytes(client.get(f"/clips/{c['id']}/video").content)
+    meta = probe(out)
+    out.unlink()
+    assert (meta["width"], meta["height"]) == (1920, 1080)
