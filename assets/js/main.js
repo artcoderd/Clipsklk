@@ -1,4 +1,4 @@
-/* ClipForja — interacciones de la landing */
+/* Viralab — interacciones de la landing */
 (function () {
   'use strict';
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

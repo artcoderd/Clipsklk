@@ -1,4 +1,4 @@
-# Clipsklk · Landing de ClipForja
+# Viralab · Landing page
 
 Página de venta (landing page) de una sola página, hecha con HTML, CSS y JavaScript puros. No necesita instalación ni compilación.
 
@@ -22,7 +22,7 @@ assets/img/logo.svg   Logo y favicon
 
 ## Antes de publicar: qué cambiar
 
-1. **Nombre**: busca y reemplaza `ClipForja` (y `Clip<em>Forja</em>` en el logo).
+1. **Nombre**: busca y reemplaza `Viralab` (y `Vira<em>lab</em>` en el logo).
 2. **Enlace de pago**: en `index.html`, cambia `href="#comprar"` (botón de la oferta) por tu link de Stripe, Hotmart, Gumroad…
 3. **Precio**: busca `19` en la sección de oferta, en la comparación y en la barra fija.
 4. **Reseñas**: las tarjetas de la sección oscura son **textos de ejemplo**. Sustitúyelas por opiniones reales de tus clientes (o borra el bloque `tests-row`).
