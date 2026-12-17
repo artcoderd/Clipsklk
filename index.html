@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipForja · Tu IA convertida en una fábrica de Reels virales</title>
+<meta name="description" content="ClipForja es una skill para Claude Code y Codex: escribes un tema, investiga lo que ya es viral en tu nicho y te entrega un Reel animado listo para publicar. Pago único.">
+<meta property="og:title" content="ClipForja: tu IA estudia lo que ya es viral y forja tu próximo Reel">
+<meta property="og:description" content="Se instala con una frase. Se configura en 5 minutos. Guion, voz, animación y subtítulos hechos por ti.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#5B3DF5">
+<link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+<!-- Sprite de iconos propios (trazo 2px, 24×24) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5M2 12h20"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+    <symbol id="i-subs" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="m10 9 5 3-5 3z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.6 1.8 2.8 3.5 2.8z"/></symbol>
+    <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4z"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+  </defs>
+</svg>
+
+<div class="topbar"><svg class="ico"><use href="#i-flame"/></svg><span><b>Precio de lanzamiento</b> · pago único, sin mensualidades<span class="tbx"> · acceso al instante</span></span></div>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="logo" href="#inicio" aria-label="ClipForja, inicio"><img src="assets/img/logo.svg" alt="" width="32" height="32"><span>Clip<em>Forja</em></span></a>
+    <div class="navlinks">
+      <a href="#estilos">Estilos</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="#faq">Dudas</a>
+      <a class="btn" href="#oferta">Quiero ClipForja</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<header class="hero" id="inicio">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <div class="krow"><span class="tag"><i class="dot"></i>Skill para Claude Code y Codex</span><span class="tag code">&lt;/&gt; animación hecha en código</span></div>
+      <h1 class="disp">Tu IA, convertida en una <span class="hl">fábrica de Reels virales.</span></h1>
+      <p class="lead">Instalas la skill, escribes un tema y tu IA se pone a trabajar: revisa qué está arrasando en tu nicho, escribe un guion original y te devuelve el video terminado. <b>Animado de principio a fin, sin editar y sin quemar créditos de IA.</b></p>
+      <div class="prompt" aria-label="Ejemplo de instrucción"><span class="gt">›</span><span class="txt"><span id="typed"></span><span class="car"></span></span><span class="send" aria-hidden="true"><svg class="ico"><use href="#i-arrow-up"/></svg></span></div>
+      <a class="btn big" href="#oferta">Quiero ClipForja <svg class="ico"><use href="#i-arrow-right"/></svg></a>
+      <div class="under"><span><svg class="ico"><use href="#i-lock"/></svg><b>Pago único, sin suscripción</b></span><span><svg class="ico"><use href="#i-zap"/></svg>Acceso al instante</span><span><svg class="ico"><use href="#i-shield"/></svg>Garantía de 15 días</span></div>
+      <p class="hproof"><span><svg class="ico"><use href="#i-check"/></svg>12 estilos animados</span><span><svg class="ico"><use href="#i-check"/></svg>6 idiomas</span><span><svg class="ico"><use href="#i-check"/></svg>Videos ilimitados</span></p>
+      <p class="req">Necesitas un ordenador y una cuenta de Claude (Claude Code) o de ChatGPT (Codex).</p>
+    </div>
+    <div class="hero-media">
+      <span class="sticker s1 float"><svg class="ico"><use href="#i-search"/></svg>Investiga primero</span>
+      <span class="sticker s3 float" style="animation-delay:-1s">100% animado</span>
+      <div class="phone">
+        <div class="screen" id="reel">
+          <div class="notch"></div>
+          <div class="bars"><i><b></b></i><i><b></b></i><i><b></b></i></div>
+          <!-- escenas generadas por main.js -->
+          <div class="cap" id="cap"></div>
+          <div class="side" aria-hidden="true">
+            <div><svg class="ico heart"><use href="#i-heart"/></svg>248K</div>
+            <div><svg class="ico"><use href="#i-message"/></svg>3.1K</div>
+            <div><svg class="ico"><use href="#i-send"/></svg>19K</div>
+          </div>
+          <div class="handle"><i></i>@tu_cuenta · Seguir</div>
+        </div>
+      </div>
+      <span class="sticker s2 float" style="animation-delay:-2s"><svg class="ico"><use href="#i-check"/></svg>Listo para subir</span>
+    </div>
+  </div>
+</header>
+
+<div class="marquee" aria-hidden="true"><div class="track">
+  <span>Investigación viral</span><span>Gancho que frena el scroll</span><span>Guion original</span><span>Voz en off</span><span>Animación</span><span>Subtítulos</span><span>Hashtags</span><span>Listo para publicar</span>
+  <span>Investigación viral</span><span>Gancho que frena el scroll</span><span>Guion original</span><span>Voz en off</span><span>Animación</span><span>Subtítulos</span><span>Hashtags</span><span>Listo para publicar</span>
+</div></div>
+
+<!-- ============ ESTILOS ============ -->
+<section class="sec" id="estilos">
+  <div class="wrap">
+    <div class="sec-h center reveal">
+      <span class="n">01 · Salido de la forja</span>
+      <h2 class="disp">12 estilos animados. <span class="hl">Ninguno huele a IA.</span></h2>
+      <p>Cada estilo se anima con código, no con generadores de imagen: figuras 3D, mapas, pizarras, documental, terror y más. Pasa el cursor o toca una tarjeta para verla en movimiento.</p>
+    </div>
+  </div>
+  <div class="reel-rows" id="styles">
+    <div class="reel-row" data-dir="-1"><div class="reel-track"></div></div>
+    <div class="reel-row" data-dir="1"><div class="reel-track"></div></div>
+  </div>
+  <div class="wrap">
+    <div class="niches reveal" aria-label="Nichos preparados">
+      <span class="niche alt"><svg class="ico"><use href="#i-target"/></svg>10 nichos preparados:</span>
+      <span class="niche">Supervivencia y "¿Qué pasaría si…?"</span><span class="niche">Ciencia curiosa</span><span class="niche">Animales insólitos</span><span class="niche">Ingeniería</span><span class="niche">Casos reales</span><span class="niche">Historia bélica</span><span class="niche">Relatos bíblicos</span><span class="niche">Leyendas y terror</span><span class="niche">Grandes inventos</span><span class="niche">Mapas y geopolítica</span>
+      <span class="niche alt"><svg class="ico"><use href="#i-sparkles"/></svg>o pega las cuentas que te inspiran</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CÓMO FUNCIONA ============ -->
+<section class="sec" id="como" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-h center reveal">
+      <span class="n">02 · Cómo funciona</span>
+      <h2 class="disp">3 pasos. <span class="hl lime">Cero edición.</span></h2>
+      <p>No hace falta programar, saber editar ni salir en cámara. Así se ve por dentro:</p>
+    </div>
+
+    <div class="demo reveal" id="demo" aria-label="Demostración del proceso">
+      <aside>
+        <div class="t"><i></i>Tu IA</div>
+        <span>+ Nuevo chat</span>
+        <span class="on">ClipForja</span>
+        <span>Ideas de la semana</span>
+        <span>Mi canal</span>
+      </aside>
+      <div class="main">
+        <div class="msg" id="dMsg">crea un video sobre por qué el pulpo tiene tres corazones</div>
+        <div class="stage" id="dStage"><span class="spin"></span><span>Buscando los videos más vistos del tema…</span></div>
+        <div class="found">
+          <div class="fcard"><div class="th"><svg viewBox="0 0 160 100"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e4a7a"/><stop offset="1" stop-color="#061a33"/></linearGradient></defs><rect width="160" height="100" fill="url(#g1)"/><circle cx="80" cy="44" r="20" fill="#ff7a59"/><path d="M62 56c-6 14-16 18-20 30M72 60c-2 12-8 20-8 30M88 60c2 12 8 20 8 30M98 56c6 14 16 18 20 30" stroke="#ff7a59" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="73" cy="42" r="4" fill="#fff"/><circle cx="87" cy="42" r="4" fill="#fff"/></svg><span class="lb">Gancho</span></div><p>Octopus has THREE hearts?!</p><div class="vw" data-to="14.2">0<small>M vistas</small></div></div>
+          <div class="fcard"><div class="th"><svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#1d1340"/><circle cx="120" cy="26" r="12" fill="#ffe27a"/><path d="M0 80 40 50l30 20 30-30 60 50v10H0z" fill="#5b3df5"/><path d="M0 90 50 66l40 16 70-20v38H0z" fill="#2b1e6b"/></svg><span class="lb">Ritmo</span></div><p>The alien living in our ocean</p><div class="vw" data-to="9.8">0<small>M vistas</small></div></div>
+          <div class="fcard"><div class="th"><svg viewBox="0 0 160 100"><rect width="160" height="100" fill="#3a0d2a"/><rect x="18" y="18" width="124" height="64" rx="6" fill="#ff4d8d"/><path d="M60 36h40M60 50h40M60 64h24" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg><span class="lb">Giro</span></div><p>Why octopuses are so strange</p><div class="vw" data-to="6.1">0<small>M vistas</small></div></div>
+        </div>
+        <div class="checks" id="dChecks">
+          <span><svg class="ico"><use href="#i-check"/></svg>Datos verificados</span>
+          <span><svg class="ico"><use href="#i-check"/></svg>Guion</span>
+          <span><svg class="ico"><use href="#i-check"/></svg>Voz</span>
+          <span><svg class="ico"><use href="#i-check"/></svg>Animación</span>
+          <span><svg class="ico"><use href="#i-check"/></svg>Subtítulos</span>
+        </div>
+        <div class="out" id="dOut"><span class="mini"></span><div><b>pulpo-tres-corazones.mp4</b><small>1080×1920 · 0:42 · título, descripción y hashtags incluidos</small></div><span class="go">Listo</span></div>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="card step reveal"><span class="no">01</span><svg class="ico si"><use href="#i-download"/></svg><h3>Instala</h3><p>Arrastra el archivo a Claude Code (o Codex) y escribe <code>instalar</code>. ClipForja descarga y prepara todo lo necesario por su cuenta.</p><span class="time"><svg class="ico"><use href="#i-clock"/></svg>solo esperar</span></div>
+      <div class="card step reveal"><span class="no">02</span><svg class="ico si"><use href="#i-sliders"/></svg><h3>Configura</h3><p>Escribe <code>empezar</code> y responde 5 preguntas de un clic: nicho, idioma, voz, estilo y redes.</p><span class="time"><svg class="ico"><use href="#i-clock"/></svg>menos de 5 minutos</span></div>
+      <div class="card step reveal"><span class="no">03</span><svg class="ico si"><use href="#i-phone"/></svg><h3>Pídelo</h3><p>Escribe <code>crea un video sobre…</code> y recibes tu Reel 9:16 terminado, con título, descripción y hashtags.</p><span class="time"><svg class="ico"><use href="#i-clock"/></svg>solo te queda publicar</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ QUÉ HACE ============ -->
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-h center reveal">
+      <span class="n">03 · Lo que hace por ti</span>
+      <h2 class="disp">Un equipo de producción <span class="hl">dentro de tu IA.</span></h2>
+    </div>
+    <div class="feats">
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-search"/></svg></div><h3>Detecta lo que ya funciona</h3><p>Rastrea YouTube y TikTok en busca de los videos más vistos sobre tu tema y te enseña los enlaces y las cifras.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-layers"/></svg></div><h3>Descompone cada video</h3><p>Transcribe las referencias y analiza el gancho, el ritmo y los giros que mantienen a la gente mirando.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-pen"/></svg></div><h3>Escribe un guion propio</h3><p>Redacta un guion nuevo con un gancho fuerte y te lo enseña para que lo apruebes antes de grabar la voz.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-shield-check"/></svg></div><h3>Comprueba los datos</h3><p>Fechas, cifras y datos científicos se contrastan en internet antes de escribir una sola línea.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-mic"/></svg></div><h3>Pone la voz</h3><p>Incluye una voz gratuita. También puedes usar tu propia voz o voces premium ultrarrealistas.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-film"/></svg></div><h3>Anima y subtitula</h3><p>Animación, música de fondo y subtítulos palabra por palabra. Formato vertical 1080×1920.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-hash"/></svg></div><h3>Te lo deja listo</h3><p>Título, descripción y hashtags preparados. Copias, pegas y publicas.</p></div>
+      <div class="card feat reveal"><div class="ic"><svg class="ico"><use href="#i-calendar"/></svg></div><h3>La semana entera</h3><p>Dile "prepara los videos de esta semana" y los crea todos de una vez. En 6 idiomas.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ POR QUÉ FUNCIONA ============ -->
+<section class="sec dark" id="pruebas">
+  <div class="wrap">
+    <div class="sec-h center reveal">
+      <span class="n">04 · Por qué funciona</span>
+      <h2 class="disp">No adivina. <span class="hl">Parte de lo que ya está probado.</span></h2>
+      <p>Cada video arranca de referencias reales con millones de vistas en tu nicho. ClipForja aprende la estructura que funcionó y la aplica a una historia nueva, contada con tus palabras.</p>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><svg class="ico"><use href="#i-film"/></svg><div class="big">12</div><p>estilos de animación listos para usar</p></div>
+      <div class="stat reveal"><svg class="ico"><use href="#i-globe"/></svg><div class="big">6</div><p>idiomas: español, inglés, francés, portugués, neerlandés y polaco</p></div>
+      <div class="stat reveal"><svg class="ico"><use href="#i-infinity"/></svg><div class="big">∞</div><p>videos: pagas una vez y creas todos los que quieras</p></div>
+    </div>
+    <div class="deliver reveal">
+      <div class="dv"><svg class="ico"><use href="#i-phone"/></svg><b>Video 9:16</b><small>1080×1920, listo para Reels, TikTok y Shorts</small></div>
+      <div class="dv"><svg class="ico"><use href="#i-pen"/></svg><b>Guion</b><small>Original y aprobado por ti</small></div>
+      <div class="dv"><svg class="ico"><use href="#i-mic"/></svg><b>Voz</b><small>Gratis, tuya o premium</small></div>
+      <div class="dv"><svg class="ico"><use href="#i-subs"/></svg><b>Subtítulos</b><small>Palabra por palabra</small></div>
+      <div class="dv"><svg class="ico"><use href="#i-music"/></svg><b>Música</b><small>Ambientada al estilo</small></div>
+      <div class="dv"><svg class="ico"><use href="#i-hash"/></svg><b>Publicación</b><small>Título, texto y hashtags</small></div>
+    </div>
+    <p class="small-note">Lo que recibes con cada video. Los resultados dependen del tema, de tu constancia y del algoritmo de cada red.</p>
+  </div>
+
+  <!-- RESEÑAS: son textos de ejemplo. Sustitúyelos por opiniones reales de clientes antes de publicar. -->
+  <div class="reel-row tests-row" data-dir="-1" data-speed="30"><div class="reel-track">
+    <div class="test"><div class="stars"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></div><p>"Aquí va la opinión real de tu primer cliente."</p><div class="who"><span class="av" style="background:#5B3DF5">A</span><div>Nombre del cliente<small>Reseña de ejemplo</small></div></div></div>
+    <div class="test"><div class="stars"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></div><p>"Una frase corta sobre lo rápido que creó su primer video."</p><div class="who"><span class="av" style="background:#12B886">B</span><div>Nombre del cliente<small>Reseña de ejemplo</small></div></div></div>
+    <div class="test"><div class="stars"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></div><p>"Un comentario sobre el soporte o la instalación."</p><div class="who"><span class="av" style="background:#FF4D8D">C</span><div>Nombre del cliente<small>Reseña de ejemplo</small></div></div></div>
+    <div class="test"><div class="stars"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></div><p>"Un resultado concreto: seguidores, vistas o tiempo ahorrado."</p><div class="who"><span class="av" style="background:#38BDF8">D</span><div>Nombre del cliente<small>Reseña de ejemplo</small></div></div></div>
+    <div class="test"><div class="stars"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></div><p>"Lo que más le gustó de los estilos de animación."</p><div class="who"><span class="av" style="background:#F59E0B">E</span><div>Nombre del cliente<small>Reseña de ejemplo</small></div></div></div>
+  </div></div>
+</section>
+
+<!-- ============ OFERTA ============ -->
+<section class="sec" id="oferta">
+  <div class="wrap">
+    <div class="sec-h center reveal">
+      <span class="n">05 · La oferta</span>
+      <h2 class="disp">Un editor te cobra cada video. <span class="hl">ClipForja, una sola vez.</span></h2>
+    </div>
+    <div class="card offer reveal">
+      <span class="ribbon">Precio de lanzamiento</span>
+      <h3>ClipForja</h3>
+      <p class="sub">Todo lo que necesitas para publicar Reels con potencial viral cada día.</p>
+      <ul class="inc">
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>La skill ClipForja</b> para Claude Code y Codex</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>Investigación viral + análisis</b> de videos con millones de vistas</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>12 estilos de animación</b>, cada uno con video de muestra</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>10 nichos preparados</b> con ganchos, temas y hashtags</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>Voz gratuita incluida</b> + subtítulos palabra por palabra + música</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>Título, descripción y hashtags</b> escritos por ti</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>6 idiomas:</b> español, inglés, francés, portugués, neerlandés y polaco</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>Guía en PDF</b> paso a paso</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>Video de instalación</b> guiado</span></li>
+        <li><span class="ck"><svg class="ico"><use href="#i-check"/></svg></span><span><b>Licencia comercial:</b> los videos son 100% tuyos</span></li>
+      </ul>
+      <div class="price">
+        <div class="now"><small>US$</small>19</div>
+        <div class="one">pago único · sin suscripción</div>
+        <p class="forever">Pagas una vez y es tuyo para siempre. Crea todos los videos que quieras.</p>
+      </div>
+      <!-- Cambia este enlace por tu página de pago (Stripe, Hotmart, Gumroad…) -->
+      <a class="btn big" href="#comprar" data-checkout>Quiero ClipForja <svg class="ico"><use href="#i-arrow-right"/></svg></a>
+      <div class="under" style="justify-content:center"><span><svg class="ico"><use href="#i-lock"/></svg>Pago seguro</span><span><svg class="ico"><use href="#i-zap"/></svg>Acceso al instante</span><span><svg class="ico"><use href="#i-card"/></svg>Tarjeta, Apple Pay o Google Pay</span></div>
+      <div class="guar">
+        <div class="seal"><span><b>15</b>días</span></div>
+        <p><b>Garantía incondicional de 15 días.</b> Instálala y crea tus videos. Si no te convence, pide el reembolso dentro de los 15 días y te devolvemos el dinero sin preguntas.</p>
+      </div>
+    </div>
+    <div class="anchor reveal">
+      <div>Editor de video freelance</div><div>desde US$40 por video</div>
+      <div>Community manager o agencia</div><div>US$750+ al mes</div>
+      <div class="me">ClipForja</div><div class="me">US$19, una sola vez</div>
+    </div>
+    <p class="req-c">Requiere ordenador (Windows, Mac o Linux) y suscripción a Claude (Claude Code) o ChatGPT (Codex).</p>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="sec" id="faq" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-h center reveal">
+      <span class="n">06 · Dudas frecuentes</span>
+      <h2 class="disp">Preguntas <span class="hl">rápidas</span></h2>
+    </div>
+    <div class="faq">
+      <details class="reveal"><summary>¿Tengo que saber programar o editar video?</summary><p>No. Hablas con tu IA en español normal. ClipForja ejecuta los comandos, instala lo que falte y monta el video. Tú solo apruebas y publicas.</p></details>
+      <details class="reveal"><summary>¿Copia los videos de otras personas?</summary><p>No. Estudia cómo están construidos los videos virales (gancho, ritmo y giros) y escribe un guion completamente nuevo sobre tu tema. Nunca reutiliza textos ajenos.</p></details>
+      <details class="reveal"><summary>¿Tengo que salir en cámara o grabar mi voz?</summary><p>No. Los videos son animados y la voz en off viene incluida con una voz gratuita. Si quieres, puedes usar tu propia voz o voces premium.</p></details>
+      <details class="reveal"><summary>¿Qué necesito para usarlo?</summary><p>Un ordenador con Windows, Mac o Linux (8 GB de RAM) y una suscripción de pago a Claude (para Claude Code) o a ChatGPT (para Codex). Esa suscripción es tuya y va aparte de esta compra.</p></details>
+      <details class="reveal"><summary>¿Cuánto tardo en empezar?</summary><p>La primera instalación es automática. Después respondes 5 preguntas en menos de 5 minutos y ya puedes crear tu primer video.</p></details>
+      <details class="reveal"><summary>¿Sirve para mi nicho?</summary><p>Trae 10 nichos probados (ciencia, animales, casos reales, terror, mapas y más). ¿Tu nicho es otro? Pega las cuentas que te inspiran y la investigación parte de ahí.</p></details>
+      <details class="reveal"><summary>¿Hay un límite de videos?</summary><p>No. Pagas una vez y es tuyo para siempre, sin suscripción. El único límite es el de tu plan de Claude o ChatGPT.</p></details>
+      <details class="reveal"><summary>¿Puedo usarlo con clientes?</summary><p>Sí. Los videos son tuyos, para tus canales y para los de tus clientes. Lo que no está permitido es revender o compartir la skill.</p></details>
+      <details class="reveal"><summary>¿Me garantiza vistas?</summary><p>Nadie puede venderte vistas. ClipForja parte de lo que ya ha funcionado y te quita el trabajo pesado. El resultado depende del tema y de que publiques con constancia.</p></details>
+      <details class="reveal"><summary>¿Y si no me gusta?</summary><p>Tienes 15 días de garantía. Pide el reembolso y te devolvemos el 100%, sin dar explicaciones.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CIERRE ============ -->
+<section class="sec final" style="padding-top:0">
+  <div class="wrap reveal">
+    <h2 class="disp">Deja de adivinar.<br><span class="hl">Publica lo que ya demostró que funciona.</span></h2>
+    <p>Se instala con una frase y se configura en 5 minutos. Tu próximo Reel empieza con una sola línea.</p>
+    <a class="btn big" href="#oferta">Quiero ClipForja <svg class="ico"><use href="#i-arrow-right"/></svg></a>
+    <div class="under" style="justify-content:center"><span><svg class="ico"><use href="#i-lock"/></svg><b>Pago único</b></span><span><svg class="ico"><use href="#i-zap"/></svg>Acceso al instante</span><span><svg class="ico"><use href="#i-shield"/></svg>Garantía de 15 días</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="#inicio" aria-label="ClipForja, inicio"><img src="assets/img/logo.svg" alt="" width="26" height="26"><span>Clip<em>Forja</em></span></a>
+    <p><b>ClipForja</b> · una skill para Claude Code y Codex.</p>
+    <p>Los resultados dependen del tema, del nicho, de tu constancia y del algoritmo de cada plataforma. Los títulos y cifras de referencia que aparecen en la demostración son ilustrativos.</p>
+    <p>Claude es una marca de Anthropic; ChatGPT y Codex son marcas de OpenAI. Este producto no está afiliado a esas empresas ni a YouTube, TikTok o Instagram.</p>
+  </div>
+</footer>
+
+<div class="sticky" id="sticky">
+  <div class="p">ClipForja<br><b>Pago único</b>, sin suscripción</div>
+  <a class="btn" href="#oferta">Lo quiero</a>
+</div>
+
+<script src="assets/js/main.js" defer></script>
+</body>
+</html>
